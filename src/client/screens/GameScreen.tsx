@@ -16,6 +16,8 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
     if (snap.status !== 'ended') setPeek(false);
   }, [snap.status]);
   const endReason = (snap.view as { end?: { reason?: string } } | null)?.end?.reason;
+  // games with points list the final scores on the end screen
+  const standings = (snap.view as { standings?: { id: string; score: number }[] } | null)?.standings;
   const cg = clientGame(snap.gameId)!;
   const byId = new Map(snap.players.map((p) => [p.id, p]));
   const name = (id: string) => byId.get(id)?.name ?? '—';
@@ -63,6 +65,16 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
             {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
             <h2 className="end-title">{winners.length === 0 ? t('end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
             {endReason && <p className="end-reason">{t(`${snap.gameId}.end.${endReason}`)}</p>}
+            {standings && (
+              <ol className="end-standings" data-testid="standings">
+                {standings.map((s) => (
+                  <li key={s.id} className={s.id === snap.you ? 'is-me' : ''}>
+                    <span className="end-name">{name(s.id)}</span>
+                    <b>{s.score}</b>
+                  </li>
+                ))}
+              </ol>
+            )}
             {isHost ? (
               <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} data-testid="again">
                 {t('end.again')}
@@ -70,7 +82,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
             ) : (
               <p className="muted">{t('end.waitHost')}</p>
             )}
-            {endReason && (
+            {(endReason || standings) && (
               <button className="btn btn-ghost btn-small" onClick={() => setPeek(true)} data-testid="peek">
                 {t('end.seeBoard')}
               </button>
