@@ -166,6 +166,15 @@ export class RoomHost {
         if (r.status === 'playing') return;
         const n = r.players.length;
         if (n < this.game.minPlayers) return err('err.needPlayers');
+        if (this.game.ready && !this.game.ready(r.options)) {
+          // e.g. Lettra's word list is still downloading: start as soon as it is in
+          this.send(playerId, { t: 'error', key: 'err.preparing' });
+          this.prepareGame().then(
+            () => r.status === 'lobby' && this.handle(playerId, msg),
+            () => err('err.prepareFailed'),
+          );
+          return;
+        }
         r.state = this.game.setup(
           r.players.map((p) => ({ id: p.id, name: p.name })),
           r.options,
@@ -311,8 +320,16 @@ export class RoomHost {
     }
   }
 
+  /** Starts loading what the current game needs (no-op for most games). */
+  prepareGame(): Promise<void> {
+    const g = this.game;
+    if (!g.prepare || g.ready?.(this.room.options)) return Promise.resolve();
+    return g.prepare(this.room.options).then(() => this.driveBots());
+  }
+
   private changed() {
     this.room.rev++;
+    if (this.game.prepare) this.prepareGame().catch(() => {});
     this.broadcast();
     this.onChange?.(this.room);
     this.driveBots();

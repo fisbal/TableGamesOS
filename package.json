@@ -29,6 +29,8 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "an-array-of-english-words": "^2.0.0",
+    "an-array-of-french-words": "^2.0.0",
     "concurrently": "^10.1.0",
     "peer": "^1.0.2",
     "playwright": "^1.66.1",

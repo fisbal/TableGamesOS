@@ -44,6 +44,8 @@ export const en: Record<string, string> = {
   'status.open': 'Connected',
   'end.wins': '{name} wins!',
   'end.youWin': 'You win!',
+  'err.preparing': 'Getting the game ready… it starts in a moment.',
+  'err.prepareFailed': 'The game could not load. Check the connection and try again.',
   'end.draw': 'A draw!',
   'end.seeBoard': 'See the board',
   'end.result': 'Result',

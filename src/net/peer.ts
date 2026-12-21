@@ -96,6 +96,7 @@ export function hostRoom(
   };
 
   const host = new RoomHost(opts.restore ?? { code, gameId: opts.gameId, hostName: opts.name }, deliver);
+  host.prepareGame().catch(() => {});
   host.onChange = (room) => store.set('tgos.host.' + room.code, room);
   store.set('tgos.last', { code, role: 'host' });
 

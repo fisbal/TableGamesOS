@@ -43,6 +43,8 @@ export const fr: Record<string, string> = {
   'status.reconnecting': 'Connexion perdue, reconnexion…',
   'status.open': 'Connecté',
   'end.wins': '{name} gagne !',
+  'err.preparing': 'Préparation du jeu… il démarre dans un instant.',
+  'err.prepareFailed': 'Le jeu n’a pas pu se charger. Vérifiez la connexion et réessayez.',
   'end.draw': 'Partie nulle !',
   'end.seeBoard': 'Voir le plateau',
   'end.result': 'Résultat',

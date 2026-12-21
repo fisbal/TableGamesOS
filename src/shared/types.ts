@@ -38,6 +38,10 @@ export interface GameModule<S = any, A = any, V = any> {
   result(state: S): { winners: string[] } | null;
   /** A robot's next action, or null to wait. Robots act one step at a time. */
   bot?(state: S, playerId: string, rng: Rng): A | null;
+  /** Loads what the game needs before it can start (e.g. a word list). */
+  prepare?(options: Record<string, string | number>): Promise<void>;
+  /** True once prepare() has finished for these options. */
+  ready?(options: Record<string, string | number>): boolean;
   /** Called when a player leaves for good during a game. */
   onPlayerLeave?(state: S, playerId: string, rng: Rng): S;
 }

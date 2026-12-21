@@ -17,7 +17,7 @@ export function Toasts({ items }: { items: { id: number; text: string }[] }) {
     <div className="toasts" aria-live="assertive">
       {items.map((x) => (
         <div key={x.id} className="toast">
-          {t(x.text)}
+          {x.text.includes(':') ? t(x.text.split(':')[0]!, { word: x.text.split(':').slice(1).join(':') }) : t(x.text)}
         </div>
       ))}
     </div>
