@@ -1,0 +1,157 @@
+import { useState } from 'react';
+import type { RoomSnapshot } from '../../shared/types';
+import { MAX_PLAYERS } from '../../shared/types';
+import type { RoomLink } from '../../net/peer';
+import { GAMES } from '../../games/registry';
+import { clientGame } from '../games/registry';
+import { useI18n } from '../i18n';
+import { Avatar } from '../ui/Avatar';
+import { Brand } from '../ui/Brand';
+import { LangSwitch } from '../ui/LangSwitch';
+import { Rules } from '../ui/Rules';
+
+export function inviteUrl(code: string) {
+  return `${location.origin}${location.pathname}?t=${code}`;
+}
+
+export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const [rules, setRules] = useState(false);
+  const game = GAMES[snap.gameId];
+  const cg = clientGame(snap.gameId)!;
+  const max = Math.min(MAX_PLAYERS, game.maxPlayers);
+  const me = snap.players.find((p) => p.id === snap.you);
+  const host = snap.players.find((p) => p.isHost);
+  const isHost = !!me?.isHost;
+  const url = inviteUrl(snap.code);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      /* older browsers: the link is still shown */
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  const share = () => navigator.share?.({ title: t('app.name'), text: t('room.shareText', { url }), url }).catch(() => {});
+
+  return (
+    <div className="lobby">
+      <header className="topbar">
+        <Brand small />
+        <LangSwitch />
+      </header>
+
+      <section className="lobby-hero" style={{ ['--accent' as any]: cg.accent }}>
+        <div className="lobby-game">
+          <cg.Cover />
+          <div>
+            <h1 className="lobby-title">{t(`${snap.gameId}.name`)}</h1>
+            <button className="link" onClick={() => setRules(true)}>
+              {t('room.rules')}
+            </button>
+          </div>
+        </div>
+        <div className="code-box">
+          <span className="field-label">{t('room.code')}</span>
+          <div className="code" data-testid="room-code">
+            {snap.code.split('').map((c, i) => (
+              <span key={i}>{c}</span>
+            ))}
+          </div>
+          <div className="code-actions">
+            <button className="btn btn-small" onClick={copy} data-testid="copy">
+              {copied ? t('room.copied') : t('room.copy')}
+            </button>
+            {'share' in navigator && (
+              <button className="btn btn-small btn-ghost" onClick={share}>
+                {t('room.share')}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2 className="section-title">{t('room.players', { n: snap.players.length, max })}</h2>
+        <ul className="seats" data-testid="seats">
+          {Array.from({ length: max }, (_, i) => {
+            const p = snap.players[i];
+            if (!p)
+              return (
+                <li key={i} className="seat seat-empty">
+                  <span className="seat-dot" />
+                  {t('room.emptySeat')}
+                </li>
+              );
+            return (
+              <li key={p.id} className={'seat' + (p.connected ? '' : ' is-away')}>
+                <Avatar name={p.name} color={p.color} />
+                <span className="seat-name">{p.name}</span>
+                {p.isHost && <span className="tag tag-gold">{t('room.host')}</span>}
+                {p.id === snap.you && <span className="tag">{t('room.you')}</span>}
+                {!p.connected && <span className="tag tag-muted">{t('room.away')}</span>}
+                {isHost && !p.isHost && (
+                  <button className="seat-kick" onClick={() => link.send({ t: 'kick', playerId: p.id })} title={t('room.kick')}>
+                    ✕
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {game.options.length > 0 && (
+        <section className="panel">
+          <h2 className="section-title">{t('room.options')}</h2>
+          {game.options.map((o) => (
+            <div key={o.key} className="opt">
+              <span className="field-label">{t(`${snap.gameId}.${o.label}`)}</span>
+              <div className="chips">
+                {o.choices.map((c) => (
+                  <button
+                    key={String(c.value)}
+                    className={'chip' + (snap.options[o.key] === c.value ? ' is-on' : '')}
+                    disabled={!isHost}
+                    onClick={() => link.send({ t: 'options', options: { [o.key]: c.value } })}
+                  >
+                    {t(`${snap.gameId}.${c.label}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="lobby-actions">
+        {isHost ? (
+          <>
+            <button
+              className="btn btn-gold btn-big"
+              disabled={snap.players.length < game.minPlayers}
+              onClick={() => link.send({ t: 'start' })}
+              data-testid="start"
+            >
+              {t('room.start')}
+            </button>
+            {snap.players.length < game.minPlayers && <p className="muted">{t('room.needMore', { n: game.minPlayers })}</p>}
+            <p className="muted small">{t('room.hostNote')}</p>
+          </>
+        ) : (
+          <p className="waiting">
+            <span className="pulse" /> {t('room.waitHost', { name: host?.name ?? '' })}
+          </p>
+        )}
+        <button className="btn btn-ghost" onClick={onLeave}>
+          {isHost ? t('room.close') : t('room.leave')}
+        </button>
+      </section>
+
+      {rules && <Rules gameId={snap.gameId} onClose={() => setRules(false)} />}
+    </div>
+  );
+}

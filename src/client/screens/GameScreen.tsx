@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import type { RoomSnapshot } from '../../shared/types';
+import type { RoomLink } from '../../net/peer';
+import { clientGame } from '../games/registry';
+import { useI18n } from '../i18n';
+import { Brand } from '../ui/Brand';
+import { LangSwitch } from '../ui/LangSwitch';
+import { Rules } from '../ui/Rules';
+import { Avatar } from '../ui/Avatar';
+
+export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void }) {
+  const { t } = useI18n();
+  const [rules, setRules] = useState(false);
+  const cg = clientGame(snap.gameId)!;
+  const byId = new Map(snap.players.map((p) => [p.id, p]));
+  const name = (id: string) => byId.get(id)?.name ?? '—';
+  const color = (id: string) => byId.get(id)?.color ?? 0;
+  const isHost = !!byId.get(snap.you)?.isHost;
+  const winners = snap.winners ?? [];
+  const iWon = winners.includes(snap.you);
+
+  return (
+    <div className="game">
+      <header className="topbar topbar-game">
+        <Brand small />
+        <span className="game-title">
+          {t(`${snap.gameId}.name`)} · <span className="mono">{snap.code}</span>
+        </span>
+        <div className="topbar-actions">
+          <button className="btn btn-ghost btn-small" onClick={() => setRules(true)} aria-label={t('room.rules')}>
+            <span className="ico">?</span>
+            <span className="lbl-long">{t('room.rules')}</span>
+          </button>
+          <LangSwitch />
+          <button className="btn btn-ghost btn-small" onClick={onLeave} title={isHost ? t('room.close') : t('room.leave')}>
+            ⎋
+          </button>
+        </div>
+      </header>
+
+      <main className="felt">
+        <cg.Board snap={snap} send={(m) => link.send(m)} playerName={name} playerColor={color} />
+      </main>
+
+      {snap.status === 'ended' && (
+        <div className="modal-back end-back">
+          <div className="confetti" aria-hidden>
+            {Array.from({ length: 36 }, (_, i) => (
+              <i key={i} style={{ ['--i' as any]: i, left: `${(i * 37) % 100}%`, animationDelay: `${-((i * 53) % 30) / 10}s`, animationDuration: `${2.3 + ((i * 17) % 13) / 10}s` }} />
+            ))}
+          </div>
+          <div className="modal end" role="dialog" aria-modal data-testid="end">
+            {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
+            <h2 className="end-title">{iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
+            {isHost ? (
+              <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} data-testid="again">
+                {t('end.again')}
+              </button>
+            ) : (
+              <p className="muted">{t('end.waitHost')}</p>
+            )}
+          </div>
+        </div>
+      )}
+      {rules && <Rules gameId={snap.gameId} onClose={() => setRules(false)} />}
+    </div>
+  );
+}

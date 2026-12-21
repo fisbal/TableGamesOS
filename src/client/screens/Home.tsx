@@ -1,0 +1,174 @@
+import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
+import { CLIENT_GAMES, PLANNED_GAMES } from '../games/registry';
+import { lastSession } from '../../net/peer';
+import { LangSwitch } from '../ui/LangSwitch';
+import { Brand } from '../ui/Brand';
+
+export function Home({
+  onCreate,
+  onJoin,
+  onResume,
+  notice,
+  clearNotice,
+}: {
+  onCreate(gameId: string, name: string): void;
+  onJoin(code: string, name: string): void;
+  onResume(): void;
+  notice: string | null;
+  clearNotice(): void;
+}) {
+  const { t } = useI18n();
+  const invite = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? '';
+  const [name, setName] = useState(() => localStorage.getItem('tgos.name') || '');
+  const [code, setCode] = useState(invite);
+  const [nameErr, setNameErr] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const last = lastSession();
+
+  useEffect(() => {
+    if (invite) nameRef.current?.focus();
+  }, [invite]);
+
+  const withName = (fn: (n: string) => void) => {
+    const n = name.trim();
+    if (!n) {
+      setNameErr(true);
+      nameRef.current?.focus();
+      return;
+    }
+    localStorage.setItem('tgos.name', n);
+    fn(n);
+  };
+
+  const soon = Math.max(0, PLANNED_GAMES - CLIENT_GAMES.length);
+
+  return (
+    <div className="home">
+      <header className="topbar">
+        <Brand />
+        <LangSwitch />
+      </header>
+
+      <section className="hero">
+        <h1 className="hero-title">{t('app.name')}</h1>
+        <p className="hero-sub">{t('app.tagline')}</p>
+      </section>
+
+      {notice && (
+        <div className="notice" role="alert">
+          <span>{t(notice)}</span>
+          <button className="btn btn-ghost btn-small" onClick={clearNotice}>
+            {t('common.ok')}
+          </button>
+        </div>
+      )}
+
+      {last && !invite && (
+        <div className="notice notice-gold">
+          <span>{t('home.resume', { code: last.code })}</span>
+          <button className="btn btn-small" onClick={onResume}>
+            {t('home.resumeBtn')}
+          </button>
+        </div>
+      )}
+
+      <section className="panel identity">
+        <label className="field">
+          <span className="field-label">{t('home.yourName')}</span>
+          <input
+            ref={nameRef}
+            className={'input' + (nameErr ? ' is-error' : '')}
+            value={name}
+            maxLength={18}
+            placeholder={t('home.namePh')}
+            autoComplete="nickname"
+            data-testid="name"
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameErr(false);
+            }}
+          />
+          {nameErr && <span className="field-err">{t('home.needName')}</span>}
+        </label>
+        <form
+          className="join"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (code.trim().length >= 4) withName((n) => onJoin(code.trim(), n));
+          }}
+        >
+          <label className="field">
+            <span className="field-label">{t('home.join')}</span>
+            <div className="join-row">
+              <input
+                className="input input-code"
+                value={code}
+                maxLength={5}
+                placeholder="ABCDE"
+                autoCapitalize="characters"
+                spellCheck={false}
+                data-testid="code"
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+              />
+              <button className={'btn' + (invite ? ' btn-gold' : '')} disabled={code.length < 4} data-testid="join">
+                {t('home.joinBtn')}
+              </button>
+            </div>
+          </label>
+        </form>
+      </section>
+
+      <section className="catalog">
+        <h2 className="section-title">{t('home.games')}</h2>
+        <div className="game-grid">
+          {CLIENT_GAMES.map((g) => (
+            <article key={g.id} className="game-card" style={{ ['--accent' as any]: g.accent }}>
+              <div className="game-cover">
+                <g.Cover />
+              </div>
+              <div className="game-body">
+                <h3 className="game-name">{t(`${g.id}.name`)}</h3>
+                <p className="game-pitch">{t(`${g.id}.pitch`)}</p>
+                <div className="game-meta">
+                  <span>👥 {t('home.players', { min: g.minPlayers, max: g.maxPlayers })}</span>
+                  <span>⏱ {t('home.minutes', { n: g.minutes })}</span>
+                </div>
+                <button className="btn btn-gold btn-wide" onClick={() => withName((n) => onCreate(g.id, n))} data-testid={`create-${g.id}`}>
+                  {t('home.create')}
+                </button>
+              </div>
+            </article>
+          ))}
+          {soon > 0 && (
+            <article className="game-card game-soon">
+              <div className="soon-grid" aria-hidden>
+                {Array.from({ length: 9 }, (_, i) => (
+                  <span key={i} style={{ ['--i' as any]: i }} />
+                ))}
+              </div>
+              <div className="game-body">
+                <h3 className="game-name">{t('home.soon')}</h3>
+                <p className="game-pitch">{t('home.soonCount', { n: soon })}</p>
+              </div>
+            </article>
+          )}
+        </div>
+      </section>
+
+      <section className="how">
+        <h2 className="section-title">{t('home.how')}</h2>
+        <ol className="how-list">
+          {['home.how1', 'home.how2', 'home.how3'].map((k, i) => (
+            <li key={k}>
+              <span className="how-n">{i + 1}</span>
+              {t(k)}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <footer className="foot">By MartinB · FR / EN</footer>
+    </div>
+  );
+}
