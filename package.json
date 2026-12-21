@@ -1,0 +1,39 @@
+{
+  "name": "tablegamesos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Table Games OS — family games online, up to 10 players, FR/EN",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "peer:local": "peerjs --port 9000 --path /tgos",
+    "check:play": "node scripts/check-play.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "peerjs": "^1.5.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "peer": "^1.0.2",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wait-on": "^9.5.1"
+  }
+}

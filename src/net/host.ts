@@ -1,0 +1,297 @@
+/**
+ * RoomHost — the authoritative room, run inside the host's browser.
+ * Transport-agnostic: the host page wires it to PeerJS connections (peer.ts),
+ * tests wire it to plain functions. Game rules live in GameModule (pure).
+ */
+import type { ChatMsg, ClientMsg, HostMsg, PublicPlayer, RoomSnapshot, RoomStatus, Rng } from '../shared/types';
+import { MAX_PLAYERS } from '../shared/types';
+import { GAMES } from '../games/registry';
+
+export interface HostPlayer extends PublicPlayer {
+  token: string;
+}
+
+export interface SavedRoom {
+  code: string;
+  gameId: string;
+  status: RoomStatus;
+  players: HostPlayer[];
+  options: Record<string, string | number>;
+  state: unknown;
+  winners: string[] | null;
+  rev: number;
+  hostId: string;
+  chat?: ChatMsg[];
+}
+
+export const PHRASES = ['gg', 'wellPlayed', 'yourTurn', 'hurry', 'oops', 'thanks', 'again', 'hello'];
+export const REACTIONS = ['👏', '😂', '😮', '😅', '❤️', '🎉', '😡', '🤞'];
+const CHAT_KEEP = 80;
+
+const rid = (n = 10) => {
+  const a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+};
+
+export function newRoomCode(): string {
+  // No look-alike characters (0/O, 1/I/L).
+  const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const a = new Uint8Array(5);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => abc[b % abc.length]).join('');
+}
+
+export function cleanName(name: unknown): string {
+  return String(name ?? '')
+    .replace(/[\u0000-\u001f<>]/g, '')
+    .trim()
+    .slice(0, 18);
+}
+
+export class RoomHost {
+  room: SavedRoom;
+  private send: (playerId: string, msg: HostMsg) => void;
+  private rng: Rng;
+  onChange?: (room: SavedRoom) => void;
+  private chatTimes = new Map<string, number[]>();
+  private now: () => number = () => Date.now();
+
+  constructor(
+    init: SavedRoom | { code: string; gameId: string; hostName: string },
+    send: (playerId: string, msg: HostMsg) => void,
+    rng: Rng = Math.random,
+  ) {
+    this.send = send;
+    this.rng = rng;
+    if ('players' in init) {
+      this.room = init;
+      for (const p of this.room.players) p.connected = p.id === this.room.hostId;
+    } else {
+      const game = GAMES[init.gameId];
+      if (!game) throw new Error('unknown game');
+      const host: HostPlayer = {
+        id: 'p_' + rid(6),
+        token: rid(16),
+        name: cleanName(init.hostName) || 'Host',
+        connected: true,
+        isHost: true,
+        color: 0,
+      };
+      this.room = {
+        code: init.code,
+        gameId: init.gameId,
+        status: 'lobby',
+        players: [host],
+        options: Object.fromEntries(game.options.map((o) => [o.key, o.default])),
+        state: null,
+        winners: null,
+        rev: 1,
+        hostId: host.id,
+      };
+    }
+  }
+
+  get hostId() {
+    return this.room.hostId;
+  }
+
+  get game() {
+    return GAMES[this.room.gameId];
+  }
+
+  /** A connection said hello. Returns the player id it now speaks for. */
+  hello(name: string, token?: string): { ok: true; playerId: string; token: string } | { ok: false; error: string } {
+    const r = this.room;
+    const known = token ? r.players.find((p) => p.token === token) : undefined;
+    if (known) {
+      known.connected = true;
+      const n = cleanName(name);
+      if (n) known.name = n;
+      this.changed();
+      return { ok: true, playerId: known.id, token: known.token };
+    }
+    if (r.status !== 'lobby') return { ok: false, error: 'err.inProgress' };
+    const limit = Math.min(MAX_PLAYERS, this.game.maxPlayers);
+    if (r.players.length >= limit) return { ok: false, error: 'err.full' };
+    const n = cleanName(name);
+    if (!n) return { ok: false, error: 'err.name' };
+    const used = new Set(r.players.map((p) => p.color));
+    let color = 0;
+    while (used.has(color)) color++;
+    const p: HostPlayer = { id: 'p_' + rid(6), token: rid(16), name: n, connected: true, isHost: false, color };
+    r.players.push(p);
+    this.sys('chat.joined', { name: p.name });
+    this.changed();
+    return { ok: true, playerId: p.id, token: p.token };
+  }
+
+  disconnected(playerId: string) {
+    const p = this.room.players.find((x) => x.id === playerId);
+    if (p && p.connected) {
+      p.connected = false;
+      this.changed();
+    }
+  }
+
+  handle(playerId: string, msg: ClientMsg) {
+    const r = this.room;
+    const me = r.players.find((p) => p.id === playerId);
+    if (!me) return;
+    const isHost = playerId === r.hostId;
+    const err = (key: string) => this.send(playerId, { t: 'error', key });
+
+    switch (msg?.t) {
+      case 'action': {
+        if (r.status !== 'playing') return err('err.notPlaying');
+        const res = this.game.apply(r.state, playerId, msg.action, this.rng);
+        if (!res.ok) return err(res.error);
+        r.state = res.state;
+        const result = this.game.result(r.state);
+        if (result) {
+          r.status = 'ended';
+          r.winners = result.winners;
+        }
+        return this.changed();
+      }
+      case 'start': {
+        if (!isHost) return err('err.hostOnly');
+        if (r.status === 'playing') return;
+        const n = r.players.length;
+        if (n < this.game.minPlayers) return err('err.needPlayers');
+        r.state = this.game.setup(
+          r.players.map((p) => ({ id: p.id, name: p.name })),
+          r.options,
+          this.rng,
+        );
+        r.status = 'playing';
+        r.winners = null;
+        return this.changed();
+      }
+      case 'options': {
+        if (!isHost || r.status === 'playing') return;
+        for (const def of this.game.options) {
+          const v = msg.options?.[def.key];
+          if (v !== undefined && def.choices.some((c) => c.value === v)) r.options[def.key] = v;
+        }
+        return this.changed();
+      }
+      case 'setGame': {
+        if (!isHost || r.status === 'playing') return;
+        const g = GAMES[msg.gameId];
+        if (!g) return err('err.badMove');
+        if (r.players.length > g.maxPlayers) return err('err.full');
+        r.gameId = g.id;
+        r.options = Object.fromEntries(g.options.map((o) => [o.key, o.default]));
+        r.status = 'lobby';
+        r.state = null;
+        return this.changed();
+      }
+      case 'rematch': {
+        if (!isHost) return err('err.hostOnly');
+        r.status = 'lobby';
+        r.state = null;
+        r.winners = null;
+        return this.changed();
+      }
+      case 'kick': {
+        if (!isHost || msg.playerId === r.hostId) return;
+        this.send(msg.playerId, { t: 'closed', reason: 'closed.kicked' });
+        return this.remove(msg.playerId);
+      }
+      case 'chat': {
+        if (!this.allowChat(playerId)) return err('err.slowDown');
+        if (msg.phrase && PHRASES.includes(msg.phrase)) return this.post({ from: playerId, phrase: msg.phrase });
+        const text = String(msg.text ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 240);
+        if (text) this.post({ from: playerId, text });
+        return;
+      }
+      case 'react': {
+        if (!REACTIONS.includes(msg.emoji) || !this.allowChat(playerId)) return;
+        const id = ++this.reactSeq;
+        for (const p of r.players) if (p.connected) this.send(p.id, { t: 'react', from: playerId, emoji: msg.emoji, id });
+        return;
+      }
+      case 'leave': {
+        if (isHost) return; // host closes the room from its own page
+        return this.remove(playerId);
+      }
+    }
+  }
+
+  remove(playerId: string) {
+    const r = this.room;
+    const idx = r.players.findIndex((p) => p.id === playerId);
+    if (idx < 0) return;
+    const [gone] = r.players.splice(idx, 1);
+    this.sys('chat.left', { name: gone.name });
+    if (r.status === 'playing' && this.game.onPlayerLeave) {
+      r.state = this.game.onPlayerLeave(r.state, playerId, this.rng);
+      const result = this.game.result(r.state);
+      if (result) {
+        r.status = 'ended';
+        r.winners = result.winners;
+      }
+    }
+    this.changed();
+  }
+
+  private reactSeq = 0;
+
+  /** At most 6 chat lines or reactions per player every 5 seconds. */
+  private allowChat(playerId: string) {
+    const t = this.now();
+    const list = (this.chatTimes.get(playerId) ?? []).filter((x) => t - x < 5000);
+    if (list.length >= 6) return false;
+    list.push(t);
+    this.chatTimes.set(playerId, list);
+    return true;
+  }
+
+  private sys(key: string, params: Record<string, string>) {
+    this.pushChat({ from: null, sys: key, params });
+  }
+
+  private pushChat(m: Omit<ChatMsg, 'id' | 'ts'>) {
+    const chat = (this.room.chat ??= []);
+    const id = (chat.at(-1)?.id ?? 0) + 1;
+    chat.push({ ...m, id, ts: this.now() });
+    if (chat.length > CHAT_KEEP) chat.splice(0, chat.length - CHAT_KEEP);
+  }
+
+  private post(m: Omit<ChatMsg, 'id' | 'ts'>) {
+    this.pushChat(m);
+    this.changed();
+  }
+
+  snapshotFor(playerId: string): RoomSnapshot {
+    const r = this.room;
+    const running = r.status !== 'lobby' && r.state;
+    return {
+      code: r.code,
+      gameId: r.gameId,
+      status: r.status,
+      players: r.players.map(({ token, ...p }) => p),
+      options: { ...r.options },
+      you: playerId,
+      view: running ? this.game.view(r.state, playerId) : null,
+      activePlayers: running ? this.game.activePlayers(r.state) : [],
+      winners: r.winners,
+      rev: r.rev,
+      chat: r.chat ?? [],
+    };
+  }
+
+  /** Sends every connected player their own view. */
+  broadcast() {
+    for (const p of this.room.players) {
+      if (p.connected) this.send(p.id, { t: 'snapshot', snap: this.snapshotFor(p.id) });
+    }
+  }
+
+  private changed() {
+    this.room.rev++;
+    this.broadcast();
+    this.onChange?.(this.room);
+  }
+}

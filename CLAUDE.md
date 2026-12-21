@@ -1,0 +1,12 @@
+# Table Games OS: notes for Claude sessions
+
+- Goal (Martin, 2026-12-20): 20 family games, up to 10 players online, FR/EN. One platform, one module per game.
+- Same process as Martin's other apps: own repo, GitHub Pages from gh-pages, listed in the hub
+  (fisbal/fisbal.github.io `apps.json`, id `tablegamesos`, factory builds Android/Windows/Mac from `dist`).
+- Design matters a lot to Martin: MartinB family look (warm ink #0b0a08, gold, Cinzel + Figtree), green felt tables.
+  Check every screen on phone, tablet and PC, in French and English, before calling a change done.
+- No trademarked games: Cascade has Skip-Bo-like mechanics under its own name, art and rule text. Do the same for
+  every future game (no Uno, Monopoly, Scrabble, etc. names or art).
+- Multiplayer is host-authoritative peer-to-peer (no server to run). Game logic must stay pure and deterministic
+  given the rng, and `view()` must never leak hidden cards.
+- Every new game: rule tests with a bot game for 2..10 players, then `scripts/check-play.mjs` style live check.

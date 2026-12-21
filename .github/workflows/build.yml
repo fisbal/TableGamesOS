@@ -1,0 +1,80 @@
+name: Build and publish Table Games OS
+
+# Same process as the other MartinB apps:
+#   check    type-check, rule tests, build, then a real 3-device game (PC host, phone and tablet guests)
+#            played over WebRTC with a local signalling server, in French and in English
+#   publish  on main, the built site goes to the gh-pages branch (GitHub Pages)
+# The hub (fisbal/fisbal.github.io, apps.json "tablegamesos") builds the Android, Windows and Mac
+# apps from this repo with: npm ci && npx vite build --base ./   (path: dist)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Tests and a live 3-device game
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type-check and rule tests
+        run: npx tsc --noEmit -p tsconfig.json && npm test
+      - name: Build for the live check (local signalling server)
+        run: npx vite build --outDir dist-check
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: 'false'
+      - name: Play a full game on PC, phone and tablet (FR then EN)
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/peer-server.mjs &
+          npx vite preview --outDir dist-check --port 4173 --strictPort &
+          npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000 || sleep 5
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/fr node scripts/check-play.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/en node scripts/check-play.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: screens/
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish to GitHub Pages
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --base ./
+      - name: Publish to gh-pages
+        run: |
+          cd dist
+          touch .nojekyll
+          git init -q -b gh-pages
+          git -c user.name=ci -c user.email=ci@local add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm "Table Games OS ${{ github.sha }}"
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:gh-pages

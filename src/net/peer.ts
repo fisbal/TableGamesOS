@@ -1,0 +1,298 @@
+/**
+ * Peer-to-peer transport (WebRTC data channels via PeerJS).
+ * The host's browser runs RoomHost; every guest opens one reliable data
+ * channel to it. The only server involved is the free PeerJS signalling
+ * server (to introduce browsers to each other) and its STUN/TURN relays,
+ * so the whole platform is a static site that GitHub Pages can serve.
+ */
+import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
+import type { ClientMsg, HostMsg, RoomSnapshot } from '../shared/types';
+import { RoomHost, newRoomCode, type SavedRoom } from './host';
+
+export type LinkStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
+
+export interface LinkEvents {
+  onSnapshot(s: RoomSnapshot): void;
+  onError(key: string): void;
+  onStatus(s: LinkStatus): void;
+  onClosed(reason: string): void;
+  onWelcome?(playerId: string, token: string, code: string): void;
+  onReact?(from: string, emoji: string, id: number): void;
+}
+
+export interface RoomLink {
+  send(msg: ClientMsg): void;
+  /** Leave the room (guest) or close it (host). */
+  close(): void;
+  code: string;
+  isHost: boolean;
+}
+
+const PREFIX = 'tgos-';
+const env = (import.meta as any).env ?? {};
+
+function peerOptions(): PeerOptions {
+  const o: PeerOptions = { debug: 0 };
+  if (env.VITE_PEER_HOST) {
+    o.host = env.VITE_PEER_HOST;
+    o.port = Number(env.VITE_PEER_PORT || 443);
+    o.path = env.VITE_PEER_PATH || '/';
+    o.secure = env.VITE_PEER_SECURE !== 'false';
+  }
+  return o;
+}
+
+const store = {
+  get<T>(k: string): T | null {
+    try {
+      return JSON.parse(localStorage.getItem(k) || 'null');
+    } catch {
+      return null;
+    }
+  },
+  set(k: string, v: unknown) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch {
+      /* private mode */
+    }
+  },
+  del(k: string) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+export const savedHostRoom = (code: string) => store.get<SavedRoom>('tgos.host.' + code);
+export const guestToken = (code: string) => store.get<string>('tgos.guest.' + code) ?? undefined;
+export const lastSession = () => store.get<{ code: string; role: 'host' | 'guest' }>('tgos.last');
+
+/* ------------------------------------------------------------------ host */
+
+export function hostRoom(
+  opts: { gameId: string; name: string; restore?: SavedRoom },
+  ev: LinkEvents,
+): RoomLink {
+  let code = opts.restore?.code ?? newRoomCode();
+  const conns = new Map<string, DataConnection>();
+  let peer: Peer | null = null;
+  let closed = false;
+  let attempts = 0;
+
+  const deliver = (playerId: string, msg: HostMsg) => {
+    if (playerId === host.hostId) {
+      queueMicrotask(() => {
+        if (msg.t === 'snapshot') ev.onSnapshot(msg.snap);
+        else if (msg.t === 'error') ev.onError(msg.key);
+        else if (msg.t === 'react') ev.onReact?.(msg.from, msg.emoji, msg.id);
+      });
+      return;
+    }
+    const c = conns.get(playerId);
+    if (c?.open) c.send(msg);
+  };
+
+  const host = new RoomHost(opts.restore ?? { code, gameId: opts.gameId, hostName: opts.name }, deliver);
+  host.onChange = (room) => store.set('tgos.host.' + room.code, room);
+  store.set('tgos.last', { code, role: 'host' });
+
+  const start = () => {
+    ev.onStatus(attempts ? 'reconnecting' : 'connecting');
+    peer = new Peer(PREFIX + code, peerOptions());
+    peer.on('open', () => {
+      attempts = 0;
+      ev.onStatus('open');
+      ev.onWelcome?.(host.hostId, host.room.players[0].token, code);
+      host.broadcast();
+    });
+    peer.on('connection', (conn) => {
+      let playerId: string | null = null;
+      conn.on('data', (raw) => {
+        const msg = raw as ClientMsg;
+        if (!playerId) {
+          if (msg?.t !== 'hello') return;
+          const res = host.hello(msg.name, msg.token);
+          if (!res.ok) {
+            conn.send({ t: 'error', key: res.error } satisfies HostMsg);
+            setTimeout(() => conn.close(), 300);
+            return;
+          }
+          playerId = res.playerId;
+          const old = conns.get(playerId);
+          if (old && old !== conn) old.close();
+          conns.set(playerId, conn);
+          conn.send({ t: 'welcome', playerId, token: res.token } satisfies HostMsg);
+          conn.send({ t: 'snapshot', snap: host.snapshotFor(playerId) } satisfies HostMsg);
+          return;
+        }
+        host.handle(playerId, msg);
+        if (msg.t === 'leave') {
+          conns.delete(playerId);
+          setTimeout(() => conn.close(), 300);
+        }
+      });
+      conn.on('close', () => {
+        if (playerId && conns.get(playerId) === conn) {
+          conns.delete(playerId);
+          host.disconnected(playerId);
+        }
+      });
+    });
+    peer.on('disconnected', () => {
+      // Lost the signalling server only: existing games keep running.
+      if (!closed) setTimeout(() => peer && !peer.destroyed && peer.reconnect(), 2000);
+    });
+    peer.on('error', (e: any) => {
+      if (closed) return;
+      if (e.type === 'unavailable-id') {
+        peer?.destroy();
+        if (!opts.restore && attempts < 3) {
+          // Someone already uses this code: pick another one.
+          code = newRoomCode();
+          host.room.code = code;
+          store.set('tgos.last', { code, role: 'host' });
+        }
+        attempts++;
+        // A reloaded host's old id takes a few seconds to be released.
+        setTimeout(start, opts.restore ? 3000 : 200);
+        return;
+      }
+      if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') {
+        ev.onStatus('reconnecting');
+        attempts++;
+        peer?.destroy();
+        setTimeout(start, Math.min(10000, 1000 * attempts));
+      }
+    });
+  };
+  start();
+
+  return {
+    get code() {
+      return code;
+    },
+    isHost: true,
+    send: (msg) => host.handle(host.hostId, msg),
+    close() {
+      closed = true;
+      for (const c of conns.values()) {
+        try {
+          c.send({ t: 'closed', reason: 'closed.hostLeft' } satisfies HostMsg);
+        } catch {
+          /* ignore */
+        }
+      }
+      store.del('tgos.host.' + code);
+      store.del('tgos.last');
+      setTimeout(() => peer?.destroy(), 300);
+    },
+  };
+}
+
+/* ----------------------------------------------------------------- guest */
+
+export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): RoomLink {
+  const code = opts.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let peer: Peer | null = null;
+  let conn: DataConnection | null = null;
+  let closed = false;
+  let everOpen = false;
+  let retries = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const finish = (reason: string) => {
+    if (closed) return;
+    closed = true;
+    if (timer) clearTimeout(timer);
+    ev.onStatus('closed');
+    ev.onClosed(reason);
+    setTimeout(() => peer?.destroy(), 300);
+  };
+
+  const retry = () => {
+    if (closed) return;
+    if (retries++ > 40) return finish('closed.lost');
+    ev.onStatus('reconnecting');
+    timer = setTimeout(connect, Math.min(5000, 800 + retries * 400));
+  };
+
+  const connect = () => {
+    if (closed || !peer || peer.destroyed) return;
+    if (peer.disconnected) {
+      peer.reconnect();
+      return; // 'open' fires again and calls connect()
+    }
+    conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+    const c = conn;
+    c.on('open', () => {
+      c.send({ t: 'hello', name: opts.name, token: guestToken(code) } satisfies ClientMsg);
+    });
+    c.on('data', (raw) => {
+      const msg = raw as HostMsg;
+      switch (msg?.t) {
+        case 'welcome':
+          everOpen = true;
+          retries = 0;
+          store.set('tgos.guest.' + code, msg.token);
+          store.set('tgos.last', { code, role: 'guest' });
+          ev.onStatus('open');
+          ev.onWelcome?.(msg.playerId, msg.token, code);
+          break;
+        case 'snapshot':
+          ev.onSnapshot(msg.snap);
+          break;
+        case 'react':
+          ev.onReact?.(msg.from, msg.emoji, msg.id);
+          break;
+        case 'error':
+          if (!everOpen) finish(msg.key);
+          else ev.onError(msg.key);
+          break;
+        case 'closed':
+          store.del('tgos.guest.' + code);
+          store.del('tgos.last');
+          finish(msg.reason);
+          break;
+      }
+    });
+    c.on('close', () => {
+      if (conn === c && !closed) retry();
+    });
+    c.on('error', () => {
+      if (conn === c && !closed) retry();
+    });
+  };
+
+  ev.onStatus('connecting');
+  peer = new Peer(peerOptions());
+  peer.on('open', connect);
+  peer.on('error', (e: any) => {
+    if (closed) return;
+    if (e.type === 'peer-unavailable') {
+      if (!everOpen) return finish('err.noRoom');
+      return retry(); // host is reloading
+    }
+    if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'disconnected') retry();
+  });
+  peer.on('disconnected', () => {
+    if (!closed) retry();
+  });
+
+  return {
+    code,
+    isHost: false,
+    send(msg) {
+      if (conn?.open) conn.send(msg);
+      else ev.onError('err.offline');
+    },
+    close() {
+      if (conn?.open) conn.send({ t: 'leave' } satisfies ClientMsg);
+      store.del('tgos.guest.' + code);
+      store.del('tgos.last');
+      finish('closed.left');
+    },
+  };
+}
