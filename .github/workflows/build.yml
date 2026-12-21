@@ -43,8 +43,8 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           node scripts/peer-server.mjs &
-          npx vite preview --outDir dist-check --port 4173 --strictPort &
-          npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000 || sleep 5
+          npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
+          npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/fr node scripts/check-play.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/en node scripts/check-play.mjs
       - name: Keep the screenshots
