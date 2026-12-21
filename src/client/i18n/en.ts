@@ -81,6 +81,10 @@ export const en: Record<string, string> = {
   'chat.p.again': 'One more game?',
   'chat.p.hello': 'Hello everyone!',
   'err.slowDown': 'Slow down a little 🙂',
+  'room.addBot': "Add a robot",
+  'room.robot': "Robot",
+  'room.needMoreBots': "At least {n} players are needed. Alone? Add a robot!",
+  'err.noBots': "Robots can’t play this game yet.",
   'common.ok': 'OK',
   'common.lang': 'Français',
 };

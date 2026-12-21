@@ -107,6 +107,7 @@ export function hostRoom(
       ev.onStatus('open');
       ev.onWelcome?.(host.hostId, host.room.players[0].token, code);
       host.broadcast();
+      host.driveBots();
     });
     peer.on('connection', (conn) => {
       let playerId: string | null = null;

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { countUp, flyLabel } from '../../ui/fly';
 import type { BoardProps } from '../registry';
 import type { GView, Variant } from '../../../games/greedy/logic';
 import { scoreDice } from '../../../games/greedy/logic';
@@ -7,6 +8,21 @@ import { Avatar } from '../../ui/Avatar';
 import { Die } from '../../ui/Die';
 
 const fmt = (n: number, lang: string) => n.toLocaleString(lang === 'fr' ? 'fr-CA' : 'en-CA');
+
+/** A number that counts up (or down) to its new value. */
+function Num({ value, lang, className, testId }: { value: number; lang: string; className?: string; testId?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const prev = useRef(value);
+  useEffect(() => {
+    countUp(ref.current, prev.current, value, (n) => fmt(n, lang));
+    prev.current = value;
+  }, [value, lang]);
+  return (
+    <span ref={ref} className={className} data-testid={testId}>
+      {fmt(value, lang)}
+    </span>
+  );
+}
 
 export function GreedyCover() {
   return (
@@ -67,6 +83,17 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
     return () => clearTimeout(id);
   }, [v.rollId]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const e = v.lastEvent;
+    const root = rootRef.current;
+    if (!e || !root) return;
+    const tray = root.querySelector('[data-testid=tray]');
+    if (e.kind === 'bank') flyLabel(`+${fmt(e.points, lang)}`, tray, root.querySelector(`[data-score-row="${e.playerId}"] .score-pts`));
+    if (e.kind === 'bust' && e.lost > 0) flyLabel(`−${fmt(e.lost, lang)}`, root.querySelector('.turn-score'), tray, 'fly-label bad');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.rev]);
+
   useEffect(() => {
     const e = v.lastEvent;
     if (!e) return;
@@ -99,7 +126,7 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
   const canBank = myTurn && v.phase !== 'start' && (v.phase === 'kept' || selPts > 0) && !needEntry;
 
   return (
-    <div className="greedy">
+    <div className="greedy" ref={rootRef}>
       <aside className="scores" data-testid="scores">
         <div className="scores-head">
           <span>{t('greedy.target', { n: fmt(v.rules.target, lang) })}</span>
@@ -110,7 +137,7 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
             const active = p.id === v.turnPlayer && !v.winner;
             const pct = Math.min(100, (p.score / v.rules.target) * 100);
             return (
-              <li key={p.id} className={'score-row' + (active ? ' is-active' : '') + (p.score === leader && leader > 0 ? ' is-leader' : '')}>
+              <li key={p.id} data-score-row={p.id} className={'score-row' + (active ? ' is-active' : '') + (p.score === leader && leader > 0 ? ' is-leader' : '')}>
                 <Avatar name={playerName(p.id)} color={playerColor(p.id)} size={30} />
                 <div className="score-main">
                   <div className="score-line">
@@ -118,7 +145,7 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
                       {playerName(p.id)}
                       {p.id === snap.you && <span className="tag">{t('room.you')}</span>}
                     </span>
-                    <span className="score-pts">{fmt(p.score, lang)}</span>
+                    <Num className="score-pts" value={p.score} lang={lang} />
                   </div>
                   <div className="score-bar">
                     <span style={{ width: `${pct}%` }} />
@@ -134,15 +161,13 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
       </aside>
 
       <section className="dice-table">
-        <div className={'turn-banner' + (myTurn ? ' is-mine' : '')} data-testid="turn-banner">
+        <div className={'turn-banner' + (myTurn ? ' is-mine' : '')} data-testid="turn-banner" key={v.turnPlayer}>
           {v.winner ? '' : myTurn ? t('greedy.yourTurn') : t('greedy.theirTurn', { name: playerName(v.turnPlayer) })}
         </div>
 
         <div className="turn-score">
           <span className="turn-score-label">{t('greedy.turnScore')}</span>
-          <span className="turn-score-val" key={v.turnScore}>
-            {fmt(v.turnScore, lang)}
-          </span>
+          <Num className="turn-score-val" value={v.turnScore} lang={lang} />
           {sel.length > 0 && (
             <span className={'turn-sel' + (selPts ? '' : ' is-bad')}>
               {selPts ? `+${fmt(selPts, lang)}` : t('greedy.noScore')}

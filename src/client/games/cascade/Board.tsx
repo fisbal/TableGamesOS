@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flyTo } from '../../ui/fly';
 import type { BoardProps } from '../registry';
 import type { CView, Source, CAction } from '../../../games/cascade/logic';
 import { STAR } from '../../../games/cascade/logic';
@@ -101,6 +102,32 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
     }
   }, [snap.rev]);
 
+  // Every move flies from where it came from to where it lands, for every player.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const seenRev = useRef(snap.rev);
+  useLayoutEffect(() => {
+    const m = v.lastMove;
+    const root = rootRef.current;
+    if (seenRev.current === snap.rev || !m || !root) {
+      seenRev.current = snap.rev;
+      return;
+    }
+    seenRev.current = snap.rev;
+    const q = (sel: string) => root.querySelector(sel);
+    const mine = m.playerId === snap.you;
+    const oppSel = (x: string) => `[data-opp="${m.playerId}"] ${x}`;
+    let from: Element | null = null;
+    if (m.from === 'stock') from = mine ? q('[data-zone=stock]') : q(oppSel('[data-part=stock]'));
+    else if (m.from === 'discard') from = mine ? q(`[data-testid=discard-${m.pile}]`) : q(oppSel(`[data-part=discard-${m.pile}]`));
+    else from = mine ? q('[data-zone=hand]') : q(oppSel('.opp-head'));
+    if (m.kind === 'play' && !m.cleared) flyTo(from, q(`[data-testid=ladder-${m.ladder}]`));
+    if (m.kind === 'discard') {
+      const target = mine ? q(`[data-testid=discard-${m.pile}] .fan:last-child .card`) : q(oppSel(`[data-part=discard-${m.pile}] .card`));
+      flyTo(mine ? q('[data-zone=hand]') : q(oppSel('.opp-head')), target);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.rev]);
+
   const cardOf = (s: Source | null): number | undefined => {
     if (!s || !me) return undefined;
     if (s.kind === 'hand') return hand[s.index];
@@ -147,13 +174,13 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
           : t('cascade.hintIdle');
 
   return (
-    <div className="cascade">
+    <div className="cascade" ref={rootRef}>
       {/* ---------- other players ---------- */}
       <div className="opps" data-count={others.length}>
         {others.map((p) => {
           const active = p.id === v.turnPlayer && !v.winner;
           return (
-            <div key={p.id} className={'opp' + (active ? ' is-active' : '')} data-testid={`opp-${p.id}`}>
+            <div key={p.id} className={'opp' + (active ? ' is-active' : '')} data-testid={`opp-${p.id}`} data-opp={p.id}>
               <div className="opp-head">
                 <Avatar name={playerName(p.id)} color={playerColor(p.id)} size={26} />
                 <span className="opp-name">{playerName(p.id)}</span>
@@ -162,13 +189,17 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
                 </span>
               </div>
               <div className="opp-row">
-                <div className="opp-stock">
+                <div className="opp-stock" data-part="stock">
                   <Card value={p.stockTop} size="sm" />
-                  <span className="badge">{p.stockCount}</span>
+                  <span className="badge" key={p.stockCount}>
+                    {p.stockCount}
+                  </span>
                 </div>
                 <div className="opp-discards">
                   {p.discards.map((d, i) => (
-                    <Card key={i} value={d.length ? d[d.length - 1] : null} size="xs" />
+                    <span key={i} data-part={`discard-${i}`}>
+                      <Card value={d.length ? d[d.length - 1] : null} size="xs" />
+                    </span>
                   ))}
                 </div>
               </div>
@@ -179,7 +210,7 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
 
       {/* ---------- centre: draw + ladders ---------- */}
       <div className="centre">
-        <div className={'turn-banner' + (myTurn ? ' is-mine' : '')} role="status" data-testid="turn-banner">
+        <div className={'turn-banner' + (myTurn ? ' is-mine' : '')} role="status" data-testid="turn-banner" key={v.turnPlayer}>
           {v.winner ? '' : myTurn ? t('cascade.yourTurn') : t('cascade.theirTurn', { name: turnName })}
         </div>
         <div className="ladders">
@@ -231,7 +262,7 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
       {/* ---------- me ---------- */}
       {me && (
         <div className={'mine' + (myTurn ? ' is-active' : '')}>
-          <div className="my-stock">
+          <div className="my-stock" data-zone="stock">
             <span className="zone-label">{t('cascade.stock')}</span>
             <div className="stock-stack" data-depth={Math.min(4, me.stockCount)}>
               <Card
@@ -242,7 +273,7 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
                 testId="my-stock"
               />
             </div>
-            <span className="stock-count" data-testid="stock-count">
+            <span className="stock-count" data-testid="stock-count" key={me.stockCount}>
               {t('cascade.stockLeft', { n: me.stockCount })}
             </span>
           </div>
@@ -287,7 +318,7 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
 
           <div className="my-hand">
             <span className="zone-label">{t('cascade.hand')}</span>
-            <div className="hand-row">
+            <div className="hand-row" data-zone="hand">
               {hand.map((c, i) => (
                 <div key={`${c}-${i}`} className="hand-slot" style={{ ['--i' as any]: i, ['--n' as any]: hand.length }}>
                   <Card

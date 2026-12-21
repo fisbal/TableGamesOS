@@ -27,6 +27,8 @@ export interface SavedRoom {
 export const PHRASES = ['gg', 'wellPlayed', 'yourTurn', 'hurry', 'oops', 'thanks', 'again', 'hello'];
 export const REACTIONS = ['👏', '😂', '😮', '😅', '❤️', '🎉', '😡', '🤞'];
 const CHAT_KEEP = 80;
+export const BOT_NAMES = ['Ada', 'Max', 'Lili', 'Hugo', 'Zoé', 'Léo', 'Nina', 'Oscar', 'Mia'];
+export const BOT_PREFIX = '🤖 ';
 
 const rid = (n = 10) => {
   const a = new Uint8Array(n);
@@ -57,6 +59,11 @@ export class RoomHost {
   private chatTimes = new Map<string, number[]>();
   private now: () => number = () => Date.now();
 
+  /** How robots wait between moves (tests pass a synchronous scheduler). */
+  schedule: (fn: () => void, ms: number) => void = (fn, ms) => setTimeout(fn, ms);
+  botDelay = 950;
+  private botPending = false;
+
   constructor(
     init: SavedRoom | { code: string; gameId: string; hostName: string },
     send: (playerId: string, msg: HostMsg) => void,
@@ -66,7 +73,7 @@ export class RoomHost {
     this.rng = rng;
     if ('players' in init) {
       this.room = init;
-      for (const p of this.room.players) p.connected = p.id === this.room.hostId;
+      for (const p of this.room.players) p.connected = p.id === this.room.hostId || !!p.bot;
     } else {
       const game = GAMES[init.gameId];
       if (!game) throw new Error('unknown game');
@@ -194,6 +201,21 @@ export class RoomHost {
         r.winners = null;
         return this.changed();
       }
+      case 'addBot': {
+        if (!isHost) return err('err.hostOnly');
+        if (r.status === 'playing') return err('err.inProgress');
+        const limit = Math.min(MAX_PLAYERS, this.game.maxPlayers);
+        if (r.players.length >= limit) return err('err.full');
+        if (!this.game.bot) return err('err.noBots');
+        const used = new Set(r.players.map((p) => p.name));
+        const name = BOT_PREFIX + (BOT_NAMES.find((n) => !used.has(BOT_PREFIX + n)) ?? String(r.players.length));
+        const colors = new Set(r.players.map((p) => p.color));
+        let color = 0;
+        while (colors.has(color)) color++;
+        r.players.push({ id: 'b_' + rid(6), token: rid(16), name, connected: true, isHost: false, color, bot: true });
+        this.sys('chat.joined', { name });
+        return this.changed();
+      }
       case 'kick': {
         if (!isHost || msg.playerId === r.hostId) return;
         this.send(msg.playerId, { t: 'closed', reason: 'closed.kicked' });
@@ -293,5 +315,34 @@ export class RoomHost {
     this.room.rev++;
     this.broadcast();
     this.onChange?.(this.room);
+    this.driveBots();
+  }
+
+  /** If a robot is due to play, let it make one move after a short, human-like pause. */
+  driveBots() {
+    const r = this.room;
+    if (this.botPending || r.status !== 'playing' || !this.game.bot) return;
+    const bot = this.game.activePlayers(r.state).map((id) => r.players.find((p) => p.id === id)).find((p) => p?.bot);
+    if (!bot) return;
+    this.botPending = true;
+    const rev = r.rev;
+    this.schedule(() => {
+      this.botPending = false;
+      if (r.rev !== rev || r.status !== 'playing') return this.driveBots();
+      const action = this.game.bot!(r.state, bot.id, this.rng);
+      if (action == null) return;
+      const res = this.game.apply(r.state, bot.id, action, this.rng);
+      if (!res.ok) {
+        console.warn('robot move refused', res.error, action);
+        return;
+      }
+      r.state = res.state;
+      const result = this.game.result(r.state);
+      if (result) {
+        r.status = 'ended';
+        r.winners = result.winners;
+      }
+      this.changed();
+    }, this.botDelay);
   }
 }

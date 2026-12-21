@@ -36,6 +36,8 @@ export interface GameModule<S = any, A = any, V = any> {
   activePlayers(state: S): string[];
   /** null while running; winners' ids when finished. */
   result(state: S): { winners: string[] } | null;
+  /** A robot's next action, or null to wait. Robots act one step at a time. */
+  bot?(state: S, playerId: string, rng: Rng): A | null;
   /** Called when a player leaves for good during a game. */
   onPlayerLeave?(state: S, playerId: string, rng: Rng): S;
 }
@@ -48,6 +50,7 @@ export interface PublicPlayer {
   connected: boolean;
   isHost: boolean;
   color: number; // avatar palette index
+  bot?: boolean;
 }
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
@@ -88,6 +91,7 @@ export type ClientMsg =
   | { t: 'setGame'; gameId: string }
   | { t: 'rematch' }
   | { t: 'kick'; playerId: string }
+  | { t: 'addBot' }
   | { t: 'leave' }
   | { t: 'chat'; text?: string; phrase?: string }
   | { t: 'react'; emoji: string };

@@ -80,7 +80,14 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
           {Array.from({ length: max }, (_, i) => {
             const p = snap.players[i];
             if (!p)
-              return (
+              return isHost && game.bot && i === snap.players.length ? (
+                <li key={i} className="seat seat-empty seat-add">
+                  <button className="seat-add-btn" onClick={() => link.send({ t: 'addBot' })} data-testid="add-bot">
+                    <span className="seat-dot">🤖</span>
+                    {t('room.addBot')}
+                  </button>
+                </li>
+              ) : (
                 <li key={i} className="seat seat-empty">
                   <span className="seat-dot" />
                   {t('room.emptySeat')}
@@ -89,10 +96,11 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
             return (
               <li key={p.id} className={'seat' + (p.connected ? '' : ' is-away')}>
                 <Avatar name={p.name} color={p.color} />
-                <span className="seat-name">{p.name}</span>
+                <span className="seat-name">{p.bot ? p.name.replace(/^🤖\s*/, '') : p.name}</span>
                 {p.isHost && <span className="tag tag-gold">{t('room.host')}</span>}
                 {p.id === snap.you && <span className="tag">{t('room.you')}</span>}
                 {!p.connected && <span className="tag tag-muted">{t('room.away')}</span>}
+                {p.bot && <span className="tag tag-bot">{t('room.robot')}</span>}
                 {isHost && !p.isHost && (
                   <button className="seat-kick" onClick={() => link.send({ t: 'kick', playerId: p.id })} title={t('room.kick')}>
                     ✕
@@ -138,7 +146,7 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
             >
               {t('room.start')}
             </button>
-            {snap.players.length < game.minPlayers && <p className="muted">{t('room.needMore', { n: game.minPlayers })}</p>}
+            {snap.players.length < game.minPlayers && <p className="muted">{t(game.bot ? 'room.needMoreBots' : 'room.needMore', { n: game.minPlayers })}</p>}
             <p className="muted small">{t('room.hostNote')}</p>
           </>
         ) : (

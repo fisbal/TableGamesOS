@@ -205,7 +205,7 @@ export const cascade: GameModule<CState, CAction, CView> = {
         s.ladders[li] = [];
         cleared = true;
       }
-      s.lastMove = { playerId, kind: 'play', card, from: from.kind, ladder: li, cleared };
+      s.lastMove = { playerId, kind: 'play', card, from: from.kind, ladder: li, cleared, pile: from.kind === 'discard' ? from.pile : undefined };
 
       if (p.stock.length === 0) {
         s.winner = p.id;
@@ -270,6 +270,8 @@ export const cascade: GameModule<CState, CAction, CView> = {
     return s.winner ? { winners: [s.winner] } : null;
   },
 
+  bot: (s, id) => cascadeBot(s, id),
+
   onPlayerLeave(state, playerId, rng) {
     const idx = state.players.findIndex((p) => p.id === playerId);
     if (idx < 0 || state.winner) return state;
@@ -296,4 +298,78 @@ function endTurn(s: CState, rng: Rng) {
   s.turn = nextActive(s, s.turn);
   s.turnCount += 1;
   refill(s, s.players[s.turn], rng);
+}
+
+/* ---------------------------------------------------------------- robot */
+
+/** A sensible robot: race the stock, keep stars for when they free the stock,
+ *  play discard tops before hand cards, and keep discard piles tidy. */
+export function cascadeBot(s: CState, playerId: string): CAction | null {
+  const p = s.players[s.turn];
+  if (!p || p.id !== playerId || s.winner) return null;
+  const stockTop = p.stock[p.stock.length - 1];
+  const nexts = s.ladders.map((l) => l.length + 1);
+
+  // 1. Stock card fits somewhere: play it (prefer an exact fit over a star slot).
+  if (stockTop !== undefined) {
+    const li = stockTop === STAR ? bestLadderForStar(nexts) : nexts.indexOf(stockTop);
+    if (li >= 0) return { type: 'play', from: { kind: 'stock' }, ladder: li };
+  }
+
+  type Src = { from: Source; card: number };
+  const sources: Src[] = [
+    ...p.discards.flatMap((d, pile): Src[] => (d.length ? [{ from: { kind: 'discard', pile }, card: d[d.length - 1] }] : [])),
+    ...p.hand.map((card, index): Src => ({ from: { kind: 'hand', index }, card })),
+  ];
+  const stars = sources.filter((x) => x.card === STAR);
+
+  // 2. Climb a ladder towards the stock card if we can get there.
+  if (stockTop !== undefined && stockTop !== STAR) {
+    for (let li = 0; li < LADDERS; li++) {
+      const need = stockTop - nexts[li];
+      if (need <= 0) continue;
+      const have = new Set(sources.filter((x) => x.card !== STAR).map((x) => x.card));
+      let missing = 0;
+      for (let v = nexts[li]; v < stockTop; v++) if (!have.has(v)) missing++;
+      if (missing > stars.length) continue;
+      const exact = sources.find((x) => x.card === nexts[li]);
+      if (exact) return { type: 'play', from: exact.from, ladder: li };
+      if (stars.length) return { type: 'play', from: stars[0].from, ladder: li };
+    }
+  }
+
+  // 3. Free numbered cards: discard tops first, then the hand.
+  for (const x of sources) {
+    if (x.card === STAR) continue;
+    const li = nexts.indexOf(x.card);
+    if (li >= 0) return { type: 'play', from: x.from, ladder: li };
+  }
+
+  // 4. End the turn on a discard pile.
+  if (p.hand.length === 0) return { type: 'pass' };
+  let index = 0;
+  p.hand.forEach((c, i) => {
+    const cur = p.hand[index];
+    if (cur === STAR || (c !== STAR && c > cur)) index = i;
+  });
+  const card = p.hand[index];
+  const tops = p.discards.map((d) => (d.length ? d[d.length - 1] : null));
+  let pile = tops.findIndex((t) => t !== null && t !== STAR && (t === card || t === card + 1));
+  if (pile < 0) pile = tops.findIndex((t) => t === null);
+  if (pile < 0) {
+    pile = 0;
+    tops.forEach((t, i) => {
+      if ((t ?? 0) > (tops[pile] ?? 0)) pile = i;
+    });
+  }
+  return { type: 'discard', index, pile };
+}
+
+function bestLadderForStar(nexts: number[]): number {
+  // A star from the stock: put it where it helps least for opponents (the highest ladder).
+  let best = 0;
+  nexts.forEach((n, i) => {
+    if (n > nexts[best]) best = i;
+  });
+  return best;
 }

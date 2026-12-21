@@ -280,7 +280,13 @@ export const greedy: GameModule<GState, GAction, GView> = {
         const e = keep(s, action.keep);
         if (e) return { ok: false, error: e };
       }
-      if (!p.onBoard && s.turnScore < s.rules.entry) return { ok: false, error: 'greedy.err.entry' };
+      if (!p.onBoard && s.turnScore < s.rules.entry) {
+        if (s.diceLeft > 0) return { ok: false, error: 'greedy.err.entry' };
+        // every die used, hot dice off, still under the opening score: the turn ends empty
+        s.lastEvent = { kind: 'bust', playerId, roll: [], lost: s.turnScore };
+        nextTurn(s);
+        return { ok: true, state: s };
+      }
       p.onBoard = true;
       p.score += s.turnScore;
       s.lastEvent = { kind: 'bank', playerId, points: s.turnScore, total: p.score };
@@ -310,6 +316,8 @@ export const greedy: GameModule<GState, GAction, GView> = {
     return s.winner ? { winners: s.winner } : null;
   },
 
+  bot: (s, id) => greedyBot(s, id),
+
   onPlayerLeave(state, playerId) {
     const idx = state.players.findIndex((p) => p.id === playerId);
     if (idx < 0 || state.winner) return state;
@@ -330,3 +338,28 @@ export const greedy: GameModule<GState, GAction, GView> = {
     return s;
   },
 };
+
+/* ---------------------------------------------------------------- robot */
+
+/** Banks like a careful family player: more dice left, more courage. */
+export function greedyBot(s: GState, playerId: string): GAction | null {
+  const p = s.players[s.turn];
+  if (!p || p.id !== playerId || s.winner) return null;
+  if (s.phase === 'start') return { type: 'roll' };
+  const canBank = (total: number) => p.onBoard || total >= s.rules.entry;
+  const wantBank = (total: number, left: number) => {
+    if (!canBank(total)) return false;
+    if (p.score + total >= s.rules.target) return true;
+    // in the last round, chase the leader
+    if (s.finalFrom !== null) return p.score + total > Math.max(...s.players.filter((x) => x.id !== p.id).map((x) => x.score));
+    if (left === 0) return !s.rules.hotDice;
+    const need = left >= 5 ? 2000 : left === 4 ? 700 : left === 3 ? 400 : 250;
+    return total >= need;
+  };
+  if (s.phase === 'kept') return wantBank(s.turnScore, s.diceLeft) || s.diceLeft === 0 ? { type: 'bank' } : { type: 'roll' };
+  const best = bestInRoll(s.roll, s.rules.variant);
+  const total = s.turnScore + best.score;
+  let left = s.diceLeft - best.pick.length;
+  if (left === 0 && s.rules.hotDice) left = s.rules.dice;
+  return { type: left === 0 || wantBank(total, left) ? 'bank' : 'roll', keep: best.pick };
+}
