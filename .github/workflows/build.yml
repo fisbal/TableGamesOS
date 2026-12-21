@@ -23,6 +23,7 @@ jobs:
   check:
     name: Tests and a live 3-device game
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,6 +51,8 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/greedy-fr node --import tsx scripts/check-greedy.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/greedy-en node --import tsx scripts/check-greedy.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/bots timeout 300 node --import tsx scripts/check-bots.mjs || echo "::warning::robot live check did not finish"
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/chess node --import tsx scripts/check-chess.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/checkers node --import tsx scripts/check-checkers.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

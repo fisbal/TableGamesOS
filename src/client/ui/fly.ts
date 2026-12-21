@@ -23,8 +23,9 @@ export function flyTo(from: Element | null, target: Element | null, opts: { dura
   ghost.classList.remove('is-target', 'is-selected', 'is-playable', 'is-pop');
   document.body.appendChild(ghost);
   const el = target as HTMLElement;
-  const prev = el.style.visibility;
-  el.style.visibility = 'hidden';
+  // opacity, not visibility: the real element stays tappable while its copy is in the air
+  const prev = el.style.opacity;
+  el.style.opacity = '0';
   const dx = a.left + a.width / 2 - (b.left + b.width / 2);
   const dy = a.top + a.height / 2 - (b.top + b.height / 2);
   const s0 = Math.max(0.35, Math.min(1.4, a.width / b.width));
@@ -38,13 +39,17 @@ export function flyTo(from: Element | null, target: Element | null, opts: { dura
     ],
     { duration: opts.duration ?? 520, delay: opts.delay ?? 0, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' },
   );
+  let finished = false;
   const done = () => {
+    if (finished) return;
+    finished = true;
     ghost.remove();
-    el.style.visibility = prev;
+    el.style.opacity = prev;
     el.animate([{ transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' });
   };
   anim.onfinish = done;
   anim.oncancel = done;
+  setTimeout(done, (opts.duration ?? 520) + (opts.delay ?? 0) + 400); // never leave a card invisible
 }
 
 /** Floats a small label (e.g. "+400") from one element to another. */

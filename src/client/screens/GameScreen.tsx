@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { RoomSnapshot } from '../../shared/types';
 import type { RoomLink } from '../../net/peer';
 import { clientGame } from '../games/registry';
@@ -11,6 +11,11 @@ import { Avatar } from '../ui/Avatar';
 export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void }) {
   const { t } = useI18n();
   const [rules, setRules] = useState(false);
+  const [peek, setPeek] = useState(false);
+  useEffect(() => {
+    if (snap.status !== 'ended') setPeek(false);
+  }, [snap.status]);
+  const endReason = (snap.view as { end?: { reason?: string } } | null)?.end?.reason;
   const cg = clientGame(snap.gameId)!;
   const byId = new Map(snap.players.map((p) => [p.id, p]));
   const name = (id: string) => byId.get(id)?.name ?? '—';
@@ -42,7 +47,12 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
         <cg.Board snap={snap} send={(m) => link.send(m)} playerName={name} playerColor={color} />
       </main>
 
-      {snap.status === 'ended' && (
+      {snap.status === 'ended' && peek && (
+        <button className="btn btn-gold end-chip" onClick={() => setPeek(false)}>
+          🏆 {t('end.result')}
+        </button>
+      )}
+      {snap.status === 'ended' && !peek && (
         <div className="modal-back end-back">
           <div className="confetti" aria-hidden>
             {Array.from({ length: 36 }, (_, i) => (
@@ -51,13 +61,19 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
           </div>
           <div className="modal end" role="dialog" aria-modal data-testid="end">
             {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
-            <h2 className="end-title">{iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
+            <h2 className="end-title">{winners.length === 0 ? t('end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
+            {endReason && <p className="end-reason">{t(`${snap.gameId}.end.${endReason}`)}</p>}
             {isHost ? (
               <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} data-testid="again">
                 {t('end.again')}
               </button>
             ) : (
               <p className="muted">{t('end.waitHost')}</p>
+            )}
+            {endReason && (
+              <button className="btn btn-ghost btn-small" onClick={() => setPeek(true)} data-testid="peek">
+                {t('end.seeBoard')}
+              </button>
             )}
           </div>
         </div>

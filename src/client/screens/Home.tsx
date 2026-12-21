@@ -131,7 +131,7 @@ export function Home({
                 <h3 className="game-name">{t(`${g.id}.name`)}</h3>
                 <p className="game-pitch">{t(`${g.id}.pitch`)}</p>
                 <div className="game-meta">
-                  <span>👥 {t('home.players', { min: g.minPlayers, max: g.maxPlayers })}</span>
+                  <span>👥 {g.minPlayers === g.maxPlayers ? t('home.playersN', { n: g.minPlayers }) : t('home.players', { min: g.minPlayers, max: g.maxPlayers })}</span>
                   <span>⏱ {t('home.minutes', { n: g.minutes })}</span>
                 </div>
                 <button className="btn btn-gold btn-wide" onClick={() => withName((n) => onCreate(g.id, n))} data-testid={`create-${g.id}`}>
