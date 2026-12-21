@@ -7,7 +7,7 @@ import { useBoard3D } from '../../three/useBoard3D';
 import { chessPiece } from '../../three/pieces';
 import type { MoveAnim } from '../../three/Board3D';
 
-const THEME = { light: '#e9d3a4', dark: '#7a4a2a', frame: '#3b2414' };
+const THEME = { light: '#c29763', dark: '#563321', frame: '#4a2d1c' };
 const GLYPH: Record<string, string> = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 

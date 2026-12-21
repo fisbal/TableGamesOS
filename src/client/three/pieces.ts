@@ -1,21 +1,48 @@
 /**
  * Turned-wood style pieces built from lathe profiles (no model files to load):
- * ivory and ebony with a lacquer finish, and a thin gold band on kings and queens.
+ * boxwood and rosewood with a satin finish, like a wooden club tournament set.
  */
 import * as THREE from 'three';
 
 const cache = new Map<string, THREE.BufferGeometry>();
 const mats = new Map<string, THREE.Material>();
 
-function mat(kind: 'w' | 'b' | 'gold' | 'wKing' | 'bKing'): THREE.Material {
+/** Turned-wood texture: grain running up the piece (u goes around, v goes up). */
+function woodTexture(base: string, dark: string, light: string, seed: number): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  g.fillStyle = base;
+  g.fillRect(0, 0, c.width, c.height);
+  let s = seed * 7919 + 17;
+  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * c.width;
+    g.strokeStyle = rnd() < 0.65 ? dark : light;
+    g.globalAlpha = 0.12 + rnd() * 0.22;
+    g.lineWidth = 0.8 + rnd() * 2.6;
+    g.beginPath();
+    g.moveTo(x, 0);
+    const amp = 2 + rnd() * 6, f = 0.006 + rnd() * 0.012, ph = rnd() * 6;
+    for (let y = 0; y <= c.height; y += 8) g.lineTo(x + Math.sin(y * f + ph) * amp, y);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+function mat(kind: 'w' | 'b' | 'wKing' | 'bKing'): THREE.Material {
   let m = mats.get(kind);
   if (m) return m;
-  if (kind === 'gold') m = new THREE.MeshPhysicalMaterial({ color: 0xd8ae3c, metalness: 1, roughness: 0.28 });
-  else if (kind === 'wKing') m = new THREE.MeshPhysicalMaterial({ color: 0xcdb98c, roughness: 0.4, clearcoat: 0.6 });
-  else if (kind === 'bKing') m = new THREE.MeshPhysicalMaterial({ color: 0x4a3a2e, roughness: 0.35, clearcoat: 0.8 });
-  else if (kind === 'w')
-    m = new THREE.MeshPhysicalMaterial({ color: 0xf1e7cf, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2, sheen: 0.4, sheenColor: new THREE.Color(0xfff6e0) });
-  else m = new THREE.MeshPhysicalMaterial({ color: 0x241c17, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 });
+  // boxwood and rosewood with a satin oil finish, like a club tournament set
+  if (kind === 'w') m = new THREE.MeshPhysicalMaterial({ map: woodTexture('#d2a468', '#9b6a35', '#e8c48c', 3), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 });
+  else if (kind === 'b') m = new THREE.MeshPhysicalMaterial({ map: woodTexture('#4a2516', '#26100a', '#6a3a26', 5), roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.3 });
+  else if (kind === 'wKing') m = new THREE.MeshPhysicalMaterial({ color: 0x8f6534, roughness: 0.5 });
+  else m = new THREE.MeshPhysicalMaterial({ color: 0x24100a, roughness: 0.45 });
   mats.set(kind, m);
   return m;
 }
@@ -99,7 +126,7 @@ export function chessPiece(code: string): THREE.Object3D {
     const turn = c === 'w' ? Math.PI / 2 + 0.75 : -Math.PI / 2 + 0.75;
     head.rotation.y = turn;
     grp.add(head);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), mat('gold'));
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), mat(c === 'w' ? 'wKing' : 'bKing'));
     const eye2 = eye.clone();
     // eyes sit on both cheeks: local (0.13, 0.56, ±0.155) turned like the head
     for (const [e, zz] of [[eye, 0.155], [eye2, -0.155]] as const) {
@@ -110,7 +137,7 @@ export function chessPiece(code: string): THREE.Object3D {
     grp.add(eye, eye2);
   }
   if (k === 'q' || k === 'k') {
-    const band = new THREE.Mesh(torusGeo('band' + k, k === 'q' ? 0.215 : 0.225, 0.018), mat('gold'));
+    const band = new THREE.Mesh(torusGeo('band' + k, k === 'q' ? 0.215 : 0.225, 0.018), mat(c));
     band.rotation.x = Math.PI / 2;
     band.position.y = k === 'q' ? 0.78 : 0.84;
     grp.add(band);
@@ -118,21 +145,21 @@ export function chessPiece(code: string): THREE.Object3D {
   if (k === 'q') {
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
-      const pearl = new THREE.Mesh(sphereGeo('pearl', 0.035), mat('gold'));
+      const pearl = new THREE.Mesh(sphereGeo('pearl', 0.035), mat(c));
       pearl.position.set(Math.cos(a) * 0.22, 1.1, Math.sin(a) * 0.22);
       grp.add(pearl);
     }
   }
   if (k === 'k') {
-    const v = new THREE.Mesh(boxGeo('crossV', 0.07, 0.26, 0.07), mat('gold'));
+    const v = new THREE.Mesh(boxGeo('crossV', 0.07, 0.26, 0.07), mat(c));
     v.position.y = 1.31;
-    const h = new THREE.Mesh(boxGeo('crossH', 0.2, 0.07, 0.07), mat('gold'));
+    const h = new THREE.Mesh(boxGeo('crossH', 0.2, 0.07, 0.07), mat(c));
     h.position.y = 1.34;
     grp.add(v, h);
   }
   if (k === 'b') {
     // the mitre's slit
-    const slit = new THREE.Mesh(boxGeo('slit', 0.025, 0.16, 0.4), new THREE.MeshBasicMaterial({ color: c === 'w' ? 0x6b5a3a : 0x0a0806 }));
+    const slit = new THREE.Mesh(boxGeo('slit', 0.025, 0.16, 0.4), new THREE.MeshBasicMaterial({ color: c === 'w' ? 0x5a3a1c : 0x120805 }));
     slit.position.set(0.04, 0.88, 0);
     slit.rotation.z = -0.5;
     grp.add(slit);
@@ -149,16 +176,14 @@ export function draughtsPiece(code: string): THREE.Object3D {
   const grp = new THREE.Group();
   const disc = () => {
     const d = new THREE.Group();
-    const body = new THREE.Mesh(lathe('disc', [[0, 0], [0.37, 0], [0.4, 0.03], [0.4, 0.12], [0.37, 0.15], [0.3, 0.15], [0.29, 0.13], [0, 0.13]], 56), mat(c));
+    // turned disc: rounded edge, raised rim on top, a hollow centre with a small boss
+    const prof: [number, number][] = [
+      [0, 0], [0.34, 0], [0.375, 0.008], [0.395, 0.03], [0.4, 0.06], [0.398, 0.095], [0.388, 0.122], [0.37, 0.14],
+      [0.345, 0.148], [0.315, 0.145], [0.3, 0.135], [0.29, 0.118], [0.27, 0.105], [0.2, 0.1], [0.14, 0.102],
+      [0.13, 0.112], [0.11, 0.118], [0.08, 0.112], [0.06, 0.104], [0, 0.104],
+    ];
+    const body = new THREE.Mesh(lathe('disc', prof, 64), mat(c));
     d.add(body);
-    const ring = new THREE.Mesh(torusGeo('ringDisc', 0.2, 0.014), mat(c === 'w' ? 'wKing' : 'bKing'));
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.135;
-    d.add(ring);
-    const ring2 = new THREE.Mesh(torusGeo('ringDisc2', 0.1, 0.012), mat(c === 'w' ? 'wKing' : 'bKing'));
-    ring2.rotation.x = Math.PI / 2;
-    ring2.position.y = 0.135;
-    d.add(ring2);
     return d;
   };
   grp.add(disc());
@@ -166,11 +191,11 @@ export function draughtsPiece(code: string): THREE.Object3D {
     const top = disc();
     top.position.y = 0.155;
     grp.add(top);
-    const crown = new THREE.Mesh(torusGeo('crown', 0.24, 0.025), mat('gold'));
+    const crown = new THREE.Mesh(torusGeo('crown', 0.24, 0.025), mat(c === 'w' ? 'wKing' : 'bKing'));
     crown.rotation.x = Math.PI / 2;
     crown.position.y = 0.3;
     grp.add(crown);
-    const gem = new THREE.Mesh(sphereGeo('gem', 0.06), mat('gold'));
+    const gem = new THREE.Mesh(sphereGeo('gem', 0.06), mat(c === 'w' ? 'wKing' : 'bKing'));
     gem.position.y = 0.3;
     grp.add(gem);
   }

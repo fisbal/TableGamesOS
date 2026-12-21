@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export type PieceFactory = (code: string) => THREE.Object3D;
 
@@ -72,12 +73,12 @@ export class Board3D {
     this.n = n;
     this.factory = factory;
     this.flipped = flipped;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.className = 'board3d-canvas';
     host.appendChild(this.renderer.domElement);
@@ -85,6 +86,11 @@ export class Board3D {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
+    this.scene.environmentIntensity = 0.4;
+    // a dim room: the table fades into darkness around a spot-lit board
+    const room = new THREE.Color(0x0b0906);
+    this.scene.background = room;
+    this.scene.fog = new THREE.Fog(room, n * 1.9, n * 4.2);
 
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -97,19 +103,26 @@ export class Board3D {
     this.controls.maxDistance = n * 2.6;
     this.controls.addEventListener('change', () => (this.dirty = true));
 
-    this.scene.add(new THREE.HemisphereLight(0xfff4de, 0x1a3a2c, 0.55));
-    const sun = new THREE.DirectionalLight(0xfff1d6, 2.1);
-    sun.position.set(-n * 0.45, n * 1.3, n * 0.7);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    const sc = sun.shadow.camera;
-    sc.left = sc.bottom = -n * 0.8;
-    sc.right = sc.top = n * 0.8;
-    sc.near = 1;
-    sc.far = n * 4;
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.02;
-    this.scene.add(sun);
+    this.scene.add(new THREE.HemisphereLight(0xfff1dc, 0x241a10, 0.22));
+    // key light: a warm spot above the board, like a lamp over a games table
+    const spot = new THREE.SpotLight(0xffe4bd, 2.1, 0, Math.atan((n * 0.95) / (n * 2)), 0.55, 0);
+    spot.position.set(-n * 0.25, n * 2, n * 0.45);
+    spot.target.position.set(0, 0, 0);
+    spot.castShadow = true;
+    spot.shadow.mapSize.set(2048, 2048);
+    spot.shadow.camera.near = n * 0.8;
+    spot.shadow.camera.far = n * 4;
+    spot.shadow.bias = -0.0003;
+    spot.shadow.normalBias = 0.02;
+    spot.shadow.radius = 4;
+    this.scene.add(spot, spot.target);
+    // soft fill from the other side so dark pieces keep their shape
+    const fill = new THREE.DirectionalLight(0xcfe0ff, 0.55);
+    fill.position.set(n, n * 0.8, -n * 0.6);
+    this.scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffd9a0, 0.4);
+    rim.position.set(0, n * 0.5, -n * 1.5);
+    this.scene.add(rim);
 
     this.boardMesh = this.buildBoard(theme);
     this.hl.position.y = 0.002;
@@ -240,55 +253,72 @@ export class Board3D {
         g.fillStyle = darkSq ? theme.dark : theme.light;
         const x = f * px, y = (n - 1 - r) * px;
         g.fillRect(x, y, px, px);
-        woodGrain(g, x, y, px, px, darkSq ? 0.22 : 0.12, (r * 31 + f * 17) % 7);
+        // gentle tone change from square to square, like real veneer
+        const tone = ((r * 7 + f * 13) % 5) / 5 - 0.4;
+        g.fillStyle = tone > 0 ? `rgba(255,240,210,${tone * 0.08})` : `rgba(40,20,5,${-tone * 0.1})`;
+        g.fillRect(x, y, px, px);
+        woodGrain(g, x, y, px, px, darkSq ? 0.12 : 0.05, (r * 31 + f * 17) % 7, (r + f) % 2 === 0);
       }
     const tex = this.track(new THREE.CanvasTexture(c));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const top = new THREE.Mesh(
       new THREE.PlaneGeometry(n, n),
-      new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35 }),
+      new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
     );
     top.rotation.x = -Math.PI / 2;
     top.receiveShadow = true;
     this.scene.add(top);
 
-    // frame: a raised wooden border with a gold inlay line and engraved coordinates
+    // frame: a raised, beveled walnut border around the squares, with engraved coordinates
     const border = 0.62;
     const thick = 0.32;
+    const size = n + border * 2;
     const fc = document.createElement('canvas');
     const fpx = 64;
-    fc.width = fc.height = Math.round((n + border * 2) * fpx);
+    fc.width = fc.height = Math.round(size * fpx);
     const fg = fc.getContext('2d')!;
     fg.fillStyle = theme.frame;
     fg.fillRect(0, 0, fc.width, fc.height);
-    woodGrain(fg, 0, 0, fc.width, fc.height, 0.3, 3);
+    // grain runs along each side of the frame, mitred at the corners
     const inset = border * fpx;
-    fg.strokeStyle = '#d9b44a';
-    fg.lineWidth = 3;
-    fg.strokeRect(inset - 10, inset - 10, n * fpx + 20, n * fpx + 20);
-    fg.lineWidth = 1;
-    fg.strokeRect(inset - 16, inset - 16, n * fpx + 32, n * fpx + 32);
+    for (const side of [0, 1, 2, 3]) {
+      fg.save();
+      fg.beginPath();
+      const W = fc.width;
+      const tri = [[[0, 0], [W, 0], [W - inset, inset], [inset, inset]], [[W, 0], [W, W], [W - inset, W - inset], [W - inset, inset]], [[W, W], [0, W], [inset, W - inset], [W - inset, W - inset]], [[0, W], [0, 0], [inset, inset], [inset, W - inset]]][side]!;
+      tri.forEach(([x, y], i) => (i ? fg.lineTo(x!, y!) : fg.moveTo(x!, y!)));
+      fg.closePath();
+      fg.clip();
+      woodGrain(fg, 0, 0, W, W, 0.28, side + 3, side % 2 === 1);
+      fg.restore();
+      fg.strokeStyle = 'rgba(0,0,0,.35)';
+      fg.lineWidth = 1.5;
+      fg.beginPath();
+      fg.moveTo(tri[0]![0]!, tri[0]![1]!);
+      fg.lineTo(tri[3]![0]!, tri[3]![1]!);
+      fg.stroke();
+    }
     if (theme.coords !== false) {
-      fg.fillStyle = 'rgba(242,217,138,.85)';
-      fg.font = `600 ${Math.round(fpx * 0.34)}px Cinzel, Georgia, serif`;
+      fg.fillStyle = 'rgba(232,205,160,.55)';
+      fg.font = `600 ${Math.round(fpx * 0.3)}px Figtree, 'Segoe UI', sans-serif`;
       fg.textAlign = 'center';
       fg.textBaseline = 'middle';
       const letters = 'abcdefghijklmnopqrstuvwxyz';
       for (let i = 0; i < n; i++) {
         const x = inset + (i + 0.5) * fpx;
         const label = n <= 8 ? letters[i]! : String(i + 1);
-        fg.fillText(label, x, fc.height - inset / 2 + 2);
+        fg.fillText(label, x, fc.height - inset / 2);
         fg.save();
-        fg.translate(x, inset / 2 - 2);
+        fg.translate(x, inset / 2);
         fg.rotate(Math.PI);
         fg.fillText(label, 0, 0);
         fg.restore();
         const y = inset + (n - 0.5 - i) * fpx;
         const rl = n <= 8 ? String(i + 1) : letters[i]!.toUpperCase();
-        fg.fillText(rl, inset / 2 - 2, y);
+        fg.fillText(rl, inset / 2, y);
         fg.save();
-        fg.translate(fc.width - inset / 2 + 2, y);
+        fg.translate(fc.width - inset / 2, y);
         fg.rotate(Math.PI);
         fg.fillText(rl, 0, 0);
         fg.restore();
@@ -296,21 +326,64 @@ export class Board3D {
     }
     const ftex = this.track(new THREE.CanvasTexture(fc));
     ftex.colorSpace = THREE.SRGBColorSpace;
-    const frameMat = new THREE.MeshPhysicalMaterial({ map: ftex, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.25 });
-    const sideMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(theme.frame).multiplyScalar(0.7), roughness: 0.45, clearcoat: 0.6 });
-    const size = n + border * 2;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(size, thick, size), [sideMat, sideMat, frameMat, sideMat, sideMat, sideMat]);
-    frame.position.y = -thick / 2 - 0.001;
-    frame.receiveShadow = true;
-    frame.castShadow = true;
-    this.scene.add(frame);
+    ftex.repeat.set(1 / size, 1 / size);
+    ftex.offset.set(0.5, 0.5);
+    ftex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const frameMat = new THREE.MeshPhysicalMaterial({ map: ftex, roughness: 0.48, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+    const sideMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(theme.frame).multiplyScalar(0.85), roughness: 0.5, clearcoat: 0.4 });
+    const outer = new THREE.Shape();
+    const h = size / 2 - 0.04, hole = n / 2 + 0.01;
+    outer.moveTo(-h, -h);
+    outer.lineTo(h, -h);
+    outer.lineTo(h, h);
+    outer.lineTo(-h, h);
+    outer.closePath();
+    const inner = new THREE.Path();
+    inner.moveTo(-hole, -hole);
+    inner.lineTo(-hole, hole);
+    inner.lineTo(hole, hole);
+    inner.lineTo(hole, -hole);
+    inner.closePath();
+    outer.holes.push(inner);
+    const rimGeo = new THREE.ExtrudeGeometry(outer, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 3, curveSegments: 1 });
+    rimGeo.rotateX(-Math.PI / 2);
+    const rim = new THREE.Mesh(rimGeo, [frameMat, sideMat]);
+    rim.position.y = -0.09;
+    rim.castShadow = rim.receiveShadow = true;
+    this.scene.add(rim);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(size - 0.1, thick - 0.06, size - 0.1), sideMat);
+    base.position.y = -thick / 2 - 0.04;
+    base.receiveShadow = true;
+    this.scene.add(base);
 
-    // soft shadow on the table felt (the page's own green felt shows through)
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(n * 4, n * 4), new THREE.ShadowMaterial({ opacity: 0.35 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -thick - 0.01;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+    // a plinth under the frame, and the table itself
+    const plinth = new THREE.Mesh(new RoundedBoxGeometry(size + 0.36, 0.16, size + 0.36, 4, 0.07), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(theme.frame).multiplyScalar(0.55), roughness: 0.4, clearcoat: 0.8 }));
+    plinth.position.y = -thick - 0.08 + 0.02;
+    plinth.castShadow = plinth.receiveShadow = true;
+    this.scene.add(plinth);
+    const tc = document.createElement('canvas');
+    tc.width = tc.height = 1024;
+    const tg = tc.getContext('2d')!;
+    const planks = 6;
+    for (let i = 0; i < planks; i++) {
+      const y = (i * tc.height) / planks;
+      tg.fillStyle = ['#22150c', '#1e1209', '#25170d', '#1c1108', '#21140b', '#1b1007'][i]!;
+      tg.fillRect(0, y, tc.width, tc.height / planks);
+      woodGrain(tg, 0, y, tc.width, tc.height / planks, 0.14, i + 2);
+      tg.fillStyle = 'rgba(0,0,0,.55)';
+      tg.fillRect(0, y, tc.width, 2);
+    }
+    const ttex = this.track(new THREE.CanvasTexture(tc));
+    ttex.colorSpace = THREE.SRGBColorSpace;
+    ttex.wrapS = ttex.wrapT = THREE.RepeatWrapping;
+    ttex.repeat.set(3, 3);
+    ttex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(n * 10, n * 10), new THREE.MeshPhysicalMaterial({ map: ttex, roughness: 0.62, clearcoat: 0.25, clearcoatRoughness: 0.5 }));
+    table.rotation.x = -Math.PI / 2;
+    table.rotation.z = 0.12;
+    table.position.y = -thick - 0.16 + 0.02;
+    table.receiveShadow = true;
+    this.scene.add(table);
     return top;
   }
 
@@ -522,6 +595,13 @@ export class Board3D {
     if (this.controls.update()) this.dirty = true;
     if (!this.dirty) return;
     this.dirty = false;
+    const fog = this.scene.fog as THREE.Fog | null;
+    if (fog) {
+      // the board always stays clear; only the table beyond it fades into the dark
+      const d = this.camera.position.length();
+      fog.near = d + this.n * 0.8;
+      fog.far = d + this.n * 3.2;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -599,8 +679,17 @@ function popIn(b: Board3D, m: THREE.Object3D) {
   b.tween(380, (k) => m.scale.setScalar(Math.max(0.01, 1 + Math.sin(Math.PI * k) * 0.25 * (1 - k) - (1 - ease(k)))));
 }
 
-function woodGrain(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, strength: number, seed: number) {
+function woodGrain(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, strength: number, seed: number, vertical = false) {
   g.save();
+  if (vertical) {
+    // grain running the other way (parquet look): draw rotated about the square's centre
+    g.beginPath();
+    g.rect(x, y, w, h);
+    g.clip();
+    g.translate(x + w / 2, y + h / 2);
+    g.rotate(Math.PI / 2);
+    g.translate(-(x + w / 2), -(y + h / 2));
+  }
   g.beginPath();
   g.rect(x, y, w, h);
   g.clip();
@@ -610,7 +699,7 @@ function woodGrain(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   for (let i = 0; i < lines; i++) {
     const yy = y + rnd() * h;
     g.strokeStyle = rnd() < 0.5 ? `rgba(0,0,0,${strength * (0.2 + rnd() * 0.5)})` : `rgba(255,240,210,${strength * (0.15 + rnd() * 0.3)})`;
-    g.lineWidth = 0.6 + rnd() * 1.8;
+    g.lineWidth = 0.5 + rnd() * 1.2;
     g.beginPath();
     g.moveTo(x, yy);
     const amp = 2 + rnd() * 5, freq = 0.01 + rnd() * 0.03, ph = rnd() * 6;

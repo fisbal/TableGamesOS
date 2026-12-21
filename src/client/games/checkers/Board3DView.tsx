@@ -6,7 +6,7 @@ import { Avatar } from '../../ui/Avatar';
 import { useBoard3D } from '../../three/useBoard3D';
 import { draughtsPiece } from '../../three/pieces';
 
-const THEME = { light: '#efdcb2', dark: '#5b3a22', frame: '#2e1c10', coords: false };
+const THEME = { light: '#c29763', dark: '#563321', frame: '#4a2d1c', coords: false };
 
 /** Standard draughts numbering: dark squares counted from the top-left, row by row. */
 function numberer(n: number) {
@@ -181,7 +181,7 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
         <div className="chess-moves">
           <h3 className="section-title">{t('checkers.moves')}</h3>
           {pairs.length === 0 ? (
-            <p className="muted small">{t('checkers.noMoves', { side: sideName(v.rules.first).toLowerCase() })}</p>
+            <p className="muted small">{t('checkers.opens.' + v.rules.first)}</p>
           ) : (
             <ol ref={listRef} data-testid="moves">
               {pairs.map(([a, b], i) => (
