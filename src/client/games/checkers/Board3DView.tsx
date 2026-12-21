@@ -6,7 +6,7 @@ import { Avatar } from '../../ui/Avatar';
 import { useBoard3D } from '../../three/useBoard3D';
 import { draughtsPiece } from '../../three/pieces';
 
-const THEME = { light: '#c29763', dark: '#563321', frame: '#4a2d1c', coords: false };
+const THEME = { light: '#c29763', dark: '#563321', frame: '#4a2d1c', id: 'checkers', coords: false };
 
 /** Standard draughts numbering: dark squares counted from the top-left, row by row. */
 function numberer(n: number) {
@@ -24,6 +24,8 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
   const { host, board, failed } = useBoard3D(n, draughtsPiece, THEME, you === 'b');
   const [path, setPath] = useState<number[]>([]);
   const [view, setView] = useState<'3d' | 'top'>('3d');
+  const [locked, setLocked] = useState(false);
+  useEffect(() => setLocked(!!board?.locked), [board]);
   const [confirmResign, setConfirmResign] = useState(false);
   const seen = useRef(-1);
   const listRef = useRef<HTMLOListElement>(null);
@@ -150,8 +152,20 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
         <Bar c={oppColor} mine={false} />
         <div className={'board3d' + (failed ? ' is-failed' : '')} ref={host} data-testid="board3d">
           <div className="board3d-tools">
-            <button className="btn btn-ghost btn-small" onClick={() => setView(view === '3d' ? 'top' : '3d')} data-testid="view">
+            <button className="btn btn-ghost btn-small" onClick={() => (setLocked(false), setView(view === '3d' ? 'top' : '3d'))} data-testid="view">
               {view === '3d' ? '⬒ ' + t('checkers.viewTop') : '◈ ' + t('checkers.view3d')}
+            </button>
+            <button
+              className={'btn btn-ghost btn-small b3d-lock' + (locked ? ' is-on' : '')}
+              onClick={() => {
+                board?.setLocked(!locked);
+                setLocked(!locked);
+              }}
+              aria-pressed={locked}
+              title={t(locked ? 'board3d.unlockHint' : 'board3d.lockHint')}
+              data-testid="lock"
+            >
+              {locked ? '🔒 ' + t('board3d.locked') : '🔓 ' + t('board3d.lock')}
             </button>
           </div>
         </div>

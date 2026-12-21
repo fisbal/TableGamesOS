@@ -7,7 +7,7 @@ import { useBoard3D } from '../../three/useBoard3D';
 import { chessPiece } from '../../three/pieces';
 import type { MoveAnim } from '../../three/Board3D';
 
-const THEME = { light: '#c29763', dark: '#563321', frame: '#4a2d1c' };
+const THEME = { light: '#c29763', dark: '#563321', frame: '#4a2d1c', id: 'chess' };
 const GLYPH: Record<string, string> = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -20,6 +20,8 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
   const [sel, setSel] = useState<number | null>(null);
   const [promo, setPromo] = useState<Move | null>(null);
   const [view, setView] = useState<'3d' | 'top'>('3d');
+  const [locked, setLocked] = useState(false);
+  useEffect(() => setLocked(!!board?.locked), [board]);
   const [confirmResign, setConfirmResign] = useState(false);
   const seen = useRef<number>(-1);
   const listRef = useRef<HTMLOListElement>(null);
@@ -147,8 +149,20 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
         <Bar c={oppColor} mine={false} />
         <div className={'board3d' + (failed ? ' is-failed' : '')} ref={host} data-testid="board3d">
           <div className="board3d-tools">
-            <button className="btn btn-ghost btn-small" onClick={() => setView(view === '3d' ? 'top' : '3d')} data-testid="view">
+            <button className="btn btn-ghost btn-small" onClick={() => (setLocked(false), setView(view === '3d' ? 'top' : '3d'))} data-testid="view">
               {view === '3d' ? '⬒ ' + t('chess.viewTop') : '◈ ' + t('chess.view3d')}
+            </button>
+            <button
+              className={'btn btn-ghost btn-small b3d-lock' + (locked ? ' is-on' : '')}
+              onClick={() => {
+                board?.setLocked(!locked);
+                setLocked(!locked);
+              }}
+              aria-pressed={locked}
+              title={t(locked ? 'board3d.unlockHint' : 'board3d.lockHint')}
+              data-testid="lock"
+            >
+              {locked ? '🔒 ' + t('board3d.locked') : '🔓 ' + t('board3d.lock')}
             </button>
           </div>
           {promo && (

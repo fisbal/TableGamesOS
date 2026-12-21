@@ -38,6 +38,8 @@ export interface BoardTheme {
   dark: string;
   frame: string;
   coords?: boolean;
+  /** Names the saved camera (one per game and board size). */
+  id?: string;
 }
 
 type Tween = { t0: number; dur: number; step(k: number): void; done?(): void; blocking?: boolean };
@@ -62,6 +64,7 @@ export class Board3D {
   private ray = new THREE.Raycaster();
   private boardMesh: THREE.Mesh;
   private flipped: boolean;
+  private camId: string;
   private textures: THREE.Texture[] = [];
   private dotTex: THREE.Texture;
   private ringTex: THREE.Texture;
@@ -73,6 +76,7 @@ export class Board3D {
     this.n = n;
     this.factory = factory;
     this.flipped = flipped;
+    this.camId = theme.id ?? 'board';
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
@@ -132,6 +136,7 @@ export class Board3D {
     this.glowTex = this.track(markTexture('glow'));
 
     this.setView('3d', false);
+    this.restoreLock();
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -171,7 +176,7 @@ export class Board3D {
     this.camera.fov = w / h < 0.8 ? 44 : 36;
     this.camera.updateProjectionMatrix();
     this.controls.maxDistance = this.n * 4;
-    if (this.started) this.setView(this.view, false);
+    if (this.started && !this.locked) this.setView(this.view, false);
     this.dirty = true;
   }
 
@@ -209,6 +214,8 @@ export class Board3D {
 
   /** '3d' = seated view from your side, 'top' = straight above. */
   setView(view: '3d' | 'top', animate = true) {
+    if (this.locked && view === this.view) return; // keep the locked camera
+    if (this.locked) this.setLocked(false);
     this.view = view;
     this.started = true;
     const target = this.viewPos(view);
@@ -231,7 +238,58 @@ export class Board3D {
   setFlipped(f: boolean) {
     if (f === this.flipped) return;
     this.flipped = f;
+    if (this.locked) {
+      // same seat on the other side of the table
+      const mirror = (v: THREE.Vector3) => v.set(-v.x, v.y, -v.z);
+      mirror(this.camera.position);
+      mirror(this.controls.target);
+      this.controls.update();
+      this.dirty = true;
+      return;
+    }
     this.setView('3d');
+  }
+
+  /* ----------------------------------------------------------- camera lock */
+
+  /** True while the player has frozen the camera where they like it. */
+  locked = false;
+  private get lockKey() {
+    return `tgos.cam3d.${this.camId}.${this.n}`;
+  }
+
+  /** Freezes (or frees) the camera. A frozen camera is saved and comes back next game. */
+  setLocked(on: boolean) {
+    this.locked = on;
+    this.controls.enabled = !on;
+    try {
+      if (!on) localStorage.removeItem(this.lockKey);
+      else {
+        // saved as seen from the light side, so it works whichever colour you play
+        const k = this.flipped ? -1 : 1;
+        const p = this.camera.position, t = this.controls.target;
+        localStorage.setItem(this.lockKey, JSON.stringify({ p: [p.x * k, p.y, p.z * k], t: [t.x * k, t.y, t.z * k] }));
+      }
+    } catch {
+      /* private mode: the lock still works for this game */
+    }
+  }
+
+  private restoreLock() {
+    let saved: { p: number[]; t: number[] } | null = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(this.lockKey) || 'null');
+    } catch {
+      saved = null;
+    }
+    if (!saved || saved.p?.length !== 3 || saved.t?.length !== 3) return;
+    const k = this.flipped ? -1 : 1;
+    this.camera.position.set(saved.p[0]! * k, saved.p[1]!, saved.p[2]! * k);
+    this.controls.target.set(saved.t[0]! * k, saved.t[1]!, saved.t[2]! * k);
+    this.controls.update();
+    this.locked = true;
+    this.controls.enabled = false;
+    this.dirty = true;
   }
 
   /* ------------------------------------------------------------------ board */
@@ -592,7 +650,7 @@ export class Board3D {
       this.tweens = keep.concat(this.tweens);
       this.dirty = true;
     }
-    if (this.controls.update()) this.dirty = true;
+    if (!this.locked && this.controls.update()) this.dirty = true; // a locked camera does not drift
     if (!this.dirty) return;
     this.dirty = false;
     const fog = this.scene.fog as THREE.Fog | null;

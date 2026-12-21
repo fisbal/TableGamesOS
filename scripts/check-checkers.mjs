@@ -57,10 +57,25 @@ async function play(p, turns, label) {
 
 const pc = await open({ width: 1440, height: 900 }, false, /Internationales 10×10|International 10×10/);
 await pc.screenshot({ path: `${OUT}/pc-start.png` });
+// turn and zoom the board, lock it, then check a drag no longer moves it and moves still play
+const cam = () => pc.evaluate(() => document.querySelector('[data-testid=board3d]').board3d.camera.position.toArray().map((x) => x.toFixed(3)).join());
+const box = await pc.locator('[data-testid=board3d] canvas').boundingBox();
+const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+await pc.mouse.move(cx, cy); await pc.mouse.down(); await pc.mouse.move(cx + 160, cy + 40, { steps: 8 }); await pc.mouse.up();
+await pc.mouse.wheel(0, -300);
+await pc.waitForTimeout(800);
+await pc.click('[data-testid=lock]');
+const lockedAt = await cam();
+await pc.mouse.move(cx, cy); await pc.mouse.down(); await pc.mouse.move(cx - 200, cy, { steps: 8 }); await pc.mouse.up();
+await pc.mouse.wheel(0, 400);
+await pc.waitForTimeout(500);
+{ const now = await cam(); if (now !== lockedAt) throw new Error('camera moved while locked: ' + lockedAt + ' -> ' + now); }
+await pc.screenshot({ path: `${OUT}/pc-locked.png` });
 const n1 = await play(pc, 12, 'pc');
 await pc.waitForTimeout(600);
 await pc.screenshot({ path: `${OUT}/pc-play.png` });
 await pc.click('[data-testid=view]');
+if (await pc.locator('[data-testid=lock][aria-pressed=true]').count()) throw new Error('top view should free the camera');
 await pc.waitForTimeout(900);
 await pc.screenshot({ path: `${OUT}/pc-top.png` });
 console.log('checkers pc: my moves', n1, '·', await pc.locator('[data-testid=status]').innerText());

@@ -610,7 +610,7 @@ button { font: inherit; color: inherit; }
 }
 
 /* ------------------------------------------------------------- 3D boards (chess, checkers) */
-.end-chip { position: fixed; top: calc(70px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 40; box-shadow: var(--shadow); animation: rise .3s ease; }
+.end-chip { position: fixed; bottom: calc(22px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 40; box-shadow: var(--shadow); animation: rise .3s ease; }
 .end-reason { margin: -4px 0 6px; color: var(--gold-hi); font-family: var(--f-display); letter-spacing: .04em; }
 .cover-board { position: relative; width: 220px; height: 124px; perspective: 500px; }
 .cover-squares { position: absolute; left: 50%; top: 58%; width: 150px; height: 150px; transform: translate(-50%, -50%) rotateX(62deg) rotateZ(45deg); border-radius: 6px;
@@ -765,3 +765,4 @@ button { font: inherit; color: inherit; }
 .lsq-label .lbl-short { display: none; }
 @media (max-width: 900px) { .lsq-label .lbl-long { display: none; } .lsq-label .lbl-short { display: inline; font-size: calc(var(--cell) * .3); } }
 @media (min-width: 600px) { .lzoom { display: none !important; } }
+.board3d-tools .b3d-lock.is-on { background: var(--gold-grad); color: #1a1405; border-color: transparent; }
