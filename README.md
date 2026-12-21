@@ -6,7 +6,8 @@ Family games online: up to **10 players** around one table, from any phone, tabl
 
 ## Games
 1. **Cascade** — race to empty your stock by building four shared ladders from 1 to 12. Star cards are wild. 2–10 players.
-2. …19 more on the way (one platform, one game module each).
+2. **Greedy** — push-your-luck dice: keep what scores, roll again or bank. Rule sets: Classic 10,000, Modern Farkle, 5-dice Greed, with target, opening score and hot dice options. 1–10 players.
+3. …18 more on the way (one platform, one game module each).
 
 ## Features
 - Tables with a 5-letter code and an invite link; up to 10 seats; host removes a player, picks options, starts and restarts.

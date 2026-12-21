@@ -39,7 +39,7 @@ jobs:
           VITE_PEER_PORT: 9000
           VITE_PEER_PATH: /tgos
           VITE_PEER_SECURE: 'false'
-      - name: Play a full game on PC, phone and tablet (FR then EN)
+      - name: Play full games of Cascade (PC, phone, tablet) and Greedy (PC, phone), FR then EN
         run: |
           npx playwright install --with-deps chromium
           node scripts/peer-server.mjs &
@@ -47,6 +47,8 @@ jobs:
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/fr node scripts/check-play.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/en node scripts/check-play.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/greedy-fr node --import tsx scripts/check-greedy.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/greedy-en node --import tsx scripts/check-greedy.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
