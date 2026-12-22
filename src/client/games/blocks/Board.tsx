@@ -34,7 +34,13 @@ export function BlocksBoard({ snap, send }: BoardProps) {
   const scoreRef = useRef<HTMLElement>(null);
   const prevScore = useRef(v.score);
   const press = useRef<{ slot: number; x: number; y: number; id: number; touch: boolean } | null>(null);
-  const [drag, setDrag] = useState<{ slot: number; x: number; y: number; lift: number } | null>(null);
+  const [drag, drawDrag] = useState<{ slot: number; x: number; y: number; lift: number } | null>(null);
+  // the ref is what the handlers trust: a quick flick can end before the page has redrawn
+  const flying = useRef<typeof drag>(null);
+  const setDrag = (d: typeof drag) => {
+    flying.current = d;
+    drawDrag(d);
+  };
   const [picked, setPicked] = useState<number | null>(null);
   const act = (action: BAction) => send({ t: 'action', action });
   const live = snap.status === 'playing';
@@ -91,13 +97,14 @@ export function BlocksBoard({ snap, send }: BoardProps) {
   const move = (e: PointerEvent) => {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
-    if (!drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
+    if (!flying.current && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
     // on a touch screen the piece floats above the finger so it stays visible
     const s = SHAPES[v.hand[p.slot]!.shape];
     setDrag({ slot: p.slot, x: e.clientX, y: e.clientY, lift: p.touch ? (s.h * cell) / 2 + 46 : 0 });
   };
   const up = (e: PointerEvent) => {
     const p = press.current;
+    const drag = flying.current;
     press.current = null;
     if (!p || p.id !== e.pointerId) return;
     if (!drag) return setPicked(picked === p.slot ? null : p.slot);

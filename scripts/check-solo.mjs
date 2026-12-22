@@ -26,6 +26,7 @@ async function newDeal(p, opts) {
   await p.click('[data-testid=new-deal]');
   await p.waitForTimeout(700);
 }
+const drawn = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 async function drag(p, from, to) {
   await p.mouse.move(from.x, from.y);
   await p.mouse.down();
@@ -35,6 +36,7 @@ async function drag(p, from, to) {
 }
 /** Visible top strip of a card. */
 const cardAt = async (p, uid) => {
+  await drawn(p); // the saved game is ahead of the screen by a frame
   const b = await p.locator(`[data-testid=card-${uid}]`).boundingBox();
   return { x: b.x + b.width / 2, y: b.y + b.width * 0.05, b };
 };
@@ -138,6 +140,19 @@ const GAMES = {
   },
   async blocks(p) {
     await newDeal(p, { size: p.label === 'tablet' ? 8 : 9 });
+    // a very fast flick, over before the page has redrawn, must still drop the piece
+    await p.evaluate(() => {
+      const el = document.querySelector('[data-testid=slot-0]');
+      const [a, b] = [el, document.querySelector('[data-testid=bk-board]')].map((x) => x.getBoundingClientRect());
+      const own = el.setPointerCapture;
+      el.setPointerCapture = () => {}; // made-up events cannot be captured
+      const fire = (t, r) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 77, button: 0, pointerType: 'mouse', clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+      fire('pointerdown', a);
+      fire('pointermove', b);
+      fire('pointerup', b);
+      el.setPointerCapture = own;
+    });
+    if ((await state(p, 'blocks')).moves !== 1) problems.push('blocks: a fast flick was lost');
     let n = 0;
     for (; n < 30 && !(await ended(p)); n++) {
       await tool(p, 'hint');
@@ -190,6 +205,7 @@ for (const d of devices) {
   const p = await ctx.newPage();
   p.label = d;
   p.setDefaultTimeout(8000);
+  if (process.env.SLOW) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
   p.on('pageerror', (e) => problems.push(`[${d}] ${e.message}`));
   await p.goto(URL);
   await p.click('[data-testid=show-solo]');

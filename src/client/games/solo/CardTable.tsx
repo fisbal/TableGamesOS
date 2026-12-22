@@ -67,7 +67,13 @@ export function CardTable({
   const els = useRef(new Map<number, HTMLElement>());
   const prev = useRef(new Map<number, string>());
   const press = useRef<{ uid: number; x: number; y: number; id: number } | null>(null);
-  const [drag, setDrag] = useState<{ uids: number[]; dx: number; dy: number } | null>(null);
+  const [drag, drawDrag] = useState<{ uids: number[]; dx: number; dy: number } | null>(null);
+  // the ref is what the handlers trust: a quick flick can end before the page has redrawn
+  const held = useRef<typeof drag>(null);
+  const setDrag = (d: typeof drag) => {
+    held.current = d;
+    drawDrag(d);
+  };
   const [dealt, setDealt] = useState(-1);
   const ready = dealt === deal || calm();
 
@@ -97,6 +103,7 @@ export function CardTable({
   const move = (e: PointerEvent) => {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
+    const drag = held.current;
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
     if (!drag) {
@@ -109,6 +116,7 @@ export function CardTable({
   };
   const up = (e: PointerEvent) => {
     const p = press.current;
+    const drag = held.current;
     press.current = null;
     if (!p || p.id !== e.pointerId) return;
     if (!drag) {
