@@ -13,7 +13,7 @@ export interface SCore {
   done: number[][]; // finished runs, king first
   score: number;
 }
-export type SHint = { t: 'move'; uid: number; to: number } | { t: 'deal' } | { t: 'undo' };
+export type SHint = { t: 'move'; uid: number; to: number; /** only there to be able to deal */ fill?: boolean } | { t: 'deal' } | { t: 'undo' };
 export interface SState {
   pid: string;
   deal: number;
@@ -24,6 +24,8 @@ export interface SState {
   past: SCore[];
   moves: number;
   hint: SHint | null;
+  /** following hints that fill empty columns before a deal: do not empty them again */
+  filling: boolean;
 }
 export type SAction = { t: 'deal' } | { t: 'move'; from: number; n: number; to: number } | { t: 'undo' } | { t: 'hint' } | { t: 'restart' };
 export interface SView {
@@ -117,39 +119,78 @@ export function tapMove(c: SCore, f: Faces, uid: number): { from: number; n: num
   return best === null ? null : { ...l, to: best };
 }
 
-export function bestMove(c: SCore, f: Faces): { from: number; n: number; to: number } | null {
-  let best: { from: number; n: number; to: number } | null = null;
-  let score = 0;
-  for (let from = 0; from < 10; from++) {
-    const run = runLength(c, f, from);
-    for (let n = 1; n <= run; n++) {
-      const src = c.tab[from];
-      const under = src.length - n - 1;
-      const reveals = under >= 0 && under < c.down[from];
-      const empties = n === src.length;
-      for (let to = 0; to < 10; to++) {
-        if (!canMove(c, f, from, n, to)) continue;
-        const head = f[src[src.length - n]]!;
-        const dst = c.tab[to];
-        const same = dst.length > 0 && suitOf(f[dst[dst.length - 1]]!) === suitOf(head);
-        const wasOn = under >= c.down[from] && under >= 0 ? f[src[under]]! : null;
-        const alreadyFits = wasOn !== null && rankOf(wasOn) === rankOf(head) + 1;
-        let w = 0;
-        if (dst.length) {
-          if (n < run) {
-            // splitting a suited run only pays when it makes a longer one
-            if (same && runLength(c, f, to) + n > run) w = 6;
-          } else if (same) w = 20 + n + runLength(c, f, to);
-          else if (!alreadyFits) w = 8 - n / 20;
-          if (w && reveals) w += 6 - c.down[from] / 2;
-          if (w && empties) w += 7;
-        } else if (n === run && !empties) w = reveals ? 5 : alreadyFits ? 0 : 1;
-        if (w > score) {
-          score = w;
-          best = { from, n, to };
-        }
-      }
+/** How promising a position looks: turned cards, suited links and empty columns count. */
+function rate(c: SCore, f: Faces): number {
+  let v = c.done.length * 200;
+  for (let i = 0; i < 10; i++) {
+    const t = c.tab[i];
+    if (!t.length) {
+      v += 8;
+      continue;
     }
+    v -= c.down[i] * 20 + (c.down[i] ? 4 : 0);
+    let run = 0;
+    for (let j = c.down[i] + 1; j < t.length; j++) {
+      const hi = f[t[j - 1]]!;
+      const lo = f[t[j]]!;
+      const next = rankOf(hi) === rankOf(lo) + 1;
+      run = next && suitOf(hi) === suitOf(lo) ? run + 1 : 0;
+      // long runs are worth more than several short ones
+      v += run ? 4 + run : next ? 1 : -5;
+    }
+  }
+  return v;
+}
+
+type SMove = { from: number; n: number; to: number };
+function legal(c: SCore, f: Faces): SMove[] {
+  const out: SMove[] = [];
+  const hole = c.tab.findIndex((t) => !t.length);
+  for (let from = 0; from < 10; from++)
+    for (let n = runLength(c, f, from); n >= 1; n--)
+      for (let to = 0; to < 10; to++) {
+        // all empty columns are alike, and moving a whole column to one changes nothing
+        if (!c.tab[to].length && (to !== hole || n === c.tab[from].length)) continue;
+        if (canMove(c, f, from, n, to)) out.push({ from, n, to });
+      }
+  return out;
+}
+function doMove(s: SCore, f: Faces, { from, n, to }: SMove): SCore {
+  const c = clone(s);
+  const src = c.tab[from];
+  c.tab[to].push(...src.splice(src.length - n, n));
+  return settle(c, f);
+}
+const facedown = (c: SCore) => c.down.reduce((a, b) => a + b, 0);
+
+/**
+ * Looks a few moves ahead for a better position and gives the first step
+ * towards it, or null. It stops at each card that turns over, so it never
+ * uses a card the player cannot see. Positions already played are skipped, so
+ * following the hints cannot go round in circles.
+ */
+export function bestMove(start: SCore, f: Faces, past: SCore[] = [], far = 5, wide = 40): SMove | null {
+  const hidden = facedown(start);
+  let top = rate(start, f) + 0.5;
+  let best: SMove | null = null;
+  const seen = new Set([start, ...past].map((c) => c.tab.join('|')));
+  let level: { c: SCore; first: SMove | null; v: number }[] = [{ c: start, first: null, v: 0 }];
+  for (let depth = 1; depth <= far && level.length; depth++) {
+    const next: typeof level = [];
+    for (const { c, first } of level)
+      for (const m of legal(c, f)) {
+        const n = doMove(c, f, m);
+        const key = n.tab.join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const v = rate(n, f);
+        if (v - depth * 0.1 > top) {
+          top = v - depth * 0.1;
+          best = first ?? m;
+        }
+        if (facedown(n) === hidden) next.push({ c: n, first: first ?? m, v });
+      }
+    level = next.sort((a, b) => b.v - a.v).slice(0, wide);
   }
   return best;
 }
@@ -178,15 +219,15 @@ export const spider: GameModule<SState, SAction, SView> = {
     let u = 0;
     const tab = Array.from({ length: 10 }, (_, i) => Array.from({ length: i < 4 ? 6 : 5 }, () => u++));
     const start: SCore = { stock: Array.from({ length: 50 }, (_, i) => 103 - i), tab, down: tab.map((t) => t.length - 1), done: [], score: 500 };
-    return { pid: players[0].id, deal: Math.floor(rng() * 1e9), cards, suits, start, core: start, past: [], moves: 0, hint: null };
+    return { pid: players[0].id, deal: Math.floor(rng() * 1e9), cards, suits, start, core: start, past: [], moves: 0, hint: null, filling: false };
   },
   apply(s, pid, a) {
     const bad = { ok: false as const, error: 'err.badMove' };
     if (pid !== s.pid) return bad;
     if (isWon(s.core)) return { ok: false, error: 'err.gameOver' };
-    const next = (core: SCore): { ok: true; state: SState } => {
+    const next = (core: SCore, filling = false): { ok: true; state: SState } => {
       core.score = Math.max(0, core.score - 1);
-      return { ok: true, state: { ...s, core: settle(core, s.cards), past: [...s.past.slice(-299), s.core], moves: s.moves + 1, hint: null } };
+      return { ok: true, state: { ...s, core: settle(core, s.cards), past: [...s.past.slice(-299), s.core], moves: s.moves + 1, hint: null, filling } };
     };
     switch (a?.t) {
       case 'deal': {
@@ -199,22 +240,24 @@ export const spider: GameModule<SState, SAction, SView> = {
       case 'move': {
         const { from, n, to } = a;
         if (!canMove(s.core, s.cards, from, n, to)) return bad;
-        const c = clone(s.core);
-        const src = c.tab[from];
-        c.tab[to].push(...src.splice(src.length - n, n));
-        return next(c);
+        const h = s.hint;
+        const asHinted = h?.t === 'move' && !!h.fill && h.to === to && s.core.tab[from][s.core.tab[from].length - n] === h.uid;
+        return next(doMove(s.core, s.cards, { from, n, to }), asHinted);
       }
       case 'undo': {
         if (!s.past.length) return bad;
         const prev = s.past[s.past.length - 1];
-        return { ok: true, state: { ...s, core: { ...prev, score: Math.max(0, prev.score - 1) }, past: s.past.slice(0, -1), moves: s.moves + 1, hint: null } };
+        return { ok: true, state: { ...s, core: { ...prev, score: Math.max(0, prev.score - 1) }, past: s.past.slice(0, -1), moves: s.moves + 1, hint: null, filling: false } };
       }
       case 'restart':
-        return { ok: true, state: { ...s, core: s.start, past: [], moves: 0, hint: null, deal: s.deal + 1 } };
+        return { ok: true, state: { ...s, core: s.start, past: [], moves: 0, hint: null, filling: false, deal: s.deal + 1 } };
       case 'hint': {
-        const m = bestMove(s.core, s.cards);
-        const t = m && s.core.tab[m.from];
-        const hint: SHint = m && t ? { t: 'move', uid: t[t.length - m.n], to: m.to } : canDeal(s.core) ? { t: 'deal' } : anyMove(s.core, s.cards) ?? { t: 'undo' };
+        const show = (m: SMove) => ({ t: 'move' as const, uid: s.core.tab[m.from][s.core.tab[m.from].length - m.n], to: m.to });
+        const plan = (c: SCore, past: SCore[]) => bestMove(c, s.cards, past) ?? bestMove(c, s.cards, past, 12, 60);
+        const m = s.filling ? null : plan(s.core, s.past);
+        // cards are waiting but a column is empty: fill it with as little as possible
+        const fill = legal(s.core, s.cards).filter((x) => !s.core.tab[x.to].length).sort((x, y) => x.n - y.n)[0];
+        const hint: SHint = m ? show(m) : canDeal(s.core) ? { t: 'deal' } : s.core.stock.length && fill ? { ...show(fill), fill: true } : { t: 'undo' };
         return { ok: true, state: { ...s, hint } };
       }
     }
@@ -231,7 +274,7 @@ export const spider: GameModule<SState, SAction, SView> = {
       moves: s.moves,
       canUndo: s.past.length > 0 && !won,
       canDeal: canDeal(s.core),
-      stuck: !won && !s.core.stock.length && !bestMove(s.core, s.cards) && !anyMove(s.core, s.cards),
+      stuck: !won && !s.core.stock.length && !legal(s.core, s.cards).length,
       hint: s.hint,
       solo: { won, key: 'suits' + s.suits, moves: s.moves, score: s.core.score },
     };
@@ -240,11 +283,3 @@ export const spider: GameModule<SState, SAction, SView> = {
   result: (s) => (isWon(s.core) ? { winners: [s.pid] } : null),
 };
 
-/** Any legal move that is not shuffling a whole column into an empty one. */
-function anyMove(c: SCore, f: Faces): SHint | null {
-  for (let from = 0; from < 10; from++)
-    for (let n = runLength(c, f, from); n >= 1; n--)
-      for (let to = 0; to < 10; to++)
-        if (canMove(c, f, from, n, to) && (c.tab[to].length || n < c.tab[from].length)) return { t: 'move', uid: c.tab[from][c.tab[from].length - n], to };
-  return null;
-}

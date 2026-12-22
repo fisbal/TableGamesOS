@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { seeded } from '../shared/rng';
 import { klondike, solve, dealCore, tapMove, canMove as kCan, type KState } from './klondike/logic';
-import { spider, bestMove, runLength, type SState } from './spider/logic';
+import { spider, locate, runLength, type SState } from './spider/logic';
 import { mahjong, freeTiles, kindOf, type MState } from './mahjong/logic';
 import { BOARDS } from './mahjong/boards';
 import { sudoku, makePuzzle, countSolutions, grade, type UState } from './sudoku/logic';
@@ -64,23 +64,31 @@ describe('klondike', () => {
 });
 
 describe('spider', () => {
-  it('plays with hints, keeps all 104 cards, and wins one-suit games', () => {
+  it('hints never go in circles, keep all 104 cards, and win most one-suit games', () => {
     let won = 0;
-    for (let g = 0; g < 12; g++) {
-      const rng = seeded(g + 1);
-      let s: SState = spider.setup(me, { suits: 1 }, rng);
+    for (const [g, suits] of [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 2], [8, 4]]) {
+      const rng = seeded(g);
+      let s: SState = spider.setup(me, { suits }, rng);
       expect(s.core.tab.map((t) => t.length)).toEqual([6, 6, 6, 6, 5, 5, 5, 5, 5, 5]);
-      for (let i = 0; i < 600 && !spider.result(s); i++) {
-        const m = bestMove(s.core, s.cards);
-        const r = m ? spider.apply(s, 'p', { t: 'move', ...m }, rng) : spider.apply(s, 'p', { t: 'deal' }, rng);
-        if (!r.ok) break;
-        s = r.state;
+      const seen = new Map<string, number>();
+      for (let i = 0; i < 500 && !spider.result(s); i++) {
+        s = must(spider.apply(s, 'p', { t: 'hint' }, rng));
+        const h = s.hint!;
+        if (h.t === 'undo') {
+          expect(s.core.stock).toHaveLength(0);
+          break;
+        }
+        s = must(spider.apply(s, 'p', h.t === 'deal' ? h : { t: 'move', ...locate(s.core, h.uid)!, to: h.to }, rng));
+        const key = s.core.tab.join('|') + '/' + s.core.stock.length;
+        // refilling a column before a deal may show a position a second time, never more
+        seen.set(key, (seen.get(key) ?? 0) + 1);
+        expect(seen.get(key)).toBeLessThanOrEqual(2);
         expect(s.core.stock.length + s.core.tab.flat().length + s.core.done.flat().length).toBe(104);
       }
-      won += +!!spider.result(s);
+      if (suits === 1) won += +!!spider.result(s);
     }
-    expect(won).toBeGreaterThan(0);
-  });
+    expect(won).toBeGreaterThanOrEqual(4);
+  }, 60000);
   it('refuses runs of mixed suits and deals onto empty columns', () => {
     const rng = seeded(3);
     const s = spider.setup(me, { suits: 4 }, rng);

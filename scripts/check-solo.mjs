@@ -36,24 +36,28 @@ async function drag(p, from, to) {
 /** Visible top strip of a card. */
 const cardAt = async (p, uid) => {
   const b = await p.locator(`[data-testid=card-${uid}]`).boundingBox();
-  return { x: b.x + b.width / 2, y: b.y + b.width * 0.12, b };
+  return { x: b.x + b.width / 2, y: b.y + b.width * 0.05, b };
 };
 
 async function cards(p, g, opts, limit) {
   await newDeal(p, opts);
   let n = 0;
+  const seen = new Map();
   for (; n < limit && !(await ended(p)); n++) {
     if (await p.locator('[data-testid=tool-finish]').count()) {
       await tool(p, 'finish');
       await p.waitForSelector('[data-testid=end]', { timeout: 30000 });
       break;
     }
-    let before = await state(p, g);
+    const before = await state(p, g);
+    const place = JSON.stringify([before.core.tab, before.core.stock.length]);
+    if (g === 'spider' && seen.get(place) > 1) { problems.push('spider: hints go in circles'); break; }
+    seen.set(place, (seen.get(place) ?? 0) + 1);
     if (before.auto) { await p.waitForTimeout(150); continue; }
     await tool(p, 'hint');
     const s = await state(p, g);
     const h = s.hint;
-    if (h.t === 'undo') break;
+    if (h.t === 'undo') { if (s.core.stock.length) problems.push(`${g}: gave up with cards left to deal`); break; }
     if (h.t === 'draw') {
       if (s.core.stock.length) { const c = await cardAt(p, s.core.stock.at(-1)); await p.mouse.click(c.x, c.y + 10); } else await p.click('[data-testid=pile-stock]');
     } else if (h.t === 'deal') await tool(p, 'deal');
@@ -66,9 +70,11 @@ async function cards(p, g, opts, limit) {
     }
     const after = await state(p, g);
     if (after.moves === s.moves) { problems.push(`${g}: a hinted move did not play (${JSON.stringify(h)})`); break; }
-    await p.waitForTimeout(n % 10 ? 40 : 330);
-    if (n === 24) { await p.waitForTimeout(400); await shot(p, g + '-play'); }
+    // the first moves run with their animations; the rest without, so no card is grabbed in mid-flight
+    if (n < 24) await p.waitForTimeout(360);
+    if (n === 24) { await p.waitForTimeout(400); await shot(p, g + '-play'); await p.emulateMedia({ reducedMotion: 'reduce' }); }
   }
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
   return n;
 }
 
@@ -80,7 +86,7 @@ const GAMES = {
     return n + ' moves';
   },
   async spider(p) {
-    const n = await cards(p, 'spider', { suits: p.label === 'pc' ? 4 : p.label === 'tablet' ? 2 : 1 }, 90);
+    const n = await cards(p, 'spider', { suits: p.label === 'pc' ? 4 : p.label === 'tablet' ? 2 : 1 }, p.label === 'phone' ? 260 : 90);
     return n + ' moves, ended ' + (await ended(p));
   },
   async mahjong(p) {
@@ -137,6 +143,7 @@ const GAMES = {
       await tool(p, 'hint');
       const s = await state(p, 'blocks');
       const { slot, cell } = s.hint;
+      await p.waitForSelector('.bk.is-ghost');
       const board = await p.locator('[data-testid=bk-board]').boundingBox();
       const c = board.width / s.size;
       const from = await p.locator(`[data-testid=slot-${slot}]`).boundingBox();
@@ -172,6 +179,11 @@ const GAMES = {
     return n + ' drops';
   },
 };
+
+process.on('uncaughtException', (e) => {
+  console.error([...problems, e.stack].join('\n'));
+  process.exit(1);
+});
 
 for (const d of devices) {
   const ctx = await browser.newContext({ ...DEVICES[d], deviceScaleFactor: Number(process.env.SCALE || 1), locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
