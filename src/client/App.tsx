@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RoomSnapshot } from '../shared/types';
 import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink } from '../net/peer';
+import { soloRoom } from '../net/solo';
+import { clientGame } from './games/registry';
 import { useI18n } from './i18n';
 import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
@@ -52,6 +54,10 @@ export function App() {
   };
 
   const create = (gameId: string, name: string) => open(hostRoom({ gameId, name }, events()));
+  const solo = (gameId: string, name: string) => {
+    history.replaceState(null, '', `${location.pathname}?solo=${gameId}`);
+    open(soloRoom({ gameId, name: name || 'Solo' }, events()));
+  };
   const join = (code: string, name: string) => open(joinRoom({ code, name }, events()));
   const resume = () => {
     const last = lastSession();
@@ -74,13 +80,15 @@ export function App() {
   useEffect(() => {
     const code = new URLSearchParams(location.search).get('t')?.toUpperCase();
     const last = lastSession();
-    if (code && last?.code === code) resume();
+    const alone = new URLSearchParams(location.search).get('solo');
+    if (alone && clientGame(alone)?.solo) solo(alone, localStorage.getItem('tgos.name') || '');
+    else if (code && last?.code === code) resume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   let screen;
   if (!link) {
-    screen = <Home onCreate={create} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
+    screen = <Home onCreate={create} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
   } else if (!snap) {
     screen = (
       <div className="connecting">
@@ -101,7 +109,7 @@ export function App() {
     <>
       {link && status === 'reconnecting' && snap && <div className="netbar">{t('status.reconnecting')}</div>}
       {screen}
-      {link && snap && (
+      {link && snap && !clientGame(snap.gameId)?.solo && (
         <>
           <Chat snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} />
           <FloatingReactions items={floats} name={(id) => snap.players.find((p) => p.id === id)?.name ?? ''} />

@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { CLIENT_GAMES, PLANNED_GAMES } from '../games/registry';
 import { lastSession } from '../../net/peer';
+import { savedSolo } from '../../net/solo';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Brand } from '../ui/Brand';
 
 export function Home({
   onCreate,
+  onSolo,
   onJoin,
   onResume,
   notice,
   clearNotice,
 }: {
   onCreate(gameId: string, name: string): void;
+  onSolo(gameId: string, name: string): void;
   onJoin(code: string, name: string): void;
   onResume(): void;
   notice: string | null;
@@ -41,7 +44,8 @@ export function Home({
     fn(n);
   };
 
-  const soon = Math.max(0, PLANNED_GAMES - CLIENT_GAMES.length);
+  const soon = Math.max(0, PLANNED_GAMES - CLIENT_GAMES.filter((g) => !g.solo).length);
+  const [show, setShow] = useState<'all' | 'family' | 'solo'>('all');
 
   return (
     <div className="home">
@@ -119,42 +123,79 @@ export function Home({
         </form>
       </section>
 
-      <section className="catalog">
-        <h2 className="section-title">{t('home.games')}</h2>
-        <div className="game-grid">
-          {CLIENT_GAMES.map((g) => (
-            <article key={g.id} className="game-card" style={{ ['--accent' as any]: g.accent }}>
-              <div className="game-cover">
-                <g.Cover />
-              </div>
-              <div className="game-body">
-                <h3 className="game-name">{t(`${g.id}.name`)}</h3>
-                <p className="game-pitch">{t(`${g.id}.pitch`)}</p>
-                <div className="game-meta">
-                  <span>👥 {g.minPlayers === g.maxPlayers ? t('home.playersN', { n: g.minPlayers }) : t('home.players', { min: g.minPlayers, max: g.maxPlayers })}</span>
-                  <span>⏱ {t('home.minutes', { n: g.minutes })}</span>
+      <nav className="seg" aria-label={t('home.games')}>
+        {(['all', 'family', 'solo'] as const).map((k) => (
+          <button key={k} className={'seg-btn' + (show === k ? ' is-on' : '')} onClick={() => setShow(k)} aria-pressed={show === k} data-testid={'show-' + k}>
+            {t(k === 'solo' ? 'home.soloTitle' : 'home.' + k)}
+          </button>
+        ))}
+      </nav>
+
+      {show !== 'solo' && (
+        <section className="catalog">
+          <h2 className="section-title">{t('home.family')}</h2>
+          <div className="game-grid">
+            {CLIENT_GAMES.filter((g) => !g.solo).map((g) => (
+              <article key={g.id} className="game-card" style={{ ['--accent' as any]: g.accent }}>
+                <div className="game-cover">
+                  <g.Cover />
                 </div>
-                <button className="btn btn-gold btn-wide" onClick={() => withName((n) => onCreate(g.id, n))} data-testid={`create-${g.id}`}>
-                  {t('home.create')}
-                </button>
-              </div>
-            </article>
-          ))}
-          {soon > 0 && (
-            <article className="game-card game-soon">
-              <div className="soon-grid" aria-hidden>
-                {Array.from({ length: 9 }, (_, i) => (
-                  <span key={i} style={{ ['--i' as any]: i }} />
-                ))}
-              </div>
-              <div className="game-body">
-                <h3 className="game-name">{t('home.soon')}</h3>
-                <p className="game-pitch">{t('home.soonCount', { n: soon })}</p>
-              </div>
-            </article>
-          )}
-        </div>
-      </section>
+                <div className="game-body">
+                  <h3 className="game-name">{t(`${g.id}.name`)}</h3>
+                  <p className="game-pitch">{t(`${g.id}.pitch`)}</p>
+                  <div className="game-meta">
+                    <span>👥 {g.minPlayers === g.maxPlayers ? t('home.playersN', { n: g.minPlayers }) : t('home.players', { min: g.minPlayers, max: g.maxPlayers })}</span>
+                    <span>⏱ {t('home.minutes', { n: g.minutes })}</span>
+                  </div>
+                  <button className="btn btn-gold btn-wide" onClick={() => withName((n) => onCreate(g.id, n))} data-testid={`create-${g.id}`}>
+                    {t('home.create')}
+                  </button>
+                </div>
+              </article>
+            ))}
+            {soon > 0 && (
+              <article className="game-card game-soon">
+                <div className="soon-grid" aria-hidden>
+                  {Array.from({ length: 9 }, (_, i) => (
+                    <span key={i} style={{ ['--i' as any]: i }} />
+                  ))}
+                </div>
+                <div className="game-body">
+                  <h3 className="game-name">{t('home.soon')}</h3>
+                  <p className="game-pitch">{t('home.soonCount', { n: soon })}</p>
+                </div>
+              </article>
+            )}
+          </div>
+        </section>
+      )}
+
+      {show !== 'family' && (
+        <section className="catalog">
+          <h2 className="section-title">{t('home.soloTitle')}</h2>
+          <p className="muted catalog-sub">{t('home.soloSub')}</p>
+          <div className="game-grid">
+            {CLIENT_GAMES.filter((g) => g.solo).map((g) => (
+              <article key={g.id} className="game-card" style={{ ['--accent' as any]: g.accent }}>
+                <div className="game-cover">
+                  <g.Cover />
+                </div>
+                <div className="game-body">
+                  <h3 className="game-name">{t(`${g.id}.name`)}</h3>
+                  <p className="game-pitch">{t(`${g.id}.pitch`)}</p>
+                  <div className="game-meta">
+                    <span>👤 {t('home.onePlayer')}</span>
+                    <span>⏱ {t('home.minutes', { n: g.minutes })}</span>
+                  </div>
+                  <button className="btn btn-gold btn-wide" onClick={() => onSolo(g.id, name.trim())} data-testid={`solo-${g.id}`}>
+                    {t(savedSolo(g.id) ? 'home.continue' : 'home.play')}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="how">
         <h2 className="section-title">{t('home.how')}</h2>

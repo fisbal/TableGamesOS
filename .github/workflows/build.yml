@@ -64,9 +64,42 @@ jobs:
           path: screens/
           if-no-files-found: ignore
 
+  solo:
+    name: One-player games (${{ matrix.device }}, ${{ matrix.lang }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: phone, lang: fr }
+          - { device: tablet, lang: en }
+          - { device: pc, lang: fr }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --outDir dist-check
+      - name: Play the five games in a browser
+        run: |
+          npx playwright install --with-deps chromium
+          npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
+          npx wait-on -t 60000 http://127.0.0.1:4173
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=${{ matrix.lang }} DEVICES=${{ matrix.device }} SHOTS=screens/solo node scripts/check-solo.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-solo-${{ matrix.device }}
+          path: screens/
+          if-no-files-found: ignore
+
   publish:
     name: Publish to GitHub Pages
-    needs: check
+    needs: [check, solo]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

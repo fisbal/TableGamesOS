@@ -5,9 +5,19 @@ Family games online: up to **10 players** around one table, from any phone, tabl
 **Play:** https://fisbal.github.io/TableGamesOS/
 
 ## Games
-1. **Cascade** — race to empty your stock by building four shared ladders from 1 to 12. Star cards are wild. 2–10 players.
-2. **Greedy** — push-your-luck dice: keep what scores, roll again or bank. Rule sets: Classic 10,000, Modern Farkle, 5-dice Greed, with target, opening score and hot dice options. 1–10 players.
-3. …18 more on the way (one platform, one game module each).
+**Around the table** (family games, 20 planned)
+1. **Surpass** — the platform's own climbing card game. 2–10 players.
+2. **Cascade** — race to empty your stock by building four shared ladders from 1 to 12. Star cards are wild. 2–10 players.
+3. **Greedy** — push-your-luck dice: Classic 10,000, Modern Farkle or 5-dice Greed. 1–10 players.
+4. **Lettra** — crossword tiles in French or English. 1–4 players.
+5. **Chess 3D** and 6. **Checkers 3D** — on a wooden club set. 2 players, or against a robot.
+
+**One player** (start at once, no table code, saved on the device)
+1. **Solitaire** — Klondike, 1 or 3 cards; each deal is checked to be winnable unless you choose pure luck.
+2. **Mahjong Solo** — tile matching with large tiles, nine board shapes, all dealt so they can be cleared.
+3. **Spider** — 1, 2 or 4 suits.
+4. **Sudoku** — four levels, one solution each, graded by the reasoning needed; hints explain why.
+5. **Wood Blocks** — 9 × 9 with squares, or 8 × 8 with lines only.
 
 ## Features
 - Tables with a 5-letter code and an invite link; up to 10 seats; host removes a player, picks options, starts and restarts.
@@ -22,6 +32,7 @@ Family games online: up to **10 players** around one table, from any phone, tabl
 | Game rules (pure, server-free, unit-tested) | `src/games/<id>/logic.ts` implements `GameModule` (`src/shared/types.ts`) |
 | Room authority (join, reconnect, options, chat, turn order) | `src/net/host.ts` (`RoomHost`, runs in the host's browser) |
 | Transport | `src/net/peer.ts` (PeerJS data channels; free PeerJS signalling + STUN/TURN) |
+| One-player games (no connection, unfinished games kept) | `src/net/solo.ts`; shared card table, records and tools in `src/client/games/solo/` |
 | Screens | `src/client/` (React): Home, Lobby, Game, Chat |
 | Strings | `src/client/i18n/{en,fr}.ts` and each game's `strings.ts` |
 
