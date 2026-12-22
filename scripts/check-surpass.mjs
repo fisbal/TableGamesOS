@@ -40,17 +40,23 @@ async function play(p, turns, label) {
     await p.screenshot({ path: `${OUT}/${label}-${name}.png` });
   };
   for (let guard = 0; guard < 400 && done < turns; guard++) {
-    await p.waitForFunction(
-      () =>
-        document.querySelector('[data-testid=end]') ||
-        document.querySelector('[data-testid=coach]') ||
-        document.querySelector('[data-testid=promise]') ||
-        document.querySelector('[data-testid=court]') ||
-        document.querySelector('[data-testid=summary]') ||
-        document.querySelector('[data-testid=splay]'),
+    // Once my cards are gone the robots can play on for well over a minute, so a long wait is fine;
+    // a table where nothing changes for 30 seconds is stuck.
+    await p.evaluate(() => (window.__seen = { text: '', at: Date.now() }));
+    const now = await p.waitForFunction(
+      () => {
+        if (['end', 'coach', 'promise', 'court', 'summary', 'splay'].some((id) => document.querySelector(`[data-testid=${id}]`))) return 'mine';
+        const text = document.querySelector('.sp')?.innerText ?? '';
+        if (text !== window.__seen.text) window.__seen = { text, at: Date.now() };
+        return Date.now() - window.__seen.at > 30000 && 'stuck';
+      },
       null,
-      { timeout: 60000 },
+      { timeout: 240000 },
     );
+    if ((await now.jsonValue()) === 'stuck') {
+      await p.screenshot({ path: `${OUT}/${label}-stuck.png` });
+      throw new Error(`surpass ${label}: nothing moved for 30 seconds after ${done} turns`);
+    }
     if (await p.locator('[data-testid=end]').count()) break;
     if (await p.locator('[data-testid=coach]').count()) {
       await shot('coach');
