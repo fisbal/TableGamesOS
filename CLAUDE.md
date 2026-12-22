@@ -10,3 +10,6 @@
 - Multiplayer is host-authoritative peer-to-peer (no server to run). Game logic must stay pure and deterministic
   given the rng, and `view()` must never leak hidden cards.
 - Every new game: rule tests with a bot game for 2..10 players, then `scripts/check-play.mjs` style live check.
+- One-player games have `solo: true` in both registries: no lobby, no table code, no network (`src/net/solo.ts`). They
+  give `view.solo` (won, key, moves/score) for the records, and are not counted in the 20 family games.
+  Live check: `scripts/check-solo.mjs` (DEVICES, GAMES, LANG_UI to run a part).

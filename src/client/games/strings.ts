@@ -4,6 +4,11 @@ import { lettraStrings } from './lettra/strings';
 import { chessStrings } from './chess/strings';
 import { checkersStrings } from './checkers/strings';
 import { surpassStrings } from './surpass/strings';
+import { klondikeStrings } from './klondike/strings';
+import { mahjongStrings } from './mahjong/strings';
+import { spiderStrings } from './spider/strings';
+import { sudokuStrings } from './sudoku/strings';
+import { blocksStrings } from './blocks/strings';
 
 /** Per-game strings, looked up as "<gameId>.<key>". */
 export const GAME_STRINGS: Record<string, { en: Record<string, string>; fr: Record<string, string> }> = {
@@ -13,4 +18,9 @@ export const GAME_STRINGS: Record<string, { en: Record<string, string>; fr: Reco
   chess: chessStrings,
   checkers: checkersStrings,
   surpass: surpassStrings,
+  klondike: klondikeStrings,
+  mahjong: mahjongStrings,
+  spider: spiderStrings,
+  sudoku: sudokuStrings,
+  blocks: blocksStrings,
 };

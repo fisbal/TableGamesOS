@@ -141,7 +141,7 @@ export class RoomHost {
     }
   }
 
-  handle(playerId: string, msg: ClientMsg) {
+  handle(playerId: string, msg: ClientMsg): void {
     const r = this.room;
     const me = r.players.find((p) => p.id === playerId);
     if (!me) return;
@@ -183,6 +183,15 @@ export class RoomHost {
         r.status = 'playing';
         r.winners = null;
         return this.changed();
+      }
+      case 'newDeal': {
+        if (!isHost || !this.game.solo) return;
+        for (const def of this.game.options) {
+          const v = msg.options?.[def.key];
+          if (v !== undefined && def.choices.some((c) => c.value === v)) r.options[def.key] = v;
+        }
+        r.status = 'lobby';
+        return this.handle(playerId, { t: 'start' });
       }
       case 'options': {
         if (!isHost || r.status === 'playing') return;

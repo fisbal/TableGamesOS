@@ -24,6 +24,8 @@ export interface GameOptionDef {
 
 export interface GameModule<S = any, A = any, V = any> {
   id: string;
+  /** One-player game: runs on this device only, with no table code or lobby. */
+  solo?: boolean;
   minPlayers: number;
   maxPlayers: number;
   options: GameOptionDef[];
@@ -91,6 +93,8 @@ export type ClientMsg =
   | { t: 'hello'; name: string; token?: string }
   | { t: 'action'; action: unknown }
   | { t: 'start' }
+  /** solo games: start over at once, with these options */
+  | { t: 'newDeal'; options?: Record<string, string | number> }
   | { t: 'options'; options: Record<string, string | number> }
   | { t: 'setGame'; gameId: string }
   | { t: 'rematch' }

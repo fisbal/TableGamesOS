@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { Brand } from '../ui/Brand';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Rules } from '../ui/Rules';
+import { SoloEnd } from '../games/solo/Solo';
 import { Avatar } from '../ui/Avatar';
 
 export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void }) {
@@ -27,11 +28,15 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
   const iWon = winners.includes(snap.you);
 
   return (
-    <div className="game">
+    <div className={'game' + (cg.solo ? ' game-solo' : '')}>
       <header className="topbar topbar-game">
         <Brand small />
         <span className="game-title">
-          {t(`${snap.gameId}.name`)} · <span className="mono">{snap.code}</span>
+          {t(`${snap.gameId}.name`)} {!cg.solo && (
+            <>
+              · <span className="mono">{snap.code}</span>
+            </>
+          )}
         </span>
         <div className="topbar-actions">
           <button className="btn btn-ghost btn-small" onClick={() => setRules(true)} aria-label={t('room.rules')}>
@@ -39,7 +44,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
             <span className="lbl-long">{t('room.rules')}</span>
           </button>
           <LangSwitch />
-          <button className="btn btn-ghost btn-small" onClick={onLeave} title={isHost ? t('room.close') : t('room.leave')}>
+          <button className="btn btn-ghost btn-small" onClick={onLeave} title={cg.solo ? t('solo.back') : isHost ? t('room.close') : t('room.leave')} data-testid="leave">
             ⎋
           </button>
         </div>
@@ -57,10 +62,13 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
       {snap.status === 'ended' && !peek && (
         <div className="modal-back end-back">
           <div className="confetti" aria-hidden>
-            {Array.from({ length: 36 }, (_, i) => (
+            {(!cg.solo || winners.length > 0) && Array.from({ length: 36 }, (_, i) => (
               <i key={i} style={{ ['--i' as any]: i, left: `${(i * 37) % 100}%`, animationDelay: `${-((i * 53) % 30) / 10}s`, animationDuration: `${2.3 + ((i * 17) % 13) / 10}s` }} />
             ))}
           </div>
+          {cg.solo ? (
+            <SoloEnd snap={snap} send={(m) => link.send(m)} onPeek={() => setPeek(true)} />
+          ) : (
           <div className="modal end" role="dialog" aria-modal data-testid="end">
             {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
             <h2 className="end-title">{winners.length === 0 ? t('end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
@@ -88,6 +96,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
               </button>
             )}
           </div>
+          )}
         </div>
       )}
       {rules && <Rules gameId={snap.gameId} onClose={() => setRules(false)} />}
