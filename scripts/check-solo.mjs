@@ -68,6 +68,8 @@ async function cards(p, g, opts, limit) {
       const pile = typeof h.to === 'number' ? 't' + h.to : h.to;
       const col = pile[0] === 't' ? s.core.tab[+pile.slice(1)] : [];
       const dest = col.length ? (await cardAt(p, col.at(-1))).b : await p.locator(`[data-testid=pile-${pile}]`).boundingBox();
+      const hit = await p.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-uid]')?.dataset.uid, from);
+      if (hit !== String(h.uid)) problems.push(`${g}: card ${h.uid} is covered by ${hit}`);
       await drag(p, from, { x: dest.x + dest.width / 2, y: dest.y + dest.width * 0.3 });
     }
     const after = await state(p, g);

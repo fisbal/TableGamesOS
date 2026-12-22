@@ -66,6 +66,7 @@ export function CardTable({
   const box = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<number, HTMLElement>());
   const prev = useRef(new Map<number, string>());
+  const sink = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const press = useRef<{ uid: number; x: number; y: number; id: number } | null>(null);
   const [drag, drawDrag] = useState<{ uids: number[]; dx: number; dy: number } | null>(null);
   // the ref is what the handlers trust: a quick flick can end before the page has redrawn
@@ -90,7 +91,9 @@ export function CardTable({
       const el = els.current.get(c.uid);
       if (el && prev.current.get(c.uid) !== key && !drag) {
         el.style.zIndex = String(500 + c.z);
-        setTimeout(() => (el.style.zIndex = el.dataset.z ?? ''), 320);
+        // one timer a card: an older one would sink this card early, under a neighbour still gliding
+        clearTimeout(sink.current.get(c.uid));
+        sink.current.set(c.uid, setTimeout(() => (el.style.zIndex = el.dataset.z ?? ''), 320));
       }
       prev.current.set(c.uid, key);
     }
