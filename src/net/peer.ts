@@ -31,8 +31,42 @@ export interface RoomLink {
 const PREFIX = 'tgos-';
 const env = (import.meta as any).env ?? {};
 
+/**
+ * ICE servers. STUN finds each device's public address, which is enough on
+ * most home Wi-Fi. Phones on mobile data and many routers sit behind NATs
+ * that block direct links: then a TURN relay carries the game traffic.
+ * VITE_TURN_API (a Metered "turn/credentials" URL with its API key) or
+ * VITE_TURN_URLS/USER/PASS add a dedicated relay at build time.
+ */
+const STUN: RTCIceServer[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+const PEERJS_TURN: RTCIceServer = {
+  urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
+  username: 'peerjs',
+  credential: 'peerjsp',
+};
+let iceServers: RTCIceServer[] = [...STUN, PEERJS_TURN];
+if (env.VITE_TURN_URLS) {
+  iceServers.push({ urls: String(env.VITE_TURN_URLS).split(','), username: env.VITE_TURN_USER, credential: env.VITE_TURN_PASS });
+}
+const iceReady: Promise<void> = (async () => {
+  if (!env.VITE_TURN_API || typeof fetch === 'undefined') return;
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(env.VITE_TURN_API, { signal: ctl.signal });
+    clearTimeout(t);
+    const list = (await r.json()) as RTCIceServer[];
+    if (Array.isArray(list) && list.length) iceServers = [...STUN, ...list, PEERJS_TURN];
+  } catch {
+    /* keep the defaults */
+  }
+})();
+
 function peerOptions(): PeerOptions {
-  const o: PeerOptions = { debug: 0 };
+  const o: PeerOptions = { debug: 0, config: { iceServers, sdpSemantics: 'unified-plan' } as RTCConfiguration };
   if (env.VITE_PEER_HOST) {
     o.host = env.VITE_PEER_HOST;
     o.port = Number(env.VITE_PEER_PORT || 443);
@@ -100,8 +134,10 @@ export function hostRoom(
   host.onChange = (room) => store.set('tgos.host.' + room.code, room);
   store.set('tgos.last', { code, role: 'host' });
 
-  const start = () => {
+  const start = async () => {
     ev.onStatus(attempts ? 'reconnecting' : 'connecting');
+    await iceReady;
+    if (closed) return;
     peer = new Peer(PREFIX + code, peerOptions());
     peer.on('open', () => {
       attempts = 0;
@@ -229,7 +265,20 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
     }
     conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
     const c = conn;
+    // A link that never opens (blocked by a strict NAT) gives no error: try again.
+    const openTimer = setTimeout(() => {
+      if (conn === c && !c.open && !closed) {
+        conn = null;
+        try {
+          c.close();
+        } catch {
+          /* ignore */
+        }
+        retry();
+      }
+    }, 15000);
     c.on('open', () => {
+      clearTimeout(openTimer);
       c.send({ t: 'hello', name: opts.name, token: guestToken(code) } satisfies ClientMsg);
     });
     c.on('data', (raw) => {
@@ -269,6 +318,7 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
   };
 
   ev.onStatus('connecting');
+  const boot = () => {
   peer = new Peer(peerOptions());
   peer.on('open', connect);
   peer.on('error', (e: any) => {
@@ -281,6 +331,10 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
   });
   peer.on('disconnected', () => {
     if (!closed) retry();
+  });
+  };
+  iceReady.then(() => {
+    if (!closed) boot();
   });
 
   return {

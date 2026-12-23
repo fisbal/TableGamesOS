@@ -6,6 +6,18 @@ import { savedSolo } from '../../net/solo';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Brand } from '../ui/Brand';
 
+/** Finds a table code in whatever was pasted: the code, the invite link or the whole invite message. */
+export function codeFrom(text: string): string {
+  const t = text.trim();
+  const link = /[?&]t=([A-Za-z0-9]{4,6})/.exec(t);
+  if (link) return link[1].toUpperCase();
+  const after = /code\s*[:：]?\s*([A-Za-z0-9]{4,6})\b/i.exec(t);
+  if (after) return after[1].toUpperCase();
+  const word = /\b([A-Z0-9]{5})\b/.exec(t.toUpperCase().replace(/HTTPS?:\S+/g, ''));
+  if (word && t.length > 6) return word[1];
+  return t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+}
+
 export function Home({
   onCreate,
   onSolo,
@@ -27,6 +39,8 @@ export function Home({
   const [code, setCode] = useState(invite);
   const [nameErr, setNameErr] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
   const last = lastSession();
 
   useEffect(() => {
@@ -106,6 +120,7 @@ export function Home({
             <span className="field-label">{t('home.join')}</span>
             <div className="join-row">
               <input
+                ref={codeRef}
                 className="input input-code"
                 value={code}
                 maxLength={5}
@@ -113,8 +128,32 @@ export function Home({
                 autoCapitalize="characters"
                 spellCheck={false}
                 data-testid="code"
-                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                onPaste={(e) => {
+                  const txt = e.clipboardData.getData('text');
+                  if (txt) {
+                    e.preventDefault();
+                    setCode(codeFrom(txt));
+                  }
+                }}
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5))}
               />
+              {canPaste && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  data-testid="paste"
+                  onClick={async () => {
+                    try {
+                      const txt = await navigator.clipboard.readText();
+                      if (txt) setCode(codeFrom(txt));
+                    } catch {
+                      codeRef.current?.focus();
+                    }
+                  }}
+                >
+                  📋 {t('home.paste')}
+                </button>
+              )}
               <button className={'btn' + (invite ? ' btn-gold' : '')} disabled={code.length < 4} data-testid="join">
                 {t('home.joinBtn')}
               </button>

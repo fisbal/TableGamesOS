@@ -48,6 +48,8 @@ jobs:
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/fr node scripts/check-play.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/en node scripts/check-play.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/join timeout 180 node scripts/check-join.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/join timeout 180 node scripts/check-join.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/greedy-fr node --import tsx scripts/check-greedy.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/greedy-en node --import tsx scripts/check-greedy.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/bots timeout 300 node --import tsx scripts/check-bots.mjs || echo "::warning::robot live check did not finish"

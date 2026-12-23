@@ -30,7 +30,12 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
   return (
     <div className={'game' + (cg.solo ? ' game-solo' : '')}>
       <header className="topbar topbar-game">
-        <Brand small />
+        <div className="topbar-left">
+          <button className="btn btn-ghost btn-small back-btn" onClick={onLeave} data-testid="back" aria-label={cg.solo ? t('solo.back') : t('room.back')}>
+            <span className="ico">←</span>
+          </button>
+          <Brand small />
+        </div>
         <span className="game-title">
           {t(`${snap.gameId}.name`)} {!cg.solo && (
             <>
@@ -44,9 +49,6 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
             <span className="lbl-long">{t('room.rules')}</span>
           </button>
           <LangSwitch />
-          <button className="btn btn-ghost btn-small" onClick={onLeave} title={cg.solo ? t('solo.back') : isHost ? t('room.close') : t('room.leave')} data-testid="leave">
-            ⎋
-          </button>
         </div>
       </header>
 

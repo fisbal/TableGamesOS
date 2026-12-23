@@ -69,12 +69,53 @@ export function App() {
     } else join(last.code, name);
   };
   const leave = () => {
+    setAskLeave(false);
     linkRef.current?.close();
     linkRef.current = null;
     setLink(null);
     setSnap(null);
     history.replaceState(null, '', location.pathname);
   };
+
+  // Back: the ← button and the phone's back gesture ask before leaving a game.
+  const [askLeave, setAskLeave] = useState(false);
+  const snapRef = useRef<RoomSnapshot | null>(null);
+  snapRef.current = snap;
+  const chatRef = useRef(false);
+  chatRef.current = chatOpen;
+  const askRef = useRef(false);
+  askRef.current = askLeave;
+  const requestLeave = useCallback(() => {
+    const s = snapRef.current;
+    const me = s?.players.find((p) => p.id === s.you);
+    if (!s || clientGame(s.gameId)?.solo || (s.status === 'lobby' && !me?.isHost)) leaveRef.current();
+    else setAskLeave(true);
+  }, []);
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  useEffect(() => {
+    if (!link) return;
+    history.pushState({ tgos: 'table' }, '', location.href);
+    const onPop = () => {
+      if (!linkRef.current) return;
+      if (chatRef.current) setChatOpen(false);
+      else if (askRef.current) setAskLeave(false);
+      else requestLeave();
+      // Stay on the table entry so the next back press is caught too.
+      history.pushState({ tgos: 'table' }, '', location.href);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [link, requestLeave]);
+
+  // A join that hangs gets an explanation instead of an endless spinner.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!link || snap) return;
+    const id = setTimeout(() => setSlow(true), 12000);
+    return () => clearTimeout(id);
+  }, [link, !!snap]);
 
   // A reload while at a table takes you straight back to it.
   useEffect(() => {
@@ -94,15 +135,16 @@ export function App() {
       <div className="connecting">
         <div className="spinner" />
         <p>{t(status === 'reconnecting' ? 'status.reconnecting' : 'status.connecting')}</p>
-        <button className="btn btn-ghost" onClick={leave}>
+        {slow && <p className="connecting-hint">{t('status.slow')}</p>}
+        <button className="btn btn-ghost" onClick={leave} data-testid="back">
           {t('room.leave')}
         </button>
       </div>
     );
   } else if (snap.status === 'lobby') {
-    screen = <Lobby snap={snap} link={link} onLeave={leave} />;
+    screen = <Lobby snap={snap} link={link} onLeave={requestLeave} />;
   } else {
-    screen = <GameScreen snap={snap} link={link} onLeave={leave} />;
+    screen = <GameScreen snap={snap} link={link} onLeave={requestLeave} />;
   }
 
   return (
@@ -114,6 +156,22 @@ export function App() {
           <Chat snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} />
           <FloatingReactions items={floats} name={(id) => snap.players.find((p) => p.id === id)?.name ?? ''} />
         </>
+      )}
+      {askLeave && link && snap && (
+        <div className="modal-back" role="dialog" aria-modal="true" onClick={() => setAskLeave(false)}>
+          <div className="modal leave-modal" onClick={(e) => e.stopPropagation()}>
+            <h2 className="modal-title">{t(link.isHost ? 'room.leaveAskHost' : 'room.leaveAsk')}</h2>
+            {!link.isHost && snap.status !== 'lobby' && <p className="modal-note">{t('room.leaveGameNote')}</p>}
+            <div className="modal-actions">
+              <button className="btn btn-gold" onClick={() => setAskLeave(false)} data-testid="stay">
+                {t('room.stay')}
+              </button>
+              <button className="btn btn-ghost" onClick={leave} data-testid="confirm-leave">
+                {t(link.isHost ? 'room.close' : 'room.leave')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       <Toasts items={toasts.items} />
     </>

@@ -232,7 +232,7 @@ for (const d of devices) {
     await p.reload();
     await p.waitForSelector('.solo-tools');
     if ((await state(p, g)).deal !== deal) problems.push(`${g}: lost after a reload`);
-    await p.click('[data-testid=leave]');
+    await p.click('[data-testid=back]');
     await p.waitForSelector('[data-testid=show-solo]');
     await p.click('[data-testid=show-solo]');
   }

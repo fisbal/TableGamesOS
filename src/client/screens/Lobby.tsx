@@ -10,13 +10,40 @@ import { Brand } from '../ui/Brand';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Rules } from '../ui/Rules';
 
+const PUBLIC_URL = 'https://fisbal.github.io/TableGamesOS/';
+
+/** Invite link. Inside the installed app the page has no public address, so use the website's. */
 export function inviteUrl(code: string) {
-  return `${location.origin}${location.pathname}?t=${code}`;
+  const web = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const base = web || /^(localhost|127\.)/.test(location.hostname) ? `${location.origin}${location.pathname}` : PUBLIC_URL;
+  return `${base}?t=${code}`;
+}
+
+async function writeClip(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {
+    /* fall back below */
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+  } catch {
+    /* the code is on screen anyway */
+  }
+  ta.remove();
 }
 
 export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'' | 'code' | 'link'>('');
   const [rules, setRules] = useState(false);
   const game = GAMES[snap.gameId];
   const cg = clientGame(snap.gameId)!;
@@ -26,21 +53,23 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
   const isHost = !!me?.isHost;
   const url = inviteUrl(snap.code);
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      /* older browsers: the link is still shown */
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  const copy = async (what: 'code' | 'link') => {
+    await writeClip(what === 'code' ? snap.code : url);
+    setCopied(what);
+    setTimeout(() => setCopied(''), 1800);
   };
-  const share = () => navigator.share?.({ title: t('app.name'), text: t('room.shareText', { url }), url }).catch(() => {});
+  const share = () => navigator.share?.({ title: t('app.name'), text: t('room.shareText', { url, code: snap.code }) }).catch(() => {});
 
   return (
     <div className="lobby">
       <header className="topbar">
-        <Brand small />
+        <div className="topbar-left">
+          <button className="btn btn-ghost btn-small back-btn" onClick={onLeave} data-testid="back" aria-label={t('room.back')}>
+            <span className="ico">←</span>
+            <span className="lbl-long">{t('room.back')}</span>
+          </button>
+          <Brand small />
+        </div>
         <LangSwitch />
       </header>
 
@@ -62,8 +91,11 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
             ))}
           </div>
           <div className="code-actions">
-            <button className="btn btn-small" onClick={copy} data-testid="copy">
-              {copied ? t('room.copied') : t('room.copy')}
+            <button className="btn btn-small btn-gold" onClick={() => copy('code')} data-testid="copy">
+              {copied === 'code' ? t('room.copied') : t('room.copy')}
+            </button>
+            <button className="btn btn-small btn-ghost" onClick={() => copy('link')} data-testid="copy-link">
+              {copied === 'link' ? t('room.linkCopied') : t('room.copyLink')}
             </button>
             {'share' in navigator && (
               <button className="btn btn-small btn-ghost" onClick={share}>
