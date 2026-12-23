@@ -14,8 +14,9 @@ const PUBLIC_URL = 'https://fisbal.github.io/TableGamesOS/';
 
 /** Invite link. Inside the installed app the page has no public address, so use the website's. */
 export function inviteUrl(code: string) {
-  const web = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
-  const base = web || /^(localhost|127\.)/.test(location.hostname) ? `${location.origin}${location.pathname}` : PUBLIC_URL;
+  // The Android app serves its files from appassets.androidplatform.net, the desktop app from file:.
+  const web = /^https?:$/.test(location.protocol) && !/androidplatform\.net$/.test(location.hostname);
+  const base = web ? `${location.origin}${location.pathname}` : PUBLIC_URL;
   return `${base}?t=${code}`;
 }
 
