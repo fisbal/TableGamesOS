@@ -18,6 +18,8 @@ const origin = new globalThis.URL(URL).origin;
 const mk = async (name, viewport, mobile) => {
   const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  // RELAY_ONLY=1: links may only go through the TURN relay (proves the relay works).
+  if (process.env.RELAY_ONLY) await ctx.addInitScript(() => localStorage.setItem('tgos.relay', 'only'));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error(`[${name}] pageerror`, e.message));
   page.label = name;
@@ -86,4 +88,4 @@ await phone.click('[data-testid=confirm-leave]');
 await phone.waitForSelector('[data-testid=create-surpass]');
 ok(true, 'phone: ← then Leave returns to home');
 await browser.close();
-console.log('JOIN CHECK PASSED');
+console.log(process.env.RELAY_ONLY ? 'JOIN CHECK PASSED THROUGH THE RELAY' : 'JOIN CHECK PASSED');

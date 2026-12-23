@@ -50,6 +50,7 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/en node scripts/check-play.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/join timeout 180 node scripts/check-join.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/join timeout 180 node scripts/check-join.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr RELAY_ONLY=1 SHOTS=screens/relay timeout 180 node scripts/check-join.mjs || echo "::warning::relay-only join check failed"
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/greedy-fr node --import tsx scripts/check-greedy.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/greedy-en node --import tsx scripts/check-greedy.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/bots timeout 300 node --import tsx scripts/check-bots.mjs || echo "::warning::robot live check did not finish"
