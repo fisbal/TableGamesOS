@@ -23,6 +23,8 @@ export const en: Record<string, string> = {
   'home.paste': 'Paste',
   'home.pasteHint': 'Got a code? Paste it here.',
   'room.back': 'Back',
+  'keep.host': 'Table {code} stays open for the other players. Tap to come back.',
+  'keep.guest': 'You are still at table {code}. Tap to come back.',
   'room.copyLink': 'Copy link',
   'room.linkCopied': 'Link copied!',
   'room.leaveAsk': 'Leave this table?',

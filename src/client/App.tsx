@@ -114,6 +114,19 @@ export function App() {
     window.scrollTo(0, 0);
   }, [screenKey]);
 
+  // Installed Android app: keep running in the background while at a table (the host's phone runs it).
+  const soloGame = !!(snap && clientGame(snap.gameId)?.solo);
+  useEffect(() => {
+    const k = (window as any).MBKeepAlive;
+    if (!k?.set) return;
+    try {
+      if (link && !soloGame) k.set(true, t('app.name'), t(link.isHost ? 'keep.host' : 'keep.guest', { code: link.code }));
+      else k.set(false, '', '');
+    } catch {
+      /* older app */
+    }
+  }, [link, soloGame, t]);
+
   // A join that hangs gets an explanation instead of an endless spinner.
   const [slow, setSlow] = useState(false);
   useEffect(() => {
