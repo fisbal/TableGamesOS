@@ -49,6 +49,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
             <span className="lbl-long">{t('room.rules')}</span>
           </button>
           <LangSwitch />
+          {!cg.solo && <span className="chat-slot" id="chat-slot" />}
         </div>
       </header>
 

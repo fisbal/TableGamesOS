@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ClientMsg, RoomSnapshot } from '../../shared/types';
 import { PHRASES, REACTIONS } from '../../net/host';
 import { useI18n } from '../i18n';
@@ -33,6 +34,11 @@ export function Chat({
   const lastId = snap.chat.at(-1)?.id ?? 0;
   const unread = open ? 0 : snap.chat.filter((m) => m.id > seen && m.from && m.from !== snap.you).length;
 
+  // In a game the chat button sits in the top bar, so it never covers cards.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setSlot(document.getElementById('chat-slot'));
+  }, [snap.status, snap.gameId]);
   useEffect(() => {
     if (open) setSeen(lastId);
   }, [open, lastId]);
@@ -61,12 +67,17 @@ export function Chat({
 
   return (
     <>
-      <button className={'chat-fab' + (open ? ' is-open' : '')} onClick={() => setOpen(!open)} aria-label={t('chat.open')} data-testid="chat-fab">
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden>
+{(() => {
+        const b = (
+      <button className={slot ? 'btn btn-ghost btn-small chat-dock' + (open ? ' is-on' : '') : 'chat-fab' + (open ? ' is-open' : '')} onClick={() => setOpen(!open)} aria-label={t('chat.open')} data-testid="chat-fab">
+        <svg viewBox="0 0 24 24" width={slot ? 18 : 24} height={slot ? 18 : 24} aria-hidden>
           <path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-4.5 3.6A.6.6 0 0 1 3.5 21V18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 6.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z" />
         </svg>
         {unread > 0 && <span className="chat-unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
+        );
+        return slot ? createPortal(b, slot) : b;
+      })()}
 
       <aside className={'chat' + (open ? ' is-open' : '')} aria-hidden={!open} data-testid="chat">
         <header className="chat-head">

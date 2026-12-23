@@ -136,6 +136,7 @@ export function hostRoom(
   let peer: Peer | null = null;
   let closed = false;
   let attempts = 0;
+  let opened = false; // once players know the code, it must never change
 
   const deliver = (playerId: string, msg: HostMsg) => {
     if (playerId === host.hostId) {
@@ -162,6 +163,7 @@ export function hostRoom(
     peer = new Peer(PREFIX + code, peerOptions());
     peer.on('open', () => {
       attempts = 0;
+      opened = true;
       ev.onStatus('open');
       ev.onWelcome?.(host.hostId, host.room.players[0].token, code);
       host.broadcast();
@@ -208,7 +210,7 @@ export function hostRoom(
       if (closed) return;
       if (e.type === 'unavailable-id') {
         peer?.destroy();
-        if (!opts.restore && attempts < 3) {
+        if (!opts.restore && !opened && attempts < 3) {
           // Someone already uses this code: pick another one.
           code = newRoomCode();
           host.room.code = code;
@@ -216,7 +218,7 @@ export function hostRoom(
         }
         attempts++;
         // A reloaded host's old id takes a few seconds to be released.
-        setTimeout(start, opts.restore ? 3000 : 200);
+        setTimeout(start, opts.restore || opened ? 3000 : 200);
         return;
       }
       if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') {
@@ -228,6 +230,12 @@ export function hostRoom(
     });
   };
   start();
+  const onVisible = () => {
+    if (document.visibilityState !== 'visible' || closed || !peer || peer.destroyed) return;
+    if (peer.disconnected) peer.reconnect();
+    host.broadcast();
+  };
+  document.addEventListener('visibilitychange', onVisible);
 
   return {
     get code() {
@@ -237,6 +245,7 @@ export function hostRoom(
     send: (msg) => host.handle(host.hostId, msg),
     close() {
       closed = true;
+      document.removeEventListener('visibilitychange', onVisible);
       for (const c of conns.values()) {
         try {
           c.send({ t: 'closed', reason: 'closed.hostLeft' } satisfies HostMsg);
@@ -273,9 +282,11 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
 
   const retry = () => {
     if (closed) return;
-    if (retries++ > 40) return finish('closed.lost');
+    // Keep trying for a long while: the host may just be in another app for a moment.
+    if (retries++ > 400) return finish('closed.lost');
     ev.onStatus('reconnecting');
-    timer = setTimeout(connect, Math.min(5000, 800 + retries * 400));
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(connect, Math.min(4000, 800 + retries * 400));
   };
 
   const connect = () => {
@@ -357,6 +368,14 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
   iceReady.then(() => {
     if (!closed) boot();
   });
+  const onVisible = () => {
+    if (document.visibilityState !== 'visible' || closed || !peer) return;
+    if (!conn?.open) {
+      if (timer) clearTimeout(timer);
+      connect();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisible);
 
   return {
     code,
@@ -367,6 +386,7 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
     },
     close() {
       if (conn?.open) conn.send({ t: 'leave' } satisfies ClientMsg);
+      document.removeEventListener('visibilitychange', onVisible);
       store.del('tgos.guest.' + code);
       store.del('tgos.last');
       finish('closed.left');

@@ -108,6 +108,12 @@ export function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [link, requestLeave]);
 
+  // Each new screen (home, lobby, game) starts at the top, not where the last one was scrolled.
+  const screenKey = !link ? 'home' : !snap ? 'wait' : snap.status === 'lobby' ? 'lobby' : 'game:' + snap.gameId;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screenKey]);
+
   // A join that hangs gets an explanation instead of an endless spinner.
   const [slow, setSlow] = useState(false);
   useEffect(() => {

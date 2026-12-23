@@ -945,3 +945,15 @@ button { font: inherit; color: inherit; }
   .join-row .input-code { flex: 1 1 100%; }
   .join-row .btn { flex: 1; }
 }
+
+/* Chat button docked in the game top bar (never over the cards) */
+.chat-slot { display: contents; }
+.chat-dock { position: relative; width: 38px; padding: 0; justify-content: center; color: var(--gold-hi); }
+.chat-dock.is-on { background: rgba(242,217,138,.16); }
+.chat-dock .chat-unread { top: -7px; right: -7px; min-width: 18px; height: 18px; font-size: .66rem; padding: 0 4px; }
+@media (max-width: 640px) { .game .felt { padding-bottom: max(16px, env(safe-area-inset-bottom)); } }
+/* opponents strip on phones: room for the active glow, nothing clipped */
+@media (max-width: 640px) { .opps { padding: 6px 6px 8px; margin: -6px -6px -2px; } }
+.topbar-game .game-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; padding: 0 6px; }
+.topbar-game .topbar-left, .topbar-game .topbar-actions { flex: none; }
+@media (max-width: 400px) { .topbar-game { gap: 4px; } .topbar-game .topbar-actions { gap: 5px; } .chat-dock { width: 34px; } }
