@@ -28,6 +28,20 @@ describe('RoomHost', () => {
     expect(back.ok && back.playerId).toBe(a.playerId);
   });
 
+  it('a player who leaves mid-game keeps the seat and comes back by name', () => {
+    const { h } = setup();
+    const a = h.hello('Ana');
+    const b = h.hello('Bob');
+    if (!a.ok || !b.ok) throw 0;
+    h.handle(h.hostId, { t: 'start' });
+    h.handle(a.playerId, { t: 'leave' });
+    expect(h.room.players.length).toBe(3);
+    expect(h.room.status).toBe('playing');
+    const back = h.hello(' ana ');
+    expect(back.ok && back.playerId).toBe(a.playerId);
+    expect(h.hello('Bob').ok).toBe(false); // Bob is still connected: nobody can take his seat
+  });
+
   it('only host starts; each player gets a private view', () => {
     const { h, inbox } = setup();
     const a = h.hello('Ana');

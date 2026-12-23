@@ -118,7 +118,16 @@ export class RoomHost {
       this.changed();
       return { ok: true, playerId: known.id, token: known.token };
     }
-    if (r.status !== 'lobby') return { ok: false, error: 'err.inProgress' };
+    if (r.status !== 'lobby') {
+      // Mid-game, someone who left (or lost their phone's memory) gets their own seat back by name.
+      const n = cleanName(name).toLowerCase();
+      const seat = r.players.find((p) => !p.bot && !p.isHost && !p.connected && p.name.toLowerCase() === n);
+      if (!seat) return { ok: false, error: 'err.inProgress' };
+      seat.connected = true;
+      this.sys('chat.back', { name: seat.name });
+      this.changed();
+      return { ok: true, playerId: seat.id, token: seat.token };
+    }
     const limit = Math.min(MAX_PLAYERS, this.game.maxPlayers);
     if (r.players.length >= limit) return { ok: false, error: 'err.full' };
     const n = cleanName(name);
@@ -254,6 +263,13 @@ export class RoomHost {
       }
       case 'leave': {
         if (isHost) return; // host closes the room from its own page
+        if (r.status === 'playing') {
+          // Keep the seat and the cards: the player can come back with the table code.
+          me.connected = false;
+          this.sys('chat.away', { name: me.name });
+          this.changed();
+          return;
+        }
         return this.remove(playerId);
       }
     }

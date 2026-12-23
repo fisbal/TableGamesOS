@@ -387,7 +387,7 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
     close() {
       if (conn?.open) conn.send({ t: 'leave' } satisfies ClientMsg);
       document.removeEventListener('visibilitychange', onVisible);
-      store.del('tgos.guest.' + code);
+      // The seat token stays, so coming back with the same code returns to the same seat.
       store.del('tgos.last');
       finish('closed.left');
     },
