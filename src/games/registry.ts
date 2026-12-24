@@ -5,6 +5,7 @@ import { lettra } from './lettra/logic';
 import { chess } from './chess/logic';
 import { checkers } from './checkers/logic';
 import { surpass } from './surpass/logic';
+import { jokero } from './jokero/logic';
 import { klondike } from './klondike/logic';
 import { mahjong } from './mahjong/logic';
 import { spider } from './spider/logic';
@@ -19,6 +20,7 @@ export const GAMES: Record<string, GameModule> = {
   [chess.id]: chess,
   [checkers.id]: checkers,
   [surpass.id]: surpass,
+  [jokero.id]: jokero,
   [klondike.id]: klondike,
   [mahjong.id]: mahjong,
   [spider.id]: spider,

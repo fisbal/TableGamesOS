@@ -8,9 +8,10 @@ Family games online: up to **10 players** around one table, from any phone, tabl
 **Around the table** (family games, 20 planned)
 1. **Surpass** — the platform's own climbing card game. 2–10 players.
 2. **Cascade** — race to empty your stock by building four shared ladders from 1 to 12. Star cards are wild. 2–10 players.
-3. **Greedy** — push-your-luck dice: Classic 10,000, Modern Farkle or 5-dice Greed. 1–10 players.
-4. **Lettra** — crossword tiles in French or English. 1–4 players.
-5. **Chess 3D** and 6. **Checkers 3D** — on a wooden club set. 2 players, or against a robot.
+3. **Jokero** — rummy with secret missions; Jokers and 2s are wild. First to 3, 5 or 7 missions. 2–10 players.
+4. **Greedy** — push-your-luck dice: Classic 10,000, Modern Farkle or 5-dice Greed. 1–10 players.
+5. **Lettra** — crossword tiles in French or English. 1–4 players.
+6. **Chess 3D** and 7. **Checkers 3D** — on a wooden club set. 2 players, or against a robot.
 
 **One player** (start at once, no table code, saved on the device)
 1. **Solitaire** — Klondike, 1 or 3 cards; each deal is checked to be winnable unless you choose pure luck.
@@ -50,6 +51,6 @@ Family games online: up to **10 players** around one table, from any phone, tabl
   and run `node scripts/check-play.mjs` (screenshots in `screens/`).
 - Every push to `main` runs all checks and publishes to GitHub Pages (`gh-pages`), see `.github/workflows/build.yml`.
 
-Cascade is an original game. It is not affiliated with any other card game or its publisher.
+Cascade and Jokero have their own names, art, rule text and missions. They are not affiliated with any other card game or its publisher.
 
 By MartinB.

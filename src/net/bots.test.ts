@@ -42,4 +42,7 @@ describe('robots', () => {
       expect(h.room.status).toBe('ended');
     }
   });
+  it.each([1, 4, 9])('Jokero with %i robots finishes', (n) => {
+    expect(playWithBots('jokero', n, { goal: 3 }).room.status).toBe('ended');
+  });
 });
