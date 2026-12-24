@@ -21,9 +21,13 @@ concurrency:
 
 jobs:
   check:
-    name: Tests and a live 3-device game
+    name: Tests and live games (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # the same checks as always, in three parts side by side so an update is out sooner
+    strategy:
+      matrix:
+        part: [tables, boards, words-surpass]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +36,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Type-check and rule tests
+        if: matrix.part == 'tables'
         run: npx tsc --noEmit -p tsconfig.json && npm test
       - name: Build for the live check (local signalling server)
         run: npx vite build --outDir dist-check
@@ -40,22 +45,31 @@ jobs:
           VITE_PEER_PORT: 9000
           VITE_PEER_PATH: /tgos
           VITE_PEER_SECURE: 'false'
-      - name: Play full games of Cascade (PC, phone, tablet) and Greedy (PC, phone), FR then EN
+      - name: Start the app and the signalling server
         run: |
           npx playwright install --with-deps chromium
           node scripts/peer-server.mjs &
           npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
+      - name: Play (tables)
+        if: matrix.part == 'tables'
+        run: |
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/fr node scripts/check-play.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/en node scripts/check-play.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/join timeout 180 node scripts/check-join.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/join timeout 180 node scripts/check-join.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr RELAY_ONLY=1 SHOTS=screens/relay timeout 180 node scripts/check-join.mjs || echo "::warning::relay-only join check failed"
+      - name: Play (boards)
+        if: matrix.part == 'boards'
+        run: |
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/greedy-fr node --import tsx scripts/check-greedy.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/greedy-en node --import tsx scripts/check-greedy.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/bots timeout 300 node --import tsx scripts/check-bots.mjs || echo "::warning::robot live check did not finish"
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/chess node --import tsx scripts/check-chess.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/checkers node --import tsx scripts/check-checkers.mjs
+      - name: Play (words-surpass)
+        if: matrix.part == 'words-surpass'
+        run: |
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/lettra node --import tsx scripts/check-lettra.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en WORDS=en SHOTS=screens/lettra-en node --import tsx scripts/check-lettra.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr PC_TURNS=16 SHOTS=screens/surpass timeout 420 node scripts/check-surpass.mjs
@@ -63,7 +77,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screens
+          name: screens-${{ matrix.part }}
           path: screens/
           if-no-files-found: ignore
 
@@ -100,9 +114,42 @@ jobs:
           path: screens/
           if-no-files-found: ignore
 
+  jokero:
+    name: Jokero (PC, phone and robots; 10 players on a tablet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --outDir dist-check
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: 'false'
+      - name: Play Jokero in a browser
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/peer-server.mjs &
+          npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
+          npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/jokero timeout 420 node scripts/check-jokero.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/jokero timeout 300 node scripts/check-jokero.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-jokero
+          path: screens/
+          if-no-files-found: ignore
+
   publish:
     name: Publish to GitHub Pages
-    needs: [check, solo]
+    needs: [check, solo, jokero]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

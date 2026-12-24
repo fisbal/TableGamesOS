@@ -4,6 +4,7 @@ import { lettraStrings } from './lettra/strings';
 import { chessStrings } from './chess/strings';
 import { checkersStrings } from './checkers/strings';
 import { surpassStrings } from './surpass/strings';
+import { jokeroStrings } from './jokero/strings';
 import { klondikeStrings } from './klondike/strings';
 import { mahjongStrings } from './mahjong/strings';
 import { spiderStrings } from './spider/strings';
@@ -18,6 +19,7 @@ export const GAME_STRINGS: Record<string, { en: Record<string, string>; fr: Reco
   chess: chessStrings,
   checkers: checkersStrings,
   surpass: surpassStrings,
+  jokero: jokeroStrings,
   klondike: klondikeStrings,
   mahjong: mahjongStrings,
   spider: spiderStrings,

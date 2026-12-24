@@ -6,6 +6,7 @@ import { LettraBoard, LettraCover } from './lettra/Board';
 import { ChessBoard, ChessCover } from './chess/Board';
 import { CheckersBoard, CheckersCover } from './checkers/Board';
 import { SurpassBoard, SurpassCover } from './surpass/Board';
+import { JokeroBoard, JokeroCover } from './jokero/Board';
 import { KlondikeBoard, KlondikeCover } from './klondike/Board';
 import { MahjongBoard, MahjongCover } from './mahjong/Board';
 import { SpiderBoard, SpiderCover } from './spider/Board';
@@ -34,6 +35,7 @@ export interface ClientGame {
 /** Every playable game, in catalogue order. Add new games here. */
 export const CLIENT_GAMES: ClientGame[] = [
   { id: 'surpass', minPlayers: 2, maxPlayers: 10, minutes: '15–30', accent: '#f0c75e', Board: SurpassBoard, Cover: SurpassCover },
+  { id: 'jokero', minPlayers: 2, maxPlayers: 10, minutes: '15–60', accent: '#e0607e', Board: JokeroBoard, Cover: JokeroCover },
   { id: 'cascade', minPlayers: 2, maxPlayers: 10, minutes: '15–40', accent: '#e8b64a', Board: CascadeBoard, Cover: CascadeCover },
   { id: 'greedy', minPlayers: 1, maxPlayers: 10, minutes: '15–45', accent: '#e86f4a', Board: GreedyBoard, Cover: GreedyCover },
   { id: 'lettra', minPlayers: 1, maxPlayers: 4, minutes: '30–60', accent: '#d8ae3c', Board: LettraBoard, Cover: LettraCover },
