@@ -54,6 +54,7 @@ jobs:
       - name: Play (tables)
         if: matrix.part == 'tables'
         run: |
+          timeout 120 node scripts/check-fresh.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/fr node scripts/check-play.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/en node scripts/check-play.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/join timeout 180 node scripts/check-join.mjs

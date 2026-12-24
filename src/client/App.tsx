@@ -4,6 +4,7 @@ import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type R
 import { soloRoom } from '../net/solo';
 import { clientGame } from './games/registry';
 import { useI18n } from './i18n';
+import { keepFresh } from './fresh';
 import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
 import { GameScreen } from './screens/GameScreen';
@@ -145,6 +146,19 @@ export function App() {
     else if (code && last?.code === code) resume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // On the home screen, move to the newest version of the site. Never at a table, nor while typing.
+  useEffect(() => {
+    if (link) return;
+    let typed = 0;
+    const onInput = () => (typed = Date.now());
+    window.addEventListener('input', onInput);
+    const stop = keepFresh(() => !linkRef.current && Date.now() - typed > 30000);
+    return () => {
+      window.removeEventListener('input', onInput);
+      stop();
+    };
+  }, [link]);
 
   let screen;
   if (!link) {
