@@ -2,6 +2,7 @@
 // Plays real turns through the UI: the Hint button picks a play, then Play (or Pass).
 // Run with: node scripts/check-surpass.mjs   (same servers as check-play.mjs)
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/';
@@ -12,6 +13,7 @@ const browser = await chromium.launch().catch(() => chromium.launch({ executable
 
 async function open(viewport, mobile, robots, modeRe, label) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: Number(process.env.SCALE || 1), isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   await p.goto(URL);
@@ -45,7 +47,7 @@ async function play(p, turns, label) {
     await p.evaluate(() => (window.__seen = { text: '', at: Date.now() }));
     const now = await p.waitForFunction(
       () => {
-        if (['end', 'coach', 'promise', 'court', 'summary', 'splay'].some((id) => document.querySelector(`[data-testid=${id}]`))) return 'mine';
+        if (document.querySelector('[data-over]') || ['coach', 'promise', 'court', 'summary', 'splay'].some((id) => document.querySelector(`[data-testid=${id}]`))) return 'mine';
         const text = document.querySelector('.sp')?.innerText ?? '';
         if (text !== window.__seen.text) window.__seen = { text, at: Date.now() };
         return Date.now() - window.__seen.at > 30000 && 'stuck';
@@ -57,7 +59,7 @@ async function play(p, turns, label) {
       await p.screenshot({ path: `${OUT}/${label}-stuck.png` });
       throw new Error(`surpass ${label}: nothing moved for 30 seconds after ${done} turns`);
     }
-    if (await p.locator('[data-testid=end]').count()) break;
+    if (await p.locator('[data-over]').count()) break;
     if (await p.locator('[data-testid=coach]').count()) {
       await shot('coach');
       await p.click('[data-testid=coach-next]');

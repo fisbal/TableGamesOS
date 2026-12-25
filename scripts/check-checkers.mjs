@@ -1,6 +1,7 @@
 // Live check: 3D checkers against a robot (International 10×10 on PC, English 8×8 on phone, Canadian 12×12 on tablet).
 // Run with: node --import tsx scripts/check-checkers.mjs   (same servers as check-play.mjs)
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/';
@@ -11,6 +12,7 @@ const browser = await chromium.launch().catch(() => chromium.launch({ executable
 
 async function open(viewport, mobile, variantRe) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: Number(process.env.SCALE || 1), isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   await p.goto(URL);
@@ -38,8 +40,8 @@ async function tapSq(p, s) {
 async function play(p, turns, label) {
   let done = 0;
   for (; done < turns; done++) {
-    await p.waitForFunction(() => document.querySelector('.chess-status.is-mine') || document.querySelector('[data-testid=end]'), null, { timeout: 30000 });
-    if (await p.locator('[data-testid=end]').count()) break;
+    await p.waitForFunction(() => document.querySelector('.chess-status.is-mine') || document.querySelector('[data-over]'), null, { timeout: 30000 });
+    if (await p.locator('[data-over]').count()) break;
     await p.waitForFunction(() => !document.querySelector('[data-testid=board3d]').board3d.busy);
     const before = await p.locator('[data-testid=moves] .mv').count();
     const legal = await p.evaluate(() => document.querySelector('[data-testid=board3d]').legal);

@@ -1,6 +1,7 @@
 // Live check of Greedy: PC host + phone guest play a full game (Modern Farkle, 3,000).
 // Run with: node --import tsx scripts/check-greedy.mjs   (same servers as check-play.mjs)
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 import { bestInRoll } from '../src/games/greedy/logic.ts';
 
@@ -11,6 +12,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }));
 const mk = async (label, viewport, mobile) => {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: Number(process.env.SCALE || 1), isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => console.error(`[${label}]`, e.message));
   p.label = label;
@@ -40,7 +42,7 @@ for (const p of [pc, phone]) await p.waitForSelector('.greedy', { timeout: 15000
 const pages = [pc, phone];
 let turns = 0, shots = 0, idle = 0;
 while (turns < 400) {
-  if (await pc.locator('[data-testid=end]').count()) break;
+  if (await pc.locator('[data-over]').count()) break;
   let mover = null;
   for (const p of pages) if (await p.locator('[data-testid=roll]').count()) mover = p;
   if (!mover) { if (++idle > 150) throw new Error('nobody can move'); await pc.waitForTimeout(100); continue; }

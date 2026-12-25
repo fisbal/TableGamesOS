@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { en } from './en';
 import { fr } from './fr';
+import { podiumStrings } from './podium';
 import { GAME_STRINGS } from '../games/strings';
 
 export type Lang = 'en' | 'fr';
 type Dict = Record<string, string>;
 
-const BASE: Record<Lang, Dict> = { en, fr };
+const BASE: Record<Lang, Dict> = { en: { ...en, ...podiumStrings.en }, fr: { ...fr, ...podiumStrings.fr } };
 
 function initialLang(): Lang {
   try {

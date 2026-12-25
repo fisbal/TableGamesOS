@@ -2,6 +2,7 @@
 // Cascade (2 robots) and Greedy (1 robot). Screenshots catch the move animations.
 // Run with: node --import tsx scripts/check-bots.mjs   (same servers as check-play.mjs)
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 import { bestInRoll } from '../src/games/greedy/logic.ts';
 
@@ -12,6 +13,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }));
 const viewport = process.env.PHONE ? { width: 390, height: 844 } : { width: 1440, height: 900 };
 const ctx = await browser.newContext({ viewport, deviceScaleFactor: Number(process.env.SCALE || 1), isMobile: !!process.env.PHONE, hasTouch: !!process.env.PHONE, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+await skipShow(ctx);
 const p = await ctx.newPage();
 p.on('pageerror', (e) => console.error('pageerror', e.message));
 p.setDefaultTimeout(8000);
@@ -32,7 +34,7 @@ async function table(gameId, robots, setup) {
 await table('cascade', 2, () => p.getByRole('button', { name: /10/ }).first().click());
 await p.waitForSelector('.cascade');
 let myTurns = 0, shot = false;
-for (let i = 0; i < 4000 && !(await p.locator('[data-testid=end]').count()); i++) {
+for (let i = 0; i < 4000 && !(await p.locator('[data-over]').count()); i++) {
   if (i === 600) { await p.screenshot({ path: `${OUT}/cascade-stall.png` }); throw new Error('cascade vs robots stalled'); }
   if (!(await p.locator('.turn-banner.is-mine').count())) {
     if (!shot && myTurns > 1) {
@@ -51,9 +53,9 @@ for (let i = 0; i < 4000 && !(await p.locator('[data-testid=end]').count()); i++
     if (!(await tgt.count())) { await src.click(); break; }
     await tgt.click({ force: true });
     await p.waitForTimeout(80);
-    if (await p.locator('[data-testid=end]').count()) break;
+    if (await p.locator('[data-over]').count()) break;
   }
-  if (await p.locator('[data-testid=end]').count()) break;
+  if (await p.locator('[data-over]').count()) break;
   const hand = p.locator('[data-testid^=hand-]');
   if (await hand.count()) {
     await hand.first().click();
@@ -74,7 +76,7 @@ await table('greedy', 1, async () => {
 });
 await p.waitForSelector('.greedy');
 let banks = 0, gshot = false;
-for (let i = 0; i < 4000 && !(await p.locator('[data-testid=end]').count()); i++) {
+for (let i = 0; i < 4000 && !(await p.locator('[data-over]').count()); i++) {
   if (!(await p.locator('[data-testid=roll]').count())) {
     if (!gshot && banks > 0) { await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/greedy-robot-turn.png` }); gshot = true; }
     await p.waitForTimeout(150);

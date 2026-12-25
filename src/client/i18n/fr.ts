@@ -15,6 +15,7 @@ export const fr: Record<string, string> = {
   'home.soonCount': 'Encore {n} jeux en préparation',
   'home.resume': 'Vous étiez à la table {code}.',
   'home.resumeBtn': 'Y retourner',
+  'home.nameMax': '{n} caractères au maximum, pour tenir sur la coupe 🏆',
   'home.needName': 'Entrez d’abord votre nom',
   'home.how': 'Comment ça marche',
   'home.how1': 'Ouvrez une table et partagez son code ou son lien.',

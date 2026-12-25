@@ -2,6 +2,7 @@
 // who stops playing. Checks the player list, the ballot, a failed and a passed vote, the notice for
 // the removed player, the "has not played" offer, and that the top bar fits on a 360 px phone.
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/';
@@ -18,6 +19,7 @@ try {
 let errors = 0;
 const mk = async (label, width, height, mobile) => {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(process.env.SCALE || 1), isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => (errors++, console.error(`[${label}] pageerror`, e.message)));
   page.label = label;

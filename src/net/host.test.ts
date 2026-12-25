@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { RoomHost } from './host';
+import { cleanName, RoomHost } from './host';
 import type { HostMsg } from '../shared/types';
 import { seeded } from '../shared/rng';
 
@@ -82,5 +82,13 @@ describe('chat', () => {
     h.handle(a.playerId, { t: 'react', emoji: '🎉' });
     h.handle(a.playerId, { t: 'react', emoji: '<script>' });
     expect(inbox[h.hostId].filter((m) => m.t === 'react').length).toBe(1);
+  });
+});
+
+describe('names', () => {
+  it('are cut to what is readable on the cup', () => {
+    expect(cleanName('  Grand-maman  Lucie ')).toBe('Grand-maman  L');
+    expect(cleanName('Jean-Sébastien')).toBe('Jean-Sébastien');
+    expect(cleanName('Grand-maman M Lucie')).toBe('Grand-maman M');
   });
 });

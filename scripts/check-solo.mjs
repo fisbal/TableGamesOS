@@ -1,6 +1,7 @@
 // Live check of the five one-player games: each is played through the real page, by tap and by drag.
 // Run with: node scripts/check-solo.mjs   (needs only the web page, no signalling server)
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/';
@@ -19,7 +20,7 @@ const problems = [];
 
 const state = (p, g) => p.evaluate((id) => JSON.parse(localStorage.getItem('tgos.solo.room.' + id)), g).then((r) => ({ ...r.state, status: r.status }));
 const tool = (p, id) => p.click(`[data-testid=tool-${id}]`);
-const ended = (p) => p.locator('[data-testid=end]').count();
+const ended = async (p) => (await p.locator('[data-over]').count()) > 0 && !!(await p.waitForSelector('[data-testid=end]', { timeout: 15000 }));
 async function newDeal(p, opts) {
   await p.click('[data-testid=solo-level]'); // the level on top opens the same sheet as New
   for (const [k, v] of Object.entries(opts)) await p.click(`[data-testid=opt-${k}-${v}]`);
@@ -97,14 +98,25 @@ const GAMES = {
     return n + ' moves, ended ' + (await ended(p));
   },
   async mahjong(p) {
-    await newDeal(p, { level: LEVEL[p.label], size: p.label === 'pc' ? 'turtle' : p.label === 'tablet' ? 'wall' : 'easy' });
+    const deal = { level: LEVEL[p.label], size: p.label === 'pc' ? 'turtle' : p.label === 'tablet' ? 'wall' : 'easy' };
+    await newDeal(p, deal);
     await p.waitForTimeout(700);
     await shot(p, 'mahjong-start');
-    let mixes = 0;
+    let mixes = 0, lost = 0;
     for (let i = 0; i < 120 && !(await ended(p)); i++) {
       if ((await p.locator('.stool.is-glow').count()) > 0) { await tool(p, 'shuffle'); mixes++; await p.waitForTimeout(300); }
       await tool(p, 'hint');
+      // the page saves the hint, or shows the end if the last pair has just gone
+      const hinted = await p.waitForFunction(() => document.querySelector('[data-over]') || JSON.parse(localStorage.getItem('tgos.solo.room.mahjong')).state.hint, null, { timeout: 3000 }).catch(() => null);
+      if (!hinted) {
+        // expert has no shuffles: about one deal in ten runs out of pairs even when following the hints, so take another
+        if (LEVEL[p.label] !== 'expert' || !(await p.locator('[data-testid=tool-shuffle]').isDisabled()) || ++lost > 4) { problems.push('mahjong: no hint'); break; }
+        await newDeal(p, deal);
+        i = -1;
+        continue;
+      }
       const s = await state(p, 'mahjong');
+      if (!s.hint) continue;
       if (i === 8) await shot(p, 'mahjong-play');
       // a free tile has nothing over it, so a tap near its middle must reach it
       for (const id of s.hint) {
@@ -115,7 +127,7 @@ const GAMES = {
       if (a.moves === s.moves) { problems.push('mahjong: a hinted pair did not go'); break; }
     }
     await p.waitForSelector('[data-testid=end]', { timeout: 5000 }).catch(() => problems.push('mahjong: not cleared'));
-    return 'cleared, shuffles ' + mixes;
+    return `cleared, shuffles ${mixes}, dead ends ${lost}`;
   },
   async sudoku(p) {
     await newDeal(p, { level: LEVEL[p.label], check: 'on' });
@@ -207,6 +219,7 @@ process.on('uncaughtException', (e) => {
 
 for (const d of devices) {
   const ctx = await browser.newContext({ ...DEVICES[d], deviceScaleFactor: Number(process.env.SCALE || 1), locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const p = await ctx.newPage();
   p.label = d;
   p.setDefaultTimeout(8000);

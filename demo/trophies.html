@@ -1,0 +1,15 @@
+<!doctype html><body style="margin:0"><canvas id=c width=520 height=680></canvas>
+<script type=module>
+import '@fontsource/cinzel/700.css';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildTrophy } from '/src/client/three/podium/trophy.ts';
+await document.fonts.load('700 60px Cinzel');
+const r=new THREE.WebGLRenderer({canvas:c,alpha:true,antialias:true,preserveDrawingBuffer:true}); r.toneMapping=THREE.ACESFilmicToneMapping; r.setSize(520,680,false);
+const env=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.03).texture;
+window.draw=(id,name)=>{const s=new THREE.Scene(); s.environment=env; s.environmentIntensity=.8;
+ const l=new THREE.DirectionalLight(0xffe7c4,1.6); l.position.set(2,3,4); s.add(l);
+ const t=buildTrophy(id,{name:'Martin',over:'Victoire',plate:[name,'25 décembre 2026']}); t.engrave(1,0); t.group.rotation.y=-.22; s.add(t.group);
+ const k=new THREE.PerspectiveCamera(20,520/680,.1,20); k.position.set(0,.62,2.75); k.lookAt(0,.42,0); r.render(s,k); return c.toDataURL('image/webp',.86);};
+window.ready=1;
+</script>

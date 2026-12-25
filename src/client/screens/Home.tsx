@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { CLIENT_GAMES, PLANNED_GAMES } from '../games/registry';
+import { cleanName, NAME_MAX } from '../../net/host';
 import { lastSession } from '../../net/peer';
 import { savedSolo } from '../../net/solo';
 import { LangSwitch } from '../ui/LangSwitch';
@@ -35,7 +36,7 @@ export function Home({
 }) {
   const { t } = useI18n();
   const invite = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? '';
-  const [name, setName] = useState(() => localStorage.getItem('tgos.name') || '');
+  const [name, setName] = useState(() => cleanName(localStorage.getItem('tgos.name')));
   const [code, setCode] = useState(invite);
   const [nameErr, setNameErr] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -98,7 +99,7 @@ export function Home({
             ref={nameRef}
             className={'input' + (nameErr ? ' is-error' : '')}
             value={name}
-            maxLength={18}
+            maxLength={NAME_MAX}
             placeholder={t('home.namePh')}
             autoComplete="nickname"
             data-testid="name"
@@ -108,6 +109,11 @@ export function Home({
             }}
           />
           {nameErr && <span className="field-err">{t('home.needName')}</span>}
+          {name.length >= NAME_MAX && (
+            <span className="field-hint" role="status" data-testid="name-max">
+              {t('home.nameMax', { n: NAME_MAX })}
+            </span>
+          )}
         </label>
         <form
           className="join"
