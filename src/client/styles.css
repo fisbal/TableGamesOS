@@ -957,3 +957,46 @@ button { font: inherit; color: inherit; }
 .topbar-game .game-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; padding: 0 6px; }
 .topbar-game .topbar-left, .topbar-game .topbar-actions { flex: none; }
 @media (max-width: 400px) { .topbar-game { gap: 4px; } .topbar-game .topbar-actions { gap: 5px; } .chat-dock { width: 34px; } }
+
+/* ------------------------------------------------- players and vote to remove */
+.people-btn { width: 38px; padding: 0; justify-content: center; color: var(--gold-hi); display: inline-flex; align-items: center; min-height: 36px; }
+@media (max-width: 480px) {
+  /* room for the players button: the switch only shows the other language */
+  .topbar-game:has(.people-btn) .lang-btn.is-on { display: none; }
+  .people-btn { width: 34px; }
+}
+@media (max-width: 400px) {
+  .topbar-game:has(.people-btn) { padding-left: 8px; padding-right: 8px; }
+  .topbar-game:has(.people-btn) .game-title { font-size: .74rem; letter-spacing: .02em; padding: 0 2px; }
+  .topbar-game:has(.people-btn) .game-title .mono { letter-spacing: .06em; }
+}
+.people { width: min(480px, 100%); }
+.people-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.person { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0,0,0,.22); }
+.person.is-away .avatar { opacity: .45; }
+.person-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.person-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.person-tags:empty { display: none; }
+.modal.people .person .btn { align-self: center; flex: none; }
+.people-note { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.people-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.vote-face { display: grid; place-items: center; }
+.people:has(.vote-face) { text-align: center; }
+
+.vote {
+  position: fixed; z-index: 49; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 58px); transform: translateX(-50%);
+  width: min(440px, calc(100vw - 20px)); overflow: hidden; padding: 14px 16px 17px;
+  background: linear-gradient(180deg, #2a2316, #17140e); border: 1px solid var(--gold); border-radius: 18px; box-shadow: 0 18px 48px rgba(0,0,0,.6);
+  display: flex; flex-direction: column; gap: 12px; animation: fade .25s ease;
+}
+.vote-row { display: flex; align-items: center; gap: 12px; }
+.vote-row .avatar { flex: none; }
+.vote-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vote-text b { overflow-wrap: anywhere; line-height: 1.25; }
+.vote-count { white-space: nowrap; color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.vote-done { flex: none; }
+.vote-actions { display: flex; gap: 10px; }
+.vote-actions .btn { flex: 1; min-height: 44px; }
+.vote-time { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold-grad); transition: width .5s linear; }
+.vote.is-result { text-align: center; font-weight: 700; padding: 14px 18px; }

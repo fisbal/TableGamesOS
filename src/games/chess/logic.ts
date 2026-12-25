@@ -431,6 +431,7 @@ export const chess: GameModule<CState, CAction, CView> = {
   id: 'chess',
   minPlayers: 2,
   maxPlayers: 2,
+  stallMs: 5 * 60_000,
   options: [
     { key: 'color', label: 'opt.color', choices: [{ value: 'random', label: 'opt.random' }, { value: 'host', label: 'opt.hostWhite' }, { value: 'guest', label: 'opt.hostBlack' }], default: 'random' },
     { key: 'level', label: 'opt.level', choices: [{ value: 1, label: 'opt.easy' }, { value: 2, label: 'opt.medium' }, { value: 3, label: 'opt.hard' }], default: 2 },

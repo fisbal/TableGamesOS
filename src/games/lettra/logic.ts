@@ -447,6 +447,7 @@ export const lettra: GameModule<LState, LAction, LView> = {
   id: 'lettra',
   minPlayers: 1,
   maxPlayers: 4,
+  stallMs: 5 * 60_000,
   options: [
     { key: 'lang', label: 'opt.lang', choices: [{ value: 'fr', label: 'opt.fr' }, { value: 'en', label: 'opt.en' }], default: 'fr' },
     { key: 'level', label: 'opt.level', choices: [{ value: 1, label: 'opt.easy' }, { value: 2, label: 'opt.medium' }, { value: 3, label: 'opt.hard' }], default: 2 },
