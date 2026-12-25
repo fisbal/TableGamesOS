@@ -55,3 +55,7 @@ Family games online: up to **10 players** around one table, from any phone, tabl
 Cascade, Jokero and Finalo have their own names, art and rule text. They are not affiliated with any other card game or its publisher.
 
 By MartinB.
+
+## Credits
+
+- Robot of the winners’ show: "X Bot" from mixamo.com, as shipped with the three.js examples (lighter version, idle animation only).
