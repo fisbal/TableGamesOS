@@ -98,15 +98,23 @@ const GAMES = {
     return n + ' moves, ended ' + (await ended(p));
   },
   async mahjong(p) {
-    await newDeal(p, { level: LEVEL[p.label], size: p.label === 'pc' ? 'turtle' : p.label === 'tablet' ? 'wall' : 'easy' });
+    const deal = { level: LEVEL[p.label], size: p.label === 'pc' ? 'turtle' : p.label === 'tablet' ? 'wall' : 'easy' };
+    await newDeal(p, deal);
     await p.waitForTimeout(700);
     await shot(p, 'mahjong-start');
-    let mixes = 0;
+    let mixes = 0, lost = 0;
     for (let i = 0; i < 120 && !(await ended(p)); i++) {
       if ((await p.locator('.stool.is-glow').count()) > 0) { await tool(p, 'shuffle'); mixes++; await p.waitForTimeout(300); }
       await tool(p, 'hint');
       // the page saves the hint, or shows the end if the last pair has just gone
-      await p.waitForFunction(() => document.querySelector('[data-over]') || JSON.parse(localStorage.getItem('tgos.solo.room.mahjong')).state.hint);
+      const hinted = await p.waitForFunction(() => document.querySelector('[data-over]') || JSON.parse(localStorage.getItem('tgos.solo.room.mahjong')).state.hint, null, { timeout: 3000 }).catch(() => null);
+      if (!hinted) {
+        // expert has no shuffles: about one deal in ten runs out of pairs even when following the hints, so take another
+        if (LEVEL[p.label] !== 'expert' || !(await p.locator('[data-testid=tool-shuffle]').isDisabled()) || ++lost > 4) { problems.push('mahjong: no hint'); break; }
+        await newDeal(p, deal);
+        i = -1;
+        continue;
+      }
       const s = await state(p, 'mahjong');
       if (!s.hint) continue;
       if (i === 8) await shot(p, 'mahjong-play');
@@ -119,7 +127,7 @@ const GAMES = {
       if (a.moves === s.moves) { problems.push('mahjong: a hinted pair did not go'); break; }
     }
     await p.waitForSelector('[data-testid=end]', { timeout: 5000 }).catch(() => problems.push('mahjong: not cleared'));
-    return 'cleared, shuffles ' + mixes;
+    return `cleared, shuffles ${mixes}, dead ends ${lost}`;
   },
   async sudoku(p) {
     await newDeal(p, { level: LEVEL[p.label], check: 'on' });
