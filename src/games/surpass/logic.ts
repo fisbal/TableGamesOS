@@ -16,6 +16,7 @@
  *    a card; its holder is the secret ally. Team bonus to the side that wins.
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
+import { robotLevel, botLevel } from '../../shared/level';
 import { shuffle } from '../../shared/rng';
 
 /* ------------------------------------------------------------------ cards */
@@ -583,7 +584,7 @@ function playCost(hand: number[], play: { cards: number[]; shape: Shape }, s: SS
     const ally = s.allyId;
     const mine = s.players[idx]!.id;
     const team = (id: string) => (s.monarch ? id === s.monarch || id === ally : false);
-    if (s.top && s.monarch && team(mine) && team(s.top.by) && (s.allyShown || mine === s.monarch || mine === ally)) cost += 25;
+    if (s.top && s.monarch && team(mine) && team(s.top.by) && (s.allyShown || mine === ally)) cost += 25;
   }
   return cost;
 }
@@ -602,7 +603,7 @@ export function suggestPlay(hand: number[], top: Shape | null): { cards: number[
     }
   }
   // following: better to pass than to spend a Comet or an Eclipse early
-  if (top && bestCost > 35 && hand.length > 3) return null;
+  if (top && hand.length > 3 && bestCost - pieces(hand) * 10 > 14) return null;
   return best;
 }
 
@@ -631,14 +632,14 @@ export function robotAction(s: SState, playerId: string, rng: Rng): SAction | nu
   let best = plays[0]!;
   let bestCost = Infinity;
   for (const p of plays) {
-    const c = playCost(me.hand, p, s, idx, level) + (level === 2 ? rng() * 4 : 0);
+    const c = playCost(me.hand, p, s, idx, level) + (level === 2 ? rng() * 25 : 0);
     if (c < bestCost) {
       bestCost = c;
       best = p;
     }
   }
-  // following: pass rather than spend something precious on a trick that is not worth it
-  if (s.top && bestCost > 35 && me.hand.length > 3) return { t: 'pass' };
+  // following: pass rather than break up a good hand or spend something precious too early
+  if (s.top && me.hand.length > 3 && bestCost - pieces(me.hand) * 10 > (level >= 3 ? 14 : 5)) return { t: 'pass' };
   return { t: 'play', cards: best.cards, as: best.shape.kind };
 }
 
@@ -679,6 +680,7 @@ export const surpass: GameModule<SState, SAction, SView> = {
   minPlayers: 2,
   maxPlayers: 10,
   options: [
+    robotLevel,
     {
       key: 'mode',
       label: 'opt.mode',
@@ -699,21 +701,11 @@ export const surpass: GameModule<SState, SAction, SView> = {
         { value: 'r5', label: 'opt.r5' },
       ],
     },
-    {
-      key: 'level',
-      label: 'opt.level',
-      default: 2,
-      choices: [
-        { value: 1, label: 'opt.easy' },
-        { value: 2, label: 'opt.medium' },
-        { value: 3, label: 'opt.hard' },
-      ],
-    },
   ],
   setup(players: PlayerRef[], options, rng) {
     return makeState(
       shuffle(players.map((p) => p.id), rng),
-      { mode: (options.mode as Mode) ?? 'classic', length: String(options.length ?? 'pts'), level: Number(options.level ?? 2) },
+      { mode: (options.mode as Mode) ?? 'classic', length: String(options.length ?? 'pts'), level: botLevel(options) },
       rng,
     );
   },

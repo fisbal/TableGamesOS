@@ -4,6 +4,7 @@
  */
 import type { GameModule, Rng } from '../../shared/types';
 import { shuffle } from '../../shared/rng';
+import { isLevel, LEVELS, puzzleLevel, type Level } from '../../shared/level';
 import { rankOf, suitOf, type Faces } from '../klondike/logic';
 
 export interface SCore {
@@ -18,7 +19,7 @@ export interface SState {
   pid: string;
   deal: number;
   cards: number[];
-  suits: 1 | 2 | 4;
+  suits: number;
   start: SCore;
   core: SCore;
   past: SCore[];
@@ -195,25 +196,20 @@ export function bestMove(start: SCore, f: Faces, past: SCore[] = [], far = 5, wi
   return best;
 }
 
+/** The level is the number of suits: more suits, fewer runs that move together. */
+const SUITS: Record<Level, number> = { easy: 1, medium: 2, hard: 3, expert: 4 };
+export const levelOf = (suits: number) => LEVELS[suits - 1] ?? 'easy';
+
 export const spider: GameModule<SState, SAction, SView> = {
   id: 'spider',
   solo: true,
   minPlayers: 1,
   maxPlayers: 1,
   options: [
-    {
-      key: 'suits',
-      label: 'opt.suits',
-      choices: [
-        { value: 1, label: 'opt.suits.1' },
-        { value: 2, label: 'opt.suits.2' },
-        { value: 4, label: 'opt.suits.4' },
-      ],
-      default: 1,
-    },
+    puzzleLevel,
   ],
   setup(players, options, rng: Rng) {
-    const suits = options.suits === 4 ? 4 : options.suits === 2 ? 2 : 1;
+    const suits = SUITS[isLevel(options.level) ? options.level : 'easy'];
     const deck = Array.from({ length: 104 }, (_, i) => (Math.floor(i / 13) % suits) * 13 + (i % 13));
     const cards = shuffle(deck, rng);
     let u = 0;
@@ -271,6 +267,7 @@ export const spider: GameModule<SState, SAction, SView> = {
       faces: s.cards.map((v, u) => (open.has(u) ? v : null)),
       core: s.core,
       suits: s.suits,
+      level: levelOf(s.suits),
       moves: s.moves,
       canUndo: s.past.length > 0 && !won,
       canDeal: canDeal(s.core),

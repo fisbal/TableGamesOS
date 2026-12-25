@@ -2,9 +2,13 @@
  * Wood Blocks, one player: drop wooden pieces on the board; full lines
  * (and full squares on the 9 × 9 board) clear away. The game ends when none
  * of the pieces in hand fits.
+ *
+ * Levels change how often big pieces come and how many moves can be taken
+ * back. On Expert nothing makes sure that the three pieces fit.
  */
 import type { GameModule, Rng } from '../../shared/types';
 import { shuffle } from '../../shared/rng';
+import { isLevel, LEVELS, puzzleLevel, type Level } from '../../shared/level';
 
 export interface Piece {
   id: number;
@@ -22,6 +26,8 @@ export interface BState extends Snap {
   pid: string;
   deal: number;
   size: 8 | 9;
+  /** missing in games saved by older versions */
+  level?: Level;
   seq: number;
   past: Snap | null;
   undos: number;
@@ -34,6 +40,7 @@ export type BAction = { t: 'place'; slot: number; cell: number } | { t: 'undo' }
 export interface BView extends Omit<Snap, never> {
   deal: number;
   size: 8 | 9;
+  level: Level;
   undos: number;
   canUndo: boolean;
   moves: number;
@@ -75,7 +82,16 @@ export interface Shape {
 }
 /** Every piece in every rotation. */
 export const SHAPES: Shape[] = [];
-const BAG: number[] = [];
+/** Piece numbers, each as often as it should come up. */
+const BAGS: Record<Level, number[]> = { easy: [], medium: [], hard: [], expert: [] };
+/** A piece of n blocks comes up this many times as often as on Medium. */
+const LEAN: Record<Level, (n: number) => number> = {
+  easy: (n) => (n <= 3 ? 1.6 : n === 4 ? 1 : 0.35),
+  medium: () => 1,
+  hard: (n) => (n <= 2 ? 0.5 : n <= 4 ? 1 : 2),
+  expert: (n) => (n <= 2 ? 0.25 : n <= 4 ? 1 : 2.5),
+};
+const UNDOS: Record<Level, number> = { easy: 5, medium: 3, hard: 1, expert: 0 };
 base.forEach((b, i) => {
   const seen = new Set<string>();
   let s = b;
@@ -86,7 +102,8 @@ base.forEach((b, i) => {
     ids.push(SHAPES.length);
     SHAPES.push({ w: s[0].length, h: s.length, cells: s.flatMap((r, y) => [...r].flatMap((ch, x) => (ch === 'X' ? [[y, x] as [number, number]] : []))) });
   }
-  for (let n = 0; n < (WEIGHT[i] * 4) / ids.length; n++) BAG.push(...ids);
+  const size = SHAPES[ids[0]].cells.length;
+  for (const l of LEVELS) for (let n = 0; n < (WEIGHT[i] * 20 * LEAN[l](size)) / ids.length; n++) BAGS[l].push(...ids);
 });
 
 export function cellsAt(size: number, shape: number, cell: number): number[] | null {
@@ -147,11 +164,12 @@ function allFit(grid: number[], size: number, shapes: number[], budget: { n: num
   return false;
 }
 
-/** Three new pieces, chosen so that there is a way to play all three. */
-function newHand(grid: number[], size: number, seq: number, rng: Rng): Piece[] {
-  const pick = () => [0, 1, 2].map(() => BAG[Math.floor(rng() * BAG.length)]);
+/** Three new pieces, chosen (except on Expert) so that there is a way to play all three. */
+function newHand(grid: number[], size: number, seq: number, rng: Rng, level: Level): Piece[] {
+  const bag = BAGS[level];
+  const pick = () => [0, 1, 2].map(() => bag[Math.floor(rng() * bag.length)]);
   let shapes = pick();
-  for (let i = 0; i < 40 && !allFit(grid, size, shapes, { n: 600 }); i++) shapes = pick();
+  for (let i = 0; level !== 'expert' && i < 40 && !allFit(grid, size, shapes, { n: 600 }); i++) shapes = pick();
   const woods = shuffle([1, 2, 3, 4, 5], rng);
   return shapes.map((shape, i) => ({ id: seq + i, shape, wood: woods[i] }));
 }
@@ -163,11 +181,12 @@ export const blocks: GameModule<BState, BAction, BView> = {
   solo: true,
   minPlayers: 1,
   maxPlayers: 1,
-  options: [{ key: 'size', label: 'opt.size', choices: [{ value: 9, label: 'opt.size.9' }, { value: 8, label: 'opt.size.8' }], default: 9 }],
+  options: [puzzleLevel, { key: 'size', label: 'opt.size', choices: [{ value: 9, label: 'opt.size.9' }, { value: 8, label: 'opt.size.8' }], default: 9 }],
   setup(players, options, rng) {
     const size = options.size === 8 ? 8 : 9;
+    const level = isLevel(options.level) ? options.level : 'easy';
     const grid = new Array(size * size).fill(0);
-    return { pid: players[0].id, deal: Math.floor(rng() * 1e9), size, grid, hand: newHand(grid, size, 1, rng), seq: 4, score: 0, streak: 0, cleared: 0, past: null, undos: 3, moves: 0, last: null, hint: null };
+    return { pid: players[0].id, deal: Math.floor(rng() * 1e9), size, level, grid, hand: newHand(grid, size, 1, rng, level), seq: 4, score: 0, streak: 0, cleared: 0, past: null, undos: UNDOS[level], moves: 0, last: null, hint: null };
   },
   apply(s, pid, a, rng) {
     const bad = { ok: false as const, error: 'err.badMove' };
@@ -203,7 +222,7 @@ export const blocks: GameModule<BState, BAction, BView> = {
     let hand = s.hand.map((x, i) => (i === a.slot ? null : x));
     let seq = s.seq;
     if (hand.every((x) => !x)) {
-      hand = newHand(d.grid, s.size, seq, rng);
+      hand = newHand(d.grid, s.size, seq, rng, s.level ?? 'medium');
       seq += 3;
     }
     const past: Snap = { grid: s.grid, hand: s.hand, score: s.score, streak: s.streak, cleared: s.cleared };
@@ -217,6 +236,7 @@ export const blocks: GameModule<BState, BAction, BView> = {
     return {
       deal: s.deal,
       size: s.size,
+      level: s.level ?? 'medium',
       grid: s.grid,
       hand: s.hand,
       score: s.score,
@@ -229,7 +249,7 @@ export const blocks: GameModule<BState, BAction, BView> = {
       last: s.last,
       hint: s.hint,
       over,
-      solo: { won: false, key: 'size' + s.size, score: s.score, moves: s.moves },
+      solo: { won: false, key: 'size' + s.size + ((s.level ?? 'medium') === 'medium' ? '' : '.' + s.level), score: s.score, moves: s.moves },
     };
   },
   activePlayers: (s) => (isOver(s) ? [] : [s.pid]),

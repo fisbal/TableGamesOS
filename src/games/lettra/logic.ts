@@ -7,6 +7,7 @@
  * The bonus-square layout, tile counts and letter values are Lettra's own.
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
+import { robotLevel, botLevel } from '../../shared/level';
 import { shuffle } from '../../shared/rng';
 import { dictionary, loadDictionary, type Lang, type Trie } from './dict';
 
@@ -425,7 +426,8 @@ export function robotAction(s: LState, playerId: string, rng: Rng): LAction {
   moves.sort((a, b) => value(b) - value(a));
   let pick = moves[0]!;
   if (s.level <= 1) pick = moves[Math.min(moves.length - 1, Math.floor(moves.length * (0.45 + rng() * 0.4)))]!;
-  else if (s.level === 2) pick = moves[Math.min(moves.length - 1, Math.floor(rng() * Math.min(4, moves.length)))]!;
+  // a club player finds a good word, not always the best one
+  else if (s.level === 2) pick = moves[Math.floor(rng() * moves.length * 0.03)]!;
   return { t: 'play', tiles: pick.tiles };
 }
 
@@ -449,8 +451,8 @@ export const lettra: GameModule<LState, LAction, LView> = {
   maxPlayers: 4,
   stallMs: 5 * 60_000,
   options: [
+    robotLevel,
     { key: 'lang', label: 'opt.lang', choices: [{ value: 'fr', label: 'opt.fr' }, { value: 'en', label: 'opt.en' }], default: 'fr' },
-    { key: 'level', label: 'opt.level', choices: [{ value: 1, label: 'opt.easy' }, { value: 2, label: 'opt.medium' }, { value: 3, label: 'opt.hard' }], default: 2 },
   ],
   prepare(options) {
     return loadDictionary((options.lang as Lang) ?? 'fr');
@@ -463,7 +465,7 @@ export const lettra: GameModule<LState, LAction, LView> = {
       shuffle(players.map((p) => p.id), rng),
       (options.lang as Lang) ?? 'fr',
       rng,
-      Number(options.level ?? 2),
+      botLevel(options),
     );
   },
   apply(s, playerId, a, rng) {

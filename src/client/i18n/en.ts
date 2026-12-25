@@ -159,4 +159,13 @@ export const en: Record<string, string> = {
   'err.voteBusy': 'A vote is already open.',
   'err.voteAgain': 'The table just voted on this player. Wait a minute.',
   'err.voteAlone': 'You are the only voter: possible once this player is away or has not played for a while.',
+  'level.title': 'Difficulty',
+  'level.robots': 'Robot difficulty',
+  'level.easy': 'Easy',
+  'level.medium': 'Medium',
+  'level.hard': 'Hard',
+  'level.expert': 'Expert',
+  'level.bots.easy': 'Robots make beginner mistakes. Good for children and for learning the game.',
+  'level.bots.medium': 'Robots play like a friend who knows the game and slips now and then.',
+  'level.bots.hard': 'Robots play their best. They never look at your hidden cards or letters.',
 };

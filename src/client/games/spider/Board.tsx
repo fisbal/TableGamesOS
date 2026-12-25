@@ -102,7 +102,7 @@ export function SpiderBoard({ snap, send }: BoardProps) {
       send={send}
       message={message}
       tools={[{ id: 'deal', label: t('spider.deal'), onClick: deal, disabled: !live || !deals, badge: deals }]}
-      facts={[[t('solo.moves'), v.moves], [t('solo.score'), c.score.toLocaleString(lang === 'fr' ? 'fr-CA' : 'en-CA')], [t('spider.runs'), `${c.done.length}/8`]]}
+      facts={[[t('solo.moves'), v.moves], [t('solo.score'), c.score.toLocaleString(lang === 'fr' ? 'fr-CA' : 'en-CA')], [t('spider.runs'), `${c.done.length}/8`, 'extra']]}
     >
       <div ref={ref} className="solo-fit">
         <CardTable

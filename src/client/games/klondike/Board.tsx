@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { BoardProps } from '../registry';
-import { canMove, locate, tapMove, type KAction, type KView } from '../../../games/klondike/logic';
+import { canMove, locate, stockDone, tapMove, type KAction, type KView } from '../../../games/klondike/logic';
 import { useI18n } from '../../i18n';
 import { CardTable, type CardPos, type Pile } from '../solo/CardTable';
 import { SoloFrame, useSize, type Tool } from '../solo/Solo';
@@ -53,7 +53,7 @@ export function KlondikeBoard({ snap, send }: BoardProps) {
   });
   c.found.forEach((p, s) => p.forEach((uid, i) => cards.push({ uid, v: v.faces[uid], x: X(s), y: y0, z: i, flat: i < p.length - 1 })));
   const piles: Pile[] = c.found.map((_, s) => ({ id: 'f' + s, x: X(s), y: y0, h: ch, label: <Suit s={s} />, hot: v.hint?.t === 'move' && v.hint.to === 'f' + s }));
-  piles.push({ id: 'stock', x: X(6), y: y0, h: ch, label: c.waste.length ? <span className="redeal">↻</span> : null, onTap: () => live && c.waste.length && act({ t: 'draw' }), hot: v.hint?.t === 'draw' });
+  piles.push({ id: 'stock', x: X(6), y: y0, h: ch, label: c.waste.length ? <span className="redeal">{c.again === 0 ? '✕' : '↻'}{!!c.again && <small>{c.again}</small>}</span> : null, onTap: () => live && !stockDone(c) && act({ t: 'draw' }), hot: v.hint?.t === 'draw' });
   c.tab.forEach((col, i) => {
     const dn = c.down[i];
     const upN = Math.max(0, col.length - dn - 1);
@@ -84,10 +84,10 @@ export function KlondikeBoard({ snap, send }: BoardProps) {
   } else if (v.hint?.t === 'draw') hot.push(...c.stock.slice(-1));
 
   const tools: Tool[] = v.canAuto && !v.auto && live ? [{ id: 'finish', label: t('klondike.finish'), onClick: () => act({ t: 'auto' }), glow: true }] : [];
-  const message = !live ? null : v.hint?.t === 'undo' ? t('klondike.hintUndo') : v.hint?.t === 'draw' ? t('klondike.hintDraw') : v.canAuto && !v.auto ? t('klondike.canFinish') : v.stuck ? t('klondike.stuck') : v.moves === 0 ? t(v.sure ? 'klondike.sure' : 'klondike.start') : null;
+  const message = !live ? null : v.hint?.t === 'undo' ? t('klondike.hintUndo') : v.hint?.t === 'draw' ? t('klondike.hintDraw') : v.canAuto && !v.auto ? t('klondike.canFinish') : v.stuck ? t('klondike.stuck') : c.again !== undefined && !c.stock.length ? t(c.again ? 'klondike.again' : 'klondike.lastTrip', { n: c.again }) : v.moves === 0 ? t(v.sure ? 'klondike.sure' : 'klondike.start') : null;
 
   return (
-    <SoloFrame snap={snap} send={send} tools={tools} message={message} facts={[[t('solo.moves'), v.moves], [t('klondike.opt.draw'), v.draw]]}>
+    <SoloFrame snap={snap} send={send} tools={tools} message={message} facts={[[t('solo.moves'), v.moves]]}>
       <div ref={ref} className="solo-fit">
         <CardTable
           deal={v.deal}

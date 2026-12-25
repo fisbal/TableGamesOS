@@ -6,6 +6,7 @@
  * plus target, opening minimum and hot dice.
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
+import { robotLevel, botLevel } from '../../shared/level';
 
 export type Variant = 'classic' | 'modern' | 'five';
 
@@ -24,6 +25,8 @@ export interface GPlayer {
 }
 
 export interface GState {
+  /** robot strength 1..3 (missing in tables saved by older versions) */
+  level?: number;
   rules: Rules;
   players: GPlayer[];
   turn: number;
@@ -188,6 +191,7 @@ export const greedy: GameModule<GState, GAction, GView> = {
   minPlayers: 1,
   maxPlayers: 10,
   options: [
+    robotLevel,
     {
       key: 'variant',
       label: 'opt.variant',
@@ -236,6 +240,7 @@ export const greedy: GameModule<GState, GAction, GView> = {
     const rules = rulesFrom(options);
     return {
       rules,
+      level: botLevel(options),
       players: players.map((p) => ({ id: p.id, score: 0, onBoard: rules.entry === 0 })),
       turn: Math.floor(rng() * players.length),
       roll: [],
@@ -316,7 +321,7 @@ export const greedy: GameModule<GState, GAction, GView> = {
     return s.winner ? { winners: s.winner } : null;
   },
 
-  bot: (s, id) => greedyBot(s, id),
+  bot: (s, id, rng) => greedyBot(s, id, rng),
 
   onPlayerLeave(state, playerId) {
     const idx = state.players.findIndex((p) => p.id === playerId);
@@ -341,11 +346,14 @@ export const greedy: GameModule<GState, GAction, GView> = {
 
 /* ---------------------------------------------------------------- robot */
 
-/** Banks like a careful family player: more dice left, more courage. */
-export function greedyBot(s: GState, playerId: string): GAction | null {
+/** Easy is moody (stops too early or pushes too far), Medium is a careful family player, Hard knows the odds. */
+export function greedyBot(s: GState, playerId: string, rng: Rng = () => 0.5): GAction | null {
   const p = s.players[s.turn];
   if (!p || p.id !== playerId || s.winner) return null;
+  const level = s.level ?? 2;
   if (s.phase === 'start') return { type: 'roll' };
+  if (level >= 3) return oddsBot(s, p);
+  const mood = level === 1 ? (rng() < 0.5 ? 0.3 : 4) : 1;
   const canBank = (total: number) => p.onBoard || total >= s.rules.entry;
   const wantBank = (total: number, left: number) => {
     if (!canBank(total)) return false;
@@ -354,7 +362,7 @@ export function greedyBot(s: GState, playerId: string): GAction | null {
     if (s.finalFrom !== null) return p.score + total > Math.max(...s.players.filter((x) => x.id !== p.id).map((x) => x.score));
     if (left === 0) return !s.rules.hotDice;
     const need = left >= 5 ? 2000 : left === 4 ? 700 : left === 3 ? 400 : 250;
-    return total >= need;
+    return total >= need * mood;
   };
   if (s.phase === 'kept') return wantBank(s.turnScore, s.diceLeft) || s.diceLeft === 0 ? { type: 'bank' } : { type: 'roll' };
   const best = bestInRoll(s.roll, s.rules.variant);
@@ -362,4 +370,97 @@ export function greedyBot(s: GState, playerId: string): GAction | null {
   let left = s.diceLeft - best.pick.length;
   if (left === 0 && s.rules.hotDice) left = s.rules.dice;
   return { type: left === 0 || wantBank(total, left) ? 'bank' : 'roll', keep: best.pick };
+}
+
+/* Hard robot: the exact value of rolling on, worked out once for each situation. */
+
+const STEP = 50;
+type Keep = { pts: number; used: number };
+/** Every different roll of n dice: how likely it is, and what can be set aside from it. */
+const rollsMemo = new Map<string, { p: number; keeps: Keep[] }[]>();
+function rollsOf(n: number, v: Variant) {
+  const key = v + n;
+  const old = rollsMemo.get(key);
+  if (old) return old;
+  const out: { p: number; keeps: Keep[] }[] = [];
+  const fact = [1, 1, 2, 6, 24, 120, 720];
+  const go = (dice: number[], from: number) => {
+    if (dice.length === n) {
+      let ways = fact[n];
+      for (let f = 1; f <= 6; f++) ways /= fact[dice.filter((d) => d === f).length];
+      const keeps = new Map<number, number>();
+      for (let mask = 1; mask < 1 << n; mask++) {
+        const pts = scoreDice(dice.filter((_, i) => mask & (1 << i)), v);
+        const used = mask.toString(2).split('1').length - 1;
+        // for a number of dice, only the best score matters
+        if (pts > (keeps.get(used) ?? 0)) keeps.set(used, pts);
+      }
+      out.push({ p: ways / 6 ** n, keeps: [...keeps].map(([used, pts]) => ({ used, pts })) });
+      return;
+    }
+    for (let f = from; f <= 6; f++) go([...dice, f], f);
+  };
+  go([], 1);
+  rollsMemo.set(key, out);
+  return out;
+}
+
+const plans = new Map<string, Float64Array[]>();
+/**
+ * What rolling is worth, by dice left and points at risk. Normally the value is
+ * the points a turn brings; with a `chase` it is the chance to reach that many.
+ */
+function planFor(r: Rules, min: number, chase: number): Float64Array[] {
+  const key = [r.variant, r.hotDice, min, chase].join();
+  const old = plans.get(key);
+  if (old) return old;
+  const top = Math.ceil((chase || 4000) / STEP);
+  const bank = (t: number) => (chase ? +(t >= top) : t * STEP >= min ? t * STEP : 0);
+  const roll = Array.from({ length: r.dice + 1 }, () => new Float64Array(top + 1));
+  for (let t = top - 1; t >= 0; t--)
+    for (let n = 1; n <= r.dice; n++) {
+      let sum = 0;
+      for (const { p, keeps } of rollsOf(n, r.variant)) {
+        let best = 0;
+        for (const k of keeps) {
+          const u = t + Math.round(k.pts / STEP);
+          let left = n - k.used;
+          if (!left && r.hotDice) left = r.dice;
+          const v = Math.max(bank(u), left && u < top ? roll[left][u] : 0);
+          if (v > best) best = v;
+        }
+        sum += p * best;
+      }
+      roll[n][t] = sum;
+    }
+  if (plans.size > 60) plans.clear();
+  plans.set(key, roll);
+  return roll;
+}
+
+function oddsBot(s: GState, p: GState['players'][number]): GAction {
+  const r = s.rules;
+  const min = p.onBoard ? 0 : r.entry;
+  const lead = Math.max(0, ...s.players.filter((x) => x.id !== p.id).map((x) => x.score));
+  // last round: only passing the leader counts
+  const chase = s.finalFrom !== null ? Math.max(min, lead - p.score + STEP) : 0;
+  const roll = planFor(r, min, chase);
+  const top = roll[1].length - 1;
+  const bankValue = (pts: number) => (chase ? +(pts >= chase) : pts >= min ? (p.score + pts >= r.target ? 1e6 : pts) : -1);
+  const rollValue = (pts: number, left: number) => (left ? roll[left][Math.min(top, Math.round(pts / STEP))] : -2);
+  if (s.phase === 'kept') return s.diceLeft === 0 || bankValue(s.turnScore) >= rollValue(s.turnScore, s.diceLeft) ? { type: 'bank' } : { type: 'roll' };
+  let best: { v: number; a: GAction } | null = null;
+  for (let mask = 1; mask < 1 << s.roll.length; mask++) {
+    const keep = s.roll.map((_, i) => i).filter((i) => mask & (1 << i));
+    const pts = scoreDice(keep.map((i) => s.roll[i]), r.variant);
+    if (pts <= 0) continue;
+    const total = s.turnScore + pts;
+    let left = s.diceLeft - keep.length;
+    if (!left && r.hotDice) left = r.dice;
+    const b = bankValue(total);
+    const v = rollValue(total, left);
+    const x = b >= v || !left ? { v: b, a: { type: 'bank', keep } as GAction } : { v, a: { type: 'roll', keep } as GAction };
+    if (!best || x.v > best.v || (x.v === best.v && pts > scoreDice((best.a as { keep: number[] }).keep.map((i) => s.roll[i]), r.variant))) best = x;
+  }
+  return best!.a;
 }
