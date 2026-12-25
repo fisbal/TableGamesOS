@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  assetsInclude: ['**/*.glb'],
   build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 800 },
   test: { include: ['src/**/*.test.ts'] },
 });

@@ -7,7 +7,9 @@ import { Brand } from '../ui/Brand';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Rules } from '../ui/Rules';
 import { SoloEnd } from '../games/solo/Solo';
-import { Avatar } from '../ui/Avatar';
+import { Avatar, AVATAR_COLORS } from '../ui/Avatar';
+import { EndStage, preloadPodium } from '../ui/Podium';
+import { placeEmoji, ranking } from '../ui/ranking';
 import { IdleNudge, PlayersPanel, VoteBanner } from '../ui/Vote';
 
 export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void }) {
@@ -15,12 +17,20 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
   const [rules, setRules] = useState(false);
   const [people, setPeople] = useState(false);
   const [peek, setPeek] = useState(false);
+  // the winners' show plays once, for those who saw the game end (not after a reload)
+  const [live, setLive] = useState(false);
   useEffect(() => {
-    if (snap.status !== 'ended') setPeek(false);
+    if (snap.status === 'ended') return;
+    setPeek(false);
+    setLive(true);
+    const id = setTimeout(preloadPodium, 4000);
+    return () => clearTimeout(id);
   }, [snap.status]);
+  const onPeek = () => {
+    setLive(false);
+    setPeek(true);
+  };
   const endReason = (snap.view as { end?: { reason?: string } } | null)?.end?.reason;
-  // games with points list the final scores on the end screen
-  const standings = (snap.view as { standings?: { id: string; score: number }[] } | null)?.standings;
   const cg = clientGame(snap.gameId)!;
   // Boards still need the name and colour of someone removed during this game.
   const boardSnap = useMemo(() => (snap.former?.length ? { ...snap, players: [...snap.players, ...snap.former] } : snap), [snap]);
@@ -31,6 +41,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
   // undefined = the host still runs a version without votes
   const canVote = !cg.solo && snap.vote !== undefined && snap.status === 'playing';
   const winners = snap.winners ?? [];
+  const ranks = useMemo(() => (snap.status === 'ended' ? ranking(snap) : []), [snap]);
   const iWon = winners.includes(snap.you);
 
   return (
@@ -75,46 +86,41 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
           🏆 {t('end.result')}
         </button>
       )}
-      {snap.status === 'ended' && !peek && (
-        <div className="modal-back end-back">
-          <div className="confetti" aria-hidden>
-            {(!cg.solo || winners.length > 0) && Array.from({ length: 36 }, (_, i) => (
-              <i key={i} style={{ ['--i' as any]: i, left: `${(i * 37) % 100}%`, animationDelay: `${-((i * 53) % 30) / 10}s`, animationDuration: `${2.3 + ((i * 17) % 13) / 10}s` }} />
-            ))}
-          </div>
-          {cg.solo ? (
-            <SoloEnd snap={snap} send={(m) => link.send(m)} onPeek={() => setPeek(true)} />
-          ) : (
-          <div className="modal end" role="dialog" aria-modal data-testid="end">
-            {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
-            <h2 className="end-title">{winners.length === 0 ? t('end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
-            {endReason && <p className="end-reason">{t(`${snap.gameId}.end.${endReason}`)}</p>}
-            {standings && (
-              <ol className="end-standings" data-testid="standings">
-                {standings.map((s) => (
-                  <li key={s.id} className={s.id === snap.you ? 'is-me' : ''}>
-                    <span className="end-name">{name(s.id)}</span>
-                    <b>{s.score}</b>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {isHost ? (
-              <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} data-testid="again">
-                {t('end.again')}
-              </button>
-            ) : (
-              <p className="muted">{t('end.waitHost')}</p>
-            )}
-            {(endReason || standings) && (
-              <button className="btn btn-ghost btn-small" onClick={() => setPeek(true)} data-testid="peek">
-                {t('end.seeBoard')}
-              </button>
-            )}
-          </div>
-          )}
-        </div>
-      )}
+      {snap.status === 'ended' && !peek &&
+        (cg.solo ? (
+          <SoloEnd snap={snap} live={live} send={(m) => link.send(m)} onPeek={onPeek} />
+        ) : (
+          <EndStage live={live} data={{ gameId: snap.gameId, you: snap.you, entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]! })) }}>
+            <div className="modal end" role="dialog" aria-modal data-testid="end">
+              {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
+              <h2 className="end-title">{winners.length === 0 ? t('end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
+              {winners.length > 0 && <p className="pod-trophy">{t(`trophy.${snap.gameId}`)}</p>}
+              {endReason && <p className="end-reason">{t(`${snap.gameId}.end.${endReason}`)}</p>}
+              {ranks.length > 1 && (
+                <ol className="end-standings" data-testid="standings">
+                  {ranks.map((r) => (
+                    <li key={r.id} className={r.id === snap.you ? 'is-me' : ''}>
+                      <span className="end-place">{placeEmoji(r.place) || r.place}</span>
+                      <span className="end-name">{name(r.id)}</span>
+                      <b>{r.score}</b>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {!isHost && <p className="muted">{t('end.waitHost')}</p>}
+              <div className="end-row">
+                {isHost && (
+                  <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} data-testid="again">
+                    {t('end.again')}
+                  </button>
+                )}
+                <button className="btn btn-ghost" onClick={onPeek} data-testid="peek">
+                  {t('end.seeBoard')}
+                </button>
+              </div>
+            </div>
+          </EndStage>
+        ))}
       {!cg.solo && <VoteBanner snap={snap} name={name} color={color} send={(m) => link.send(m)} />}
       {canVote && !snap.vote && !people && <IdleNudge snap={snap} send={(m) => link.send(m)} />}
       {people && canVote && <PlayersPanel snap={snap} send={(m) => link.send(m)} onClose={() => setPeople(false)} />}

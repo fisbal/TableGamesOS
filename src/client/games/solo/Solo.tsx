@@ -1,3 +1,4 @@
+import { EndStage } from '../../ui/Podium';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ClientMsg, RoomSnapshot } from '../../../shared/types';
 import { GAMES } from '../../../games/registry';
@@ -162,7 +163,7 @@ function NewSheet({ snap, send, onClose }: { snap: RoomSnapshot; send(m: ClientM
 }
 
 /** End of a one-player game: this game's numbers next to the player's own records. */
-export function SoloEnd({ snap, send, onPeek }: { snap: RoomSnapshot; send(m: ClientMsg): void; onPeek(): void }) {
+export function SoloEnd({ snap, live, send, onPeek }: { snap: RoomSnapshot; live: boolean; send(m: ClientMsg): void; onPeek(): void }) {
   const { t, lang } = useI18n();
   const v = snap.view as SoloView;
   const [{ rec, fell, ms }] = useState(() => {
@@ -178,12 +179,17 @@ export function SoloEnd({ snap, send, onPeek }: { snap: RoomSnapshot; send(m: Cl
     rows.push([t('solo.moves'), n(v.solo.moves ?? 0), n(rec.bestMoves ?? 0), fell.moves]);
   }
   const isRecord = fell.time || fell.moves || fell.score;
+  // a win or a record earns the cup; otherwise just the numbers
+  const me = snap.players.find((p) => p.id === snap.you);
+  const cup = v.solo.won || isRecord;
   return (
+    <EndStage live={live} data={cup ? { gameId: snap.gameId, you: snap.you, entries: [{ id: snap.you, name: me && me.name !== 'Solo' ? me.name : 'Bravo', place: 1, color: '#0a5cff' }] } : null}>
     <div className="modal end solo-end" role="dialog" aria-modal data-testid="end">
       <div className="solo-medal" aria-hidden>
         {isRecord ? '🏆' : v.solo.won ? '🌟' : '🪵'}
       </div>
       <h2 className="end-title">{t(isRecord ? 'solo.newRecord' : v.solo.won ? 'end.youWin' : 'solo.over')}</h2>
+      {cup && <p className="pod-trophy">{t(`trophy.${snap.gameId}`)}</p>}
       {!v.solo.won && <p className="end-reason">{t(`${snap.gameId}.over`)}</p>}
       <table className="solo-table">
         <thead>
@@ -211,6 +217,7 @@ export function SoloEnd({ snap, send, onPeek }: { snap: RoomSnapshot; send(m: Cl
         {t('end.seeBoard')}
       </button>
     </div>
+    </EndStage>
   );
 }
 

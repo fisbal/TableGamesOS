@@ -902,9 +902,8 @@ button { font: inherit; color: inherit; }
 .scard-xs .scard-mid { padding-bottom: calc(var(--w) * .25); }
 .scard-xs .scard-big { font-size: calc(var(--w) * .5); }
 .fly-label.sp-pass-label { font-size: .85rem !important; letter-spacing: .12em; text-transform: uppercase; color: #f0b9a8 !important; }
-.end-standings { list-style: none; margin: 0; padding: 0; width: min(320px, 100%); display: flex; flex-direction: column; gap: 4px; counter-reset: st; }
-.end-standings li { counter-increment: st; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.04); }
-.end-standings li::before { content: counter(st); font-family: var(--f-display); font-weight: 700; color: #1a1405; background: var(--gold-grad); border-radius: 999px; width: 1.6em; height: 1.6em; display: grid; place-items: center; font-size: .8rem; }
+.end-standings { list-style: none; margin: 0; padding: 0; width: min(320px, 100%); display: flex; flex-direction: column; gap: 4px; }
+.end-standings li { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.04); }
 .end-standings li.is-me { outline: 1px solid var(--gold-hi); }
 .end-standings .end-name { flex: 1; text-align: left; }
 .end-standings b { font-family: var(--f-display); color: var(--gold-hi); }
