@@ -177,7 +177,9 @@ export function hostRoom(
           if (msg?.t !== 'hello') return;
           const res = host.hello(msg.name, msg.token);
           if (!res.ok) {
-            conn.send({ t: 'error', key: res.error } satisfies HostMsg);
+            // Voted out while offline: tell the device to stop reconnecting.
+            const out: HostMsg = res.error.startsWith('closed.') ? { t: 'closed', reason: res.error } : { t: 'error', key: res.error };
+            conn.send(out);
             setTimeout(() => conn.close(), 300);
             return;
           }

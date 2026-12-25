@@ -29,6 +29,8 @@ export interface GameModule<S = any, A = any, V = any> {
   minPlayers: number;
   maxPlayers: number;
   options: GameOptionDef[];
+  /** How long a turn may last before the table is offered a vote (default 90 s; thinking games need more). */
+  stallMs?: number;
   setup(players: PlayerRef[], options: Record<string, string | number>, rng: Rng): S;
   /** Apply an action. Must be pure: never mutate `state`. Error = i18n key. */
   apply(state: S, playerId: string, action: A, rng: Rng): ActionResult<S>;
@@ -74,6 +76,30 @@ export interface RoomSnapshot {
   /** increments on every change; lets the UI animate */
   rev: number;
   chat: ChatMsg[];
+  /** Vote in progress to remove a player. Missing when the host runs a version without votes. */
+  vote?: VoteView | null;
+  /** For each player expected to play: how long they have kept the table waiting (ms, when sent). */
+  waited?: Record<string, number>;
+  /** From how long on they count as not playing anymore. */
+  stallMs?: number;
+  /** Players removed during this game: boards may still show their name. */
+  former?: PublicPlayer[];
+}
+
+/** What one player sees of a vote. Ballots stay secret: only the counts are shared. */
+export interface VoteView {
+  id: number;
+  /** who would be removed */
+  target: string;
+  yes: number;
+  no: number;
+  /** yes votes needed */
+  need: number;
+  /** milliseconds left when this was sent (device clocks differ) */
+  left: number;
+  /** your own ballot; null = not voted yet */
+  mine: boolean | null;
+  canVote: boolean;
 }
 
 /** One line of the table chat. Phrases and system lines are i18n keys, so each
@@ -99,6 +125,9 @@ export type ClientMsg =
   | { t: 'setGame'; gameId: string }
   | { t: 'rematch' }
   | { t: 'kick'; playerId: string }
+  /** ask the table to vote on removing a player (counts as a yes) */
+  | { t: 'voteStart'; playerId: string }
+  | { t: 'vote'; id: number; yes: boolean }
   | { t: 'addBot' }
   | { t: 'leave' }
   | { t: 'chat'; text?: string; phrase?: string }

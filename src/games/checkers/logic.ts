@@ -260,6 +260,7 @@ export const checkers: GameModule<DState, DAction, DView> = {
   id: 'checkers',
   minPlayers: 2,
   maxPlayers: 2,
+  stallMs: 5 * 60_000,
   options: [
     {
       key: 'variant',

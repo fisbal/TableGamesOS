@@ -3,7 +3,7 @@
  * Transport-agnostic: the host page wires it to PeerJS connections (peer.ts),
  * tests wire it to plain functions. Game rules live in GameModule (pure).
  */
-import type { ChatMsg, ClientMsg, HostMsg, PublicPlayer, RoomSnapshot, RoomStatus, Rng } from '../shared/types';
+import type { ChatMsg, ClientMsg, HostMsg, PublicPlayer, RoomSnapshot, RoomStatus, Rng, VoteView } from '../shared/types';
 import { MAX_PLAYERS } from '../shared/types';
 import { GAMES } from '../games/registry';
 
@@ -22,7 +22,24 @@ export interface SavedRoom {
   rev: number;
   hostId: string;
   chat?: ChatMsg[];
+  /** Voted out of the game in progress: names for the boards, tokens to refuse their old seat. */
+  former?: HostPlayer[];
 }
+
+interface Vote {
+  id: number;
+  target: string;
+  ballots: Map<string, boolean>;
+  /** yes votes always needed, even if voters drop out meanwhile */
+  floor: number;
+  endsAt: number;
+}
+
+/** How long a vote stays open, and how long before the same player can be voted on again. */
+export const VOTE_MS = 60_000;
+export const VOTE_COOLDOWN_MS = 60_000;
+/** With a single possible voter, the other player must be away or have held up the game this long (default for a game). */
+export const STALL_MS = 90_000;
 
 export const PHRASES = ['gg', 'wellPlayed', 'yourTurn', 'hurry', 'oops', 'thanks', 'again', 'hello'];
 export const REACTIONS = ['👏', '😂', '😮', '😅', '❤️', '🎉', '😡', '🤞'];
@@ -63,6 +80,12 @@ export class RoomHost {
   schedule: (fn: () => void, ms: number) => void = (fn, ms) => setTimeout(fn, ms);
   botDelay = 950;
   private botPending = false;
+
+  private vote: Vote | null = null;
+  private voteSeq = 0;
+  private voteCooldown = new Map<string, number>();
+  /** Since when each active player has been expected to play. */
+  private waitingSince = new Map<string, number>();
 
   constructor(
     init: SavedRoom | { code: string; gameId: string; hostName: string },
@@ -119,6 +142,7 @@ export class RoomHost {
       return { ok: true, playerId: known.id, token: known.token };
     }
     if (r.status !== 'lobby') {
+      if (token && r.former?.some((p) => p.token === token)) return { ok: false, error: 'closed.voted' };
       // Mid-game, someone who left (or lost their phone's memory) gets their own seat back by name.
       const n = cleanName(name).toLowerCase();
       const seat = r.players.find((p) => !p.bot && !p.isHost && !p.connected && p.name.toLowerCase() === n);
@@ -163,11 +187,8 @@ export class RoomHost {
         const res = this.game.apply(r.state, playerId, msg.action, this.rng);
         if (!res.ok) return err(res.error);
         r.state = res.state;
-        const result = this.game.result(r.state);
-        if (result) {
-          r.status = 'ended';
-          r.winners = result.winners;
-        }
+        this.waitingSince.delete(playerId);
+        this.checkResult();
         return this.changed();
       }
       case 'start': {
@@ -191,6 +212,9 @@ export class RoomHost {
         );
         r.status = 'playing';
         r.winners = null;
+        r.former = [];
+        this.waitingSince.clear();
+        this.voteCooldown.clear();
         return this.changed();
       }
       case 'newDeal': {
@@ -248,6 +272,33 @@ export class RoomHost {
         this.send(msg.playerId, { t: 'closed', reason: 'closed.kicked' });
         return this.remove(msg.playerId);
       }
+      case 'voteStart': {
+        const target = r.players.find((p) => p.id === msg.playerId);
+        if (r.status !== 'playing' || this.game.solo) return err('err.notPlaying');
+        if (!target || target.isHost || target.bot || target.id === playerId) return err('err.voteWho');
+        if (this.vote) return err('err.voteBusy');
+        if ((this.voteCooldown.get(target.id) ?? 0) > this.now()) return err('err.voteAgain');
+        const alone = this.voters(target.id).length < 2;
+        // One person cannot simply throw out an opponent who is there and playing.
+        if (alone && target.connected && !this.stalled(target.id)) return err('err.voteAlone');
+        const id = ++this.voteSeq;
+        this.vote = {
+          id,
+          target: target.id,
+          ballots: new Map([[playerId, true]]),
+          floor: alone ? 1 : 2,
+          endsAt: this.now() + VOTE_MS,
+        };
+        this.sys('chat.voteOn', { name: target.name });
+        setTimeout(() => this.vote?.id === id && this.changed(), VOTE_MS + 50);
+        return this.changed();
+      }
+      case 'vote': {
+        const v = this.vote;
+        if (!v || v.id !== msg.id || playerId === v.target) return;
+        v.ballots.set(playerId, !!msg.yes);
+        return this.changed();
+      }
       case 'chat': {
         if (!this.allowChat(playerId)) return err('err.slowDown');
         if (msg.phrase && PHRASES.includes(msg.phrase)) return this.post({ from: playerId, phrase: msg.phrase });
@@ -275,21 +326,103 @@ export class RoomHost {
     }
   }
 
-  remove(playerId: string) {
+  remove(playerId: string, sysKey = 'chat.left') {
+    if (this.drop(playerId, sysKey)) this.changed();
+  }
+
+  /** Takes a player out of the room, and out of the game if one is running. */
+  private drop(playerId: string, sysKey: string): HostPlayer | null {
     const r = this.room;
     const idx = r.players.findIndex((p) => p.id === playerId);
-    if (idx < 0) return;
+    if (idx < 0) return null;
     const [gone] = r.players.splice(idx, 1);
-    this.sys('chat.left', { name: gone.name });
-    if (r.status === 'playing' && this.game.onPlayerLeave) {
-      r.state = this.game.onPlayerLeave(r.state, playerId, this.rng);
-      const result = this.game.result(r.state);
-      if (result) {
-        r.status = 'ended';
-        r.winners = result.winners;
-      }
+    this.sys(sysKey, { name: gone.name });
+    this.waitingSince.delete(playerId);
+    if (r.status === 'playing') {
+      (r.former ??= []).push({ ...gone, connected: false });
+      if (this.game.onPlayerLeave) r.state = this.game.onPlayerLeave(r.state, playerId, this.rng);
+      this.checkResult();
     }
-    this.changed();
+    return gone;
+  }
+
+  private checkResult() {
+    const r = this.room;
+    const result = this.game.result(r.state);
+    if (!result) return;
+    r.status = 'ended';
+    r.winners = result.winners;
+  }
+
+  /* ------------------------------------------------- vote to remove a player */
+
+  /** Everyone at the table right now, except robots and the player in question. */
+  private voters(target: string) {
+    return this.room.players.filter((p) => p.connected && !p.bot && p.id !== target);
+  }
+
+  private get stallMs() {
+    return this.game.stallMs ?? STALL_MS;
+  }
+
+  private stalled(playerId: string) {
+    const since = this.waitingSince.get(playerId);
+    return since !== undefined && this.now() - since >= this.stallMs;
+  }
+
+  private tally(v: Vote) {
+    const voters = this.voters(v.target);
+    const cast = voters.map((p) => v.ballots.get(p.id));
+    return {
+      yes: cast.filter((b) => b === true).length,
+      no: cast.filter((b) => b === false).length,
+      open: cast.filter((b) => b === undefined).length,
+      need: Math.max(v.floor, Math.floor(voters.length / 2) + 1),
+    };
+  }
+
+  /** Closes the vote once it is decided, out of time, or no longer makes sense. */
+  private settleVote() {
+    const v = this.vote;
+    if (!v) return;
+    const target = this.room.players.find((p) => p.id === v.target);
+    if (!target || this.room.status !== 'playing') {
+      this.vote = null;
+      return;
+    }
+    const { yes, open, need } = this.tally(v);
+    if (yes >= need) {
+      this.vote = null;
+      this.send(target.id, { t: 'closed', reason: 'closed.voted' });
+      this.drop(target.id, 'chat.voted');
+    } else if (yes + open < need || this.now() >= v.endsAt) {
+      this.vote = null;
+      this.voteCooldown.set(target.id, this.now() + VOTE_COOLDOWN_MS);
+      this.sys('chat.voteFailed', { name: target.name });
+    }
+  }
+
+  private voteFor(playerId: string): VoteView | null {
+    const v = this.vote;
+    if (!v) return null;
+    const { yes, no, need } = this.tally(v);
+    return {
+      id: v.id,
+      target: v.target,
+      yes,
+      no,
+      need,
+      left: Math.max(0, v.endsAt - this.now()),
+      mine: v.ballots.get(playerId) ?? null,
+      canVote: playerId !== v.target,
+    };
+  }
+
+  private trackWaiting() {
+    const r = this.room;
+    const due = new Set(r.status === 'playing' ? this.game.activePlayers(r.state) : []);
+    for (const id of this.waitingSince.keys()) if (!due.has(id)) this.waitingSince.delete(id);
+    for (const id of due) if (!this.waitingSince.has(id)) this.waitingSince.set(id, this.now());
   }
 
   private reactSeq = 0;
@@ -335,6 +468,10 @@ export class RoomHost {
       winners: r.winners,
       rev: r.rev,
       chat: r.chat ?? [],
+      vote: this.voteFor(playerId),
+      waited: Object.fromEntries([...this.waitingSince].map(([id, since]) => [id, this.now() - since])),
+      stallMs: this.stallMs,
+      former: running ? (r.former ?? []).map(({ token, ...p }) => p) : [],
     };
   }
 
@@ -353,6 +490,8 @@ export class RoomHost {
   }
 
   private changed() {
+    this.settleVote();
+    this.trackWaiting();
     this.room.rev++;
     if (this.game.prepare) this.prepareGame().catch(() => {});
     this.broadcast();
@@ -379,11 +518,7 @@ export class RoomHost {
         return;
       }
       r.state = res.state;
-      const result = this.game.result(r.state);
-      if (result) {
-        r.status = 'ended';
-        r.winners = result.winners;
-      }
+      this.checkResult();
       this.changed();
     }, this.botDelay);
   }
