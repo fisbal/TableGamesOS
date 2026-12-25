@@ -62,7 +62,7 @@ const cam = () => pc.evaluate(() => document.querySelector('[data-testid=board3d
 const box = await pc.locator('[data-testid=board3d] canvas').boundingBox();
 const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
 await pc.mouse.move(cx, cy); await pc.mouse.down(); await pc.mouse.move(cx + 160, cy + 40, { steps: 8 }); await pc.mouse.up();
-await pc.mouse.wheel(0, -300);
+await pc.mouse.wheel(0, -100);
 await pc.waitForTimeout(800);
 await pc.click('[data-testid=lock]');
 const lockedAt = await cam();
@@ -71,6 +71,15 @@ await pc.mouse.wheel(0, 400);
 await pc.waitForTimeout(500);
 { const now = await cam(); if (now !== lockedAt) throw new Error('camera moved while locked: ' + lockedAt + ' -> ' + now); }
 await pc.screenshot({ path: `${OUT}/pc-locked.png` });
+// the moves below tap real squares, so the locked view must show all of them
+const hidden = await pc.evaluate(() => {
+  const el = document.querySelector('[data-testid=board3d]');
+  return Array.from({ length: 100 }, (_, s) => s).filter((s) => {
+    const p = el.board3d.screenOf(s, 0.12);
+    return document.elementFromPoint(p.x, p.y)?.tagName !== 'CANVAS';
+  });
+});
+if (hidden.length) throw new Error('squares out of view: ' + hidden);
 const n1 = await play(pc, 12, 'pc');
 await pc.waitForTimeout(600);
 await pc.screenshot({ path: `${OUT}/pc-play.png` });
