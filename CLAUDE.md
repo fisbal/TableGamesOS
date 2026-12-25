@@ -15,3 +15,5 @@
 - One-player games have `solo: true` in both registries: no lobby, no table code, no network (`src/net/solo.ts`). They
   give `view.solo` (won, key, moves/score) for the records, and are not counted in the 20 family games.
   Live check: `scripts/check-solo.mjs` (DEVICES, GAMES, LANG_UI to run a part).
+- Finalo effects live in `src/client/games/finalo/fx.ts` (one particle canvas, waves, signs, shake). In `scripts/check-*.mjs`, clicks on pulsing
+  buttons need `force: true`, or Playwright waits forever for them to stand still.
