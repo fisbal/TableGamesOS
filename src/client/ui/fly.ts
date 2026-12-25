@@ -10,6 +10,9 @@ export function flyTo(from: Element | null, target: Element | null, opts: { dura
   if (!b.width || !a.width) return;
   const ghost = target.cloneNode(true) as HTMLElement;
   ghost.removeAttribute('data-testid');
+  // cards size their drawing from --w, which the copy no longer inherits out on the page
+  const w = getComputedStyle(target).getPropertyValue('--w');
+  if (w) ghost.style.setProperty('--w', w);
   Object.assign(ghost.style, {
     position: 'fixed',
     left: `${b.left}px`,

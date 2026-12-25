@@ -15,6 +15,8 @@ function table(names: string[], gameId = 'cascade', seed = 3) {
     if (!r.ok) throw new Error(r.error);
     return r;
   });
+  // a short game of Finalo can be over before anyone is voted out: play the long one
+  if (gameId === 'finalo') h.handle(h.hostId, { t: 'options', options: { goal: 500 } });
   h.handle(h.hostId, { t: 'start' });
   expect(h.room.status).toBe('playing');
   const vote = (from: string, yes: boolean) => h.handle(from, { t: 'vote', id: h.snapshotFor(from).vote!.id, yes });

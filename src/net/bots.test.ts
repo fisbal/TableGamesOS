@@ -45,4 +45,7 @@ describe('robots', () => {
   it.each([1, 4, 9])('Jokero with %i robots finishes', (n) => {
     expect(playWithBots('jokero', n, { goal: 3 }).room.status).toBe('ended');
   });
+  it.each([1, 4, 9])('Finalo with %i robots finishes', (n) => {
+    expect(playWithBots('finalo', n, { stack: 'on', seven: 'on' }).room.status).toBe('ended');
+  });
 });
