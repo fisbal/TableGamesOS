@@ -60,6 +60,7 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/join timeout 180 node scripts/check-join.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SHOTS=screens/join timeout 180 node scripts/check-join.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr RELAY_ONLY=1 SHOTS=screens/relay timeout 180 node scripts/check-join.mjs || echo "::warning::relay-only join check failed"
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/level timeout 180 node scripts/check-level.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/vote timeout 180 node scripts/check-vote.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en GAME=surpass SHOTS=screens/vote timeout 180 node scripts/check-vote.mjs
       - name: Play (boards)

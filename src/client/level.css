@@ -1,0 +1,35 @@
+/* Difficulty: the same control in every game */
+.lv-easy { --lv: #7fcf9b; }
+.lv-medium { --lv: #f0c75e; }
+.lv-hard { --lv: #f0935a; }
+.lv-expert { --lv: #ee6a6a; }
+.lv-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.lv-bars i { width: 4px; height: 6px; border-radius: 2px; background: currentColor; opacity: .22; }
+.lv-bars i:nth-child(2) { height: 9px; }
+.lv-bars i:nth-child(3) { height: 11.5px; }
+.lv-bars i:nth-child(4) { height: 14px; }
+.lv-bars i.is-on { background: var(--lv); opacity: 1; }
+.lv-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.lv-btn { display: flex; flex-direction: column; align-items: center; gap: 7px; min-height: 58px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--muted); font: inherit; font-size: .9rem; cursor: pointer; transition: border-color .15s, background .15s, color .15s, transform .15s; }
+.lv-btn:hover:not(:disabled) { border-color: var(--lv); }
+.lv-btn:active:not(:disabled) { transform: scale(.97); }
+.lv-btn:disabled { cursor: default; }
+.lv-btn.is-on { border-color: var(--lv); color: var(--ink); font-weight: 600; background: color-mix(in srgb, var(--lv) 15%, var(--surface)); box-shadow: 0 0 0 1px var(--lv); }
+.lv-info { margin: 10px 2px 0; font-size: .88rem; line-height: 1.45; color: var(--muted); text-align: left; }
+.solo-sheet .lv { margin-bottom: 14px; }
+.tag-bot .lv-bars { height: 10px; margin-left: 6px; vertical-align: -1px; }
+.tag-bot .lv-bars i { width: 3px; height: 4px; }
+.tag-bot .lv-bars i:nth-child(2) { height: 7px; }
+.tag-bot .lv-bars i:nth-child(3) { height: 10px; }
+.solo-level { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px; background: rgba(6,20,15,.5); border: 1px solid color-mix(in srgb, var(--lv) 45%, transparent); white-space: nowrap; font-size: .85rem; font-weight: 600; color: var(--lv); }
+.solo-level:hover { background: rgba(6,20,15,.75); }
+.solo-level:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.solo-level .lv-bars { color: #d8eadf; }
+.solo-end-level { display: inline-flex; align-items: center; gap: 7px; margin: 0 auto 6px; font-size: .9rem; color: var(--lv); }
+.solo-end-level .lv-bars { color: var(--muted); }
+@media (max-width: 560px) {
+  .solo-fact.is-extra { display: none; }
+  .solo-level { padding: 3px 9px; font-size: .8rem; gap: 5px; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .solo-level { padding: 1px 8px; font-size: .78rem; } }
+.redeal small { font-size: .5em; margin-left: .12em; vertical-align: .5em; }

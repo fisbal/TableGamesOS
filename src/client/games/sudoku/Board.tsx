@@ -82,7 +82,7 @@ export function SudokuBoard({ snap, send }: BoardProps) {
         { id: 'erase', label: t('sudoku.erase'), onClick: erase, disabled: !live || locked || sel < 0 || !(v.grid[sel] || v.notes[sel]) },
         { id: 'note', label: t('sudoku.notes'), onClick: () => setNotes(!notes), on: notes, disabled: !live },
       ]}
-      facts={[[t('sudoku.opt.level'), t('sudoku.opt.level.' + v.level)], ...(v.check ? ([[t('sudoku.errors'), v.errors]] as [string, number][]) : []), [t('sudoku.hints'), v.hints]]}
+      facts={[...(v.check ? ([[t('sudoku.errors'), v.errors]] as [string, number][]) : []), [t('sudoku.hints'), v.hints]]}
     >
       <div ref={ref} className={'solo-fit sud' + (wide ? ' is-wide' : '')}>
         {size > 0 && (

@@ -20,6 +20,8 @@ export interface GameOptionDef {
   label: string;
   choices: { value: string | number; label: string }[];
   default: string | number;
+  /** Hides the option when the others make it pointless. */
+  when?(options: Record<string, string | number>): boolean;
 }
 
 export interface GameModule<S = any, A = any, V = any> {

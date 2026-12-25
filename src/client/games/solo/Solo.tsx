@@ -3,9 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { ClientMsg, RoomSnapshot } from '../../../shared/types';
 import { GAMES } from '../../../games/registry';
 import { useI18n } from '../../i18n';
+import { LevelBars, LevelPicker } from '../../ui/Level';
 import { clockOf, mmss, record, saveResult, useClock, type SoloInfo } from './records';
 
-export type SoloView = { deal: number; solo: SoloInfo };
+export type SoloView = { deal: number; level: string; solo: SoloInfo };
 
 const PATHS: Record<string, string> = {
   new: 'M12 5v14M5 12h14',
@@ -48,7 +49,8 @@ export function SoloFrame({
   snap: RoomSnapshot;
   send(m: ClientMsg): void;
   tools: Tool[];
-  facts: [string, ReactNode][];
+  /** 'extra' facts are left out on narrow screens */
+  facts: [string, ReactNode, 'extra'?][];
   message?: ReactNode;
   children: ReactNode;
 }) {
@@ -86,8 +88,12 @@ export function SoloFrame({
           <small>{t('solo.time')}</small>
           <b className="mono-n">{mmss(ms)}</b>
         </span>
-        {facts.map(([k, x]) => (
-          <span key={k} className="solo-fact">
+        <button className={'solo-level lv-' + v.level} onClick={() => setSheet(true)} title={t('level.title')} data-testid="solo-level">
+          <LevelBars value={v.level} />
+          {t('level.' + v.level)}
+        </button>
+        {facts.map(([k, x, extra]) => (
+          <span key={k} className={'solo-fact' + (extra ? ' is-extra' : '')}>
             <small>{k}</small>
             <b className="mono-n">{x}</b>
           </span>
@@ -116,11 +122,18 @@ function NewSheet({ snap, send, onClose }: { snap: RoomSnapshot; send(m: ClientM
   const game = GAMES[snap.gameId];
   const [opts, setOpts] = useState(snap.options);
   const live = snap.status === 'playing';
+  const level = game.options.find((o) => o.key === 'level');
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal solo-sheet" role="dialog" aria-modal onClick={(e) => e.stopPropagation()}>
         <h2 className="modal-title">{t('solo.newTitle')}</h2>
-        {game.options.map((o) => (
+        {level && (
+          <>
+            <span className="field-label">{t('level.title')}</span>
+            <LevelPicker def={level} value={opts.level} info={(l) => t(`${snap.gameId}.level.${l}`)} onPick={(v) => setOpts({ ...opts, level: v })} />
+          </>
+        )}
+        {game.options.filter((o) => o !== level && (!o.when || o.when(opts))).map((o) => (
           <div key={o.key}>
             <span className="field-label">{t(`${snap.gameId}.${o.label}`)}</span>
             <div className="chips">
@@ -190,6 +203,10 @@ export function SoloEnd({ snap, live, send, onPeek }: { snap: RoomSnapshot; live
       </div>
       <h2 className="end-title">{t(isRecord ? 'solo.newRecord' : v.solo.won ? 'end.youWin' : 'solo.over')}</h2>
       {cup && <p className="pod-trophy">{t(`trophy.${snap.gameId}`)}</p>}
+      <p className={'solo-end-level lv-' + v.level}>
+        <LevelBars value={v.level} />
+        {t('level.' + v.level)}
+      </p>
       {!v.solo.won && <p className="end-reason">{t(`${snap.gameId}.over`)}</p>}
       <table className="solo-table">
         <thead>

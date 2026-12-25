@@ -22,8 +22,10 @@ const state = (p, g) => p.evaluate((id) => JSON.parse(localStorage.getItem('tgos
 const tool = (p, id) => p.click(`[data-testid=tool-${id}]`);
 const ended = async (p) => (await p.locator('[data-over]').count()) > 0 && !!(await p.waitForSelector('[data-testid=end]', { timeout: 15000 }));
 async function newDeal(p, opts) {
-  await tool(p, 'new');
+  await p.click('[data-testid=solo-level]'); // the level on top opens the same sheet as New
   for (const [k, v] of Object.entries(opts)) await p.click(`[data-testid=opt-${k}-${v}]`);
+  await p.waitForTimeout(250);
+  await p.screenshot({ path: `${OUT}/${p.game}-level-${p.label}.png` });
   await p.click('[data-testid=new-deal]');
   await p.waitForTimeout(700);
 }
@@ -83,19 +85,20 @@ async function cards(p, g, opts, limit) {
   return n;
 }
 
+const LEVEL = { phone: 'easy', tablet: 'hard', pc: 'expert' };
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${n}-${p.label}.png` });
 const GAMES = {
   async klondike(p) {
-    const n = await cards(p, 'klondike', { draw: p.label === 'pc' ? 3 : 1, deal: 'sure' }, 400);
+    const n = await cards(p, 'klondike', { level: LEVEL[p.label] }, 400);
     if (!(await ended(p))) problems.push('klondike: hints did not win a winnable deal');
     return n + ' moves';
   },
   async spider(p) {
-    const n = await cards(p, 'spider', { suits: p.label === 'pc' ? 4 : p.label === 'tablet' ? 2 : 1 }, p.label === 'phone' ? 260 : 90);
+    const n = await cards(p, 'spider', { level: LEVEL[p.label] }, p.label === 'phone' ? 260 : 90);
     return n + ' moves, ended ' + (await ended(p));
   },
   async mahjong(p) {
-    await newDeal(p, { size: p.label === 'pc' ? 'turtle' : p.label === 'tablet' ? 'wall' : 'easy' });
+    await newDeal(p, { level: LEVEL[p.label], size: p.label === 'pc' ? 'turtle' : p.label === 'tablet' ? 'wall' : 'easy' });
     await p.waitForTimeout(700);
     await shot(p, 'mahjong-start');
     let mixes = 0;
@@ -116,7 +119,7 @@ const GAMES = {
     return 'cleared, shuffles ' + mixes;
   },
   async sudoku(p) {
-    await newDeal(p, { level: p.label === 'pc' ? 'expert' : p.label === 'tablet' ? 'hard' : 'easy', check: 'on' });
+    await newDeal(p, { level: LEVEL[p.label], check: 'on' });
     const s = await state(p, 'sudoku');
     const open = s.given.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
     await p.click(`[data-testid=cell-${open[0]}]`);
@@ -142,7 +145,7 @@ const GAMES = {
     return open.length + ' squares';
   },
   async blocks(p) {
-    await newDeal(p, { size: p.label === 'tablet' ? 8 : 9 });
+    await newDeal(p, { level: LEVEL[p.label], size: p.label === 'tablet' ? 8 : 9 });
     // a very fast flick, over before the page has redrawn, must still drop the piece
     await p.evaluate(() => {
       const el = document.querySelector('[data-testid=slot-0]');
@@ -217,6 +220,7 @@ for (const d of devices) {
   await p.screenshot({ path: `${OUT}/home-${d}.png`, fullPage: true });
   for (const g of Object.keys(GAMES)) {
     if (ONLY && !ONLY.includes(g)) continue;
+    p.game = g;
     await p.click(`[data-testid=solo-${g}]`);
     await p.waitForSelector('.solo-tools');
     await p.waitForTimeout(900);

@@ -29,6 +29,18 @@ export const savedSolo = (gameId: string) => {
   return r?.status === 'playing' && r.gameId === gameId ? r : null;
 };
 
+type Options = Record<string, string | number>;
+/** Choices made before the common difficulty levels, put into today's words. */
+export function carry(gameId: string, o: Options): Options {
+  if (o.level) return o;
+  const level =
+    gameId === 'klondike' ? (o.draw === 3 ? 'hard' : o.draw === 1 ? 'medium' : '')
+    : gameId === 'spider' ? (['', 'easy', 'medium', '', 'expert'][Number(o.suits)] ?? '')
+    : (gameId === 'mahjong' || gameId === 'blocks') && o.size ? 'medium'
+    : '';
+  return level ? { ...o, level } : o;
+}
+
 export function soloRoom(opts: { gameId: string; name: string }, ev: LinkEvents): RoomLink {
   const deliver = (_: string, msg: HostMsg) =>
     queueMicrotask(() => {
@@ -36,6 +48,7 @@ export function soloRoom(opts: { gameId: string; name: string }, ev: LinkEvents)
       else if (msg.t === 'error') ev.onError(msg.key);
     });
   const saved = savedSolo(opts.gameId);
+  if (saved) saved.options = carry(opts.gameId, saved.options);
   const host = new RoomHost(saved ?? { code: 'SOLO', gameId: opts.gameId, hostName: opts.name }, deliver);
   host.onChange = (room) => {
     write(KEY + room.gameId, room);
@@ -43,7 +56,7 @@ export function soloRoom(opts: { gameId: string; name: string }, ev: LinkEvents)
   };
   ev.onStatus('open');
   if (saved) host.broadcast();
-  else host.handle(host.hostId, { t: 'newDeal', options: read<Record<string, string | number>>(OPTS + opts.gameId) ?? {} });
+  else host.handle(host.hostId, { t: 'newDeal', options: carry(opts.gameId, read<Options>(OPTS + opts.gameId) ?? {}) });
   return {
     code: 'SOLO',
     isHost: true,

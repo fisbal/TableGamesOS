@@ -138,7 +138,7 @@ export function BlocksBoard({ snap, send }: BoardProps) {
       send={send}
       tools={[]}
       message={!live ? null : last && last.streak > 1 ? <b className="bk-streak">{t('blocks.streak', { n: last.streak })}</b> : picked !== null && !drag ? t('blocks.tapCell') : v.moves === 0 ? t('blocks.start' + n) : null}
-      facts={[[t('solo.score'), <span ref={scoreRef as any} key="s">{fmt(v.score)}</span>], [t('solo.best'), fmt(best)], [t('blocks.lines'), v.cleared]]}
+      facts={[[t('solo.score'), <span ref={scoreRef as any} key="s">{fmt(v.score)}</span>], [t('solo.best'), fmt(best)], [t('blocks.lines'), v.cleared, 'extra']]}
     >
       <div ref={ref} className={'solo-fit bks' + (wide ? ' is-wide' : '')}>
         {size > 0 && (

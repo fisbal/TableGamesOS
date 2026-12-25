@@ -8,6 +8,7 @@
  * are table options.
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
+import { robotLevel, botLevel } from '../../shared/level';
 import { shuffle } from '../../shared/rng';
 
 export const DECK = 108;
@@ -73,6 +74,8 @@ export interface RoundResult {
 }
 
 export interface OState {
+  /** robot strength 1..3 (missing in tables saved by older versions) */
+  level?: number;
   players: OPlayer[];
   draw: number[];
   pile: number[]; // last = top
@@ -231,6 +234,7 @@ export const finalo: GameModule<OState, OAction, OView> = {
   minPlayers: 2,
   maxPlayers: 10,
   options: [
+    robotLevel,
     { key: 'goal', label: 'opt.goal', default: 200, choices: [{ value: 0, label: 'opt.goal.0' }, { value: 200, label: 'opt.goal.200' }, { value: 500, label: 'opt.goal.500' }] },
     { key: 'stack', label: 'opt.stack', default: 'off', choices: [{ value: 'off', label: 'opt.stack.off' }, { value: 'on', label: 'opt.stack.on' }] },
     { key: 'seven', label: 'opt.seven', default: 'off', choices: [{ value: 'off', label: 'opt.seven.off' }, { value: 'on', label: 'opt.seven.on' }] },
@@ -242,6 +246,7 @@ export const finalo: GameModule<OState, OAction, OView> = {
       players: shuffle(players, rng).map((p) => ({ id: p.id, hand: [], score: 0, called: false })),
       draw: [], pile: [], colour: 0, dir: 1, turn: 0, step: 'play', drawn: null, pending: null, open: null,
       round: 1,
+      level: botLevel(options),
       goal: Number(options.goal ?? 200),
       stack: options.stack === 'on',
       seven: options.seven === 'on',
@@ -481,12 +486,17 @@ export function bestColour(hand: number[]): number {
   return w.indexOf(Math.max(...w));
 }
 
-/** Plays from its own hand and what everyone can see (card counts, the pile). */
+/**
+ * Plays from its own hand and what everyone can see (card counts, the pile).
+ * Easy plays any card that fits and often forgets to call, Medium has good
+ * habits but slips now and then, Hard sticks to them and never forgets to call.
+ */
 export function robot(s: OState, id: string, rng: Rng): OAction | null {
   const p = s.players[s.turn];
   if (!p || p.id !== id || s.winner) return null;
+  const level = s.level ?? 2;
   // sometimes notices that somebody forgot to say it
-  if (s.open && s.open !== id && rng() < 0.3) return { t: 'catch' };
+  if (s.open && s.open !== id && rng() < [0.08, 0.3, 0.6][level - 1]!) return { t: 'catch' };
 
   const can = playable(s);
   const next = s.players[step(s)]!;
@@ -495,15 +505,15 @@ export function robot(s: OState, id: string, rng: Rng): OAction | null {
     return {
       t: 'play',
       card,
-      colour: isPrism(card) ? bestColour(rest) : undefined,
+      colour: isPrism(card) ? (level === 1 ? Math.floor(rng() * 4) : bestColour(rest)) : undefined,
       target: s.seven && kindOf(card) === 7 ? s.players.filter((x) => x !== p).reduce((b, x) => (x.hand.length < b.hand.length ? x : b)).id : undefined,
-      call: rng() < 0.85,
+      call: rng() < [0.55, 0.8, 1][level - 1]!,
     };
   };
 
   if (s.step === 'answer') {
     if (can.length) return play(can[0]!);
-    if (s.pending!.canDoubt) {
+    if (s.pending!.canDoubt && level > 1) {
       // a big hand is more likely to be hiding the colour
       const n = s.players.find((x) => x.id === s.pending!.by)?.hand.length ?? 0;
       if (rng() < Math.min(0.4, 0.05 + n * 0.04)) return { t: 'doubt' };
@@ -512,6 +522,7 @@ export function robot(s: OState, id: string, rng: Rng): OAction | null {
   }
   if (s.step === 'drawn') return can.length ? play(can[0]!) : { t: 'keep' };
   if (!can.length) return { t: 'draw' };
+  if (rng() < [1, 0.3, 0][level - 1]!) return play(can[Math.floor(rng() * can.length)]!);
 
   const danger = next.hand.length <= 2;
   const hasColour = p.hand.some((c) => colourOf(c) === s.colour);

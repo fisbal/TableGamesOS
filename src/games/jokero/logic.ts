@@ -16,6 +16,7 @@
  * 52 and 53 are Jokers. Jokers and 2s are wild.
  */
 import type { GameModule, Rng } from '../../shared/types';
+import { robotLevel, botLevel } from '../../shared/level';
 import { shuffle } from '../../shared/rng';
 
 /* ------------------------------------------------------------------ cards */
@@ -660,12 +661,30 @@ export function robotAction(s: MState, playerId: string, rng: Rng): MAction | nu
     canTrade: me.missed && s.step === 'draw',
   };
   const a = decide(seat);
-  // weaker robots overlook the discard pile and sometimes throw the wrong spare card
-  const slip = s.level === 1 ? 0.55 : s.level === 2 ? 0.15 : 0;
+  const level = s.level ?? 2;
+  if (level >= 3) {
+    // Hard: once somebody is putting cards down, stop feeding the table
+    if (a.t === 'discard' && s.melds.length) {
+      const locked = s.drawn?.from === 'pile' && me.hand.length > 1 ? s.drawn.card : -1;
+      const next = s.players[(s.turn + 1) % s.players.length]!;
+      const used = new Set(me.laid ? [] : solve(me.hand, seat.parts).groups.flatMap((g) => g.cards));
+      const feeds = (c: number) => isWild(c) || s.melds.some((m) => endsFor(m, c).length > 0);
+      if (next.laid && feeds(a.card)) {
+        const safe = me.hand.filter((c) => c !== locked && !used.has(c) && !feeds(c));
+        if (safe.length) return { t: 'discard', card: pickDiscard({ ...seat, hand: [...safe], drawn: null }) };
+      }
+    }
+    return a;
+  }
+  // Easy and Medium overlook the discard pile, forget cards that could go down and let go of the wrong one
+  const slip = level === 1 ? 0.6 : 0.3;
   if (a.t === 'draw' && a.from === 'pile' && rng() < slip) return { t: 'draw', from: 'stock' };
+  const free = me.hand.filter((c) => !isWild(c) && !(s.drawn?.from === 'pile' && s.drawn.card === c));
+  if (me.laid && (a.t === 'add' || a.t === 'set') && free.length && rng() < slip) return { t: 'discard', card: free[Math.floor(rng() * free.length)]! };
   if (a.t === 'discard' && !me.laid && rng() < slip) {
     const used = new Set(solve(me.hand, seat.parts).groups.flatMap((g) => g.cards));
-    const spare = me.hand.filter((c) => !used.has(c) && !isWild(c) && !(s.drawn?.from === 'pile' && s.drawn.card === c));
+    // a beginner may even break up something useful
+    const spare = level === 1 && rng() < 0.5 ? free : free.filter((c) => !used.has(c));
     if (spare.length) return { t: 'discard', card: spare[Math.floor(rng() * spare.length)]! };
   }
   return a;
@@ -702,6 +721,7 @@ export const jokero: GameModule<MState, MAction, MView> = {
   minPlayers: 2,
   maxPlayers: 10,
   options: [
+    robotLevel,
     {
       key: 'goal',
       label: 'opt.goal',
@@ -712,19 +732,9 @@ export const jokero: GameModule<MState, MAction, MView> = {
         { value: 7, label: 'opt.goal7' },
       ],
     },
-    {
-      key: 'level',
-      label: 'opt.level',
-      default: 2,
-      choices: [
-        { value: 1, label: 'opt.easy' },
-        { value: 2, label: 'opt.medium' },
-        { value: 3, label: 'opt.hard' },
-      ],
-    },
   ],
   setup(players, options, rng) {
-    return makeState(shuffle(players.map((p) => p.id), rng), { goal: Number(options.goal ?? 7), level: Number(options.level ?? 2) }, rng);
+    return makeState(shuffle(players.map((p) => p.id), rng), { goal: Number(options.goal ?? 7), level: botLevel(options) }, rng);
   },
   apply(state, playerId, action, rng) {
     const r = apply(state, playerId, action, rng);
