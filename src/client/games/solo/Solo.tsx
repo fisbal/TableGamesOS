@@ -226,13 +226,15 @@ export function SoloEnd({ snap, live, send, onPeek }: { snap: RoomSnapshot; live
           ))}
         </tbody>
       </table>
-      <p className="muted small">{scored && !v.solo.won ? t('solo.played', { n: rec.games }) : t('solo.wins', { n: rec.wins })}</p>
-      <button className="btn btn-gold btn-big" onClick={() => send({ t: 'newDeal' })} data-testid="again">
-        {t('solo.start')}
-      </button>
-      <button className="btn btn-ghost btn-small" onClick={onPeek} data-testid="peek">
-        {t('end.seeBoard')}
-      </button>
+      <p className="muted small solo-count">{scored && !v.solo.won ? t('solo.played', { n: rec.games }) : t('solo.wins', { n: rec.wins })}</p>
+      <div className="end-row">
+        <button className="btn btn-gold btn-big" onClick={() => send({ t: 'newDeal' })} data-testid="again">
+          {t('solo.start')}
+        </button>
+        <button className="btn btn-ghost btn-small" onClick={onPeek} data-testid="peek">
+          {t('end.seeBoard')}
+        </button>
+      </div>
     </div>
     </EndStage>
   );

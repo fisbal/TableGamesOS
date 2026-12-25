@@ -19,12 +19,21 @@
 
 /* results: under the podium on a phone, beside it on a wide screen */
 .pod-panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 56%; display: flex; justify-content: center; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); animation: pod-up .6s cubic-bezier(.2,.9,.2,1); }
-.pod-panel .modal { width: min(560px, 100%); max-height: 100%; animation: none; padding: 20px 20px 18px; gap: 10px; background: linear-gradient(180deg, rgba(34,29,18,.95), rgba(21,19,15,.97)); }
+.pod-panel .modal { width: min(560px, 100%); max-height: 100%; animation: none; padding: 20px 20px 0; gap: 10px; background: linear-gradient(180deg, rgba(34,29,18,.95), rgba(21,19,15,.97)); }
 .pod-panel .modal > * { flex: none; }
 .pod-panel .end-title { font-size: clamp(1.35rem, 4.6vw, 2rem); overflow-wrap: anywhere; max-width: 100%; }
 .pod-panel .avatar, .pod-panel .solo-medal { display: none; }
 .pod-trophy { margin: 0; font-weight: 650; color: var(--gold-hi); }
-.end-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.end-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.solo-end .end-row { flex-direction: column; }
+/* the buttons stay in sight, however long the results are */
+.pod-panel .end-row { position: sticky; bottom: 0; align-self: stretch; margin: 0 -20px; padding: 10px 20px 16px; background: linear-gradient(0deg, #15130f 80%, rgba(21,19,15,0)); }
+.pod-panel .solo-end-level, .pod-panel .muted.small { margin: 0; }
+.pod-panel .solo-table th, .pod-panel .solo-table td { padding-top: 4px; padding-bottom: 4px; }
+@media (max-height: 740px) and (max-aspect-ratio: 11/10) {
+  .pod-panel .modal { padding-top: 14px; gap: 6px; }
+  .pod-panel .solo-count { display: none; }
+}
 .end-place { flex: none; width: 1.9em; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (min-aspect-ratio: 11/10) {
   .pod-panel { left: auto; top: 0; right: max(24px, env(safe-area-inset-right)); width: min(400px, 40%); max-height: none; align-items: center; padding: 16px 0; }

@@ -185,8 +185,12 @@ jobs:
           if-no-files-found: ignore
 
   podium:
-    name: Winners' show (PC, phone, tablet)
+    name: Winners' show (${{ matrix.device }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [pc, phone, tablet]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -207,12 +211,12 @@ jobs:
           node scripts/peer-server.mjs &
           npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
-          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/podium timeout 420 node scripts/check-podium.mjs
+          APP_URL=http://127.0.0.1:4173/ ONLY=${{ matrix.device }} LANG_UI=fr SHOTS=screens/podium timeout 600 node scripts/check-podium.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screens-podium
+          name: screens-podium-${{ matrix.device }}
           path: screens/
           if-no-files-found: ignore
 

@@ -105,7 +105,10 @@ const GAMES = {
     for (let i = 0; i < 120 && !(await ended(p)); i++) {
       if ((await p.locator('.stool.is-glow').count()) > 0) { await tool(p, 'shuffle'); mixes++; await p.waitForTimeout(300); }
       await tool(p, 'hint');
+      // the page saves the hint, or shows the end if the last pair has just gone
+      await p.waitForFunction(() => document.querySelector('[data-over]') || JSON.parse(localStorage.getItem('tgos.solo.room.mahjong')).state.hint);
       const s = await state(p, 'mahjong');
+      if (!s.hint) continue;
       if (i === 8) await shot(p, 'mahjong-play');
       // a free tile has nothing over it, so a tap near its middle must reach it
       for (const id of s.hint) {

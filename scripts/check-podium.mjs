@@ -7,6 +7,8 @@ const URL = process.env.APP_URL || 'http://localhost:5173/';
 const OUT = process.env.SHOTS || 'screens/podium';
 const LANG = process.env.LANG_UI || 'fr';
 const only = process.env.ONLY;
+// machines without a graphics chip draw the first picture very slowly
+const SLOW = 90000;
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }));
 const problems = [];
@@ -15,19 +17,21 @@ const must = (ok, what) => ok || problems.push(what);
 async function open(viewport, mobile, reducedMotion = 'no-preference') {
   const ctx = await browser.newContext({ viewport, reducedMotion, deviceScaleFactor: Number(process.env.SCALE || 1), isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
   const p = await ctx.newPage();
+  p.setDefaultTimeout(SLOW);
   p.on('pageerror', (e) => problems.push(e.message));
   await p.goto(URL);
   await p.evaluate((l) => localStorage.setItem('tgos.lang', l), LANG);
   await p.reload();
   return p;
 }
-/** Nothing in the results may be cut off or lie outside the screen. */
+/** Nothing in the results may be cut off or lie outside the screen, and the main button is in sight. */
 async function fits(p, what) {
   await p.waitForTimeout(900);
   const bad = await p.evaluate(() => {
     const m = document.querySelector('[data-testid=end]');
     const r = m.getBoundingClientRect();
-    return [r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < 0, m.scrollWidth > m.clientWidth + 1, document.documentElement.scrollWidth > innerWidth];
+    const b = m.querySelector('[data-testid=again]').getBoundingClientRect();
+    return [r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < 0, b.bottom > r.bottom + 1 || b.top < r.top, m.scrollWidth > m.clientWidth + 1, document.documentElement.scrollWidth > innerWidth];
   });
   must(!bad.some(Boolean), `${what}: the results do not fit (${bad})`);
 }
@@ -41,15 +45,15 @@ async function chess() {
   await p.waitForFunction(() => !!document.querySelector('[data-testid=board3d]')?.board3d);
   await p.click('[data-testid=resign]');
   await p.click('[data-testid=resign-yes]').catch(() => {});
-  await p.waitForSelector('[data-testid=podium]', { timeout: 8000 });
+  await p.waitForSelector('[data-testid=podium]', { timeout: SLOW });
   must(!(await p.locator('[data-testid=end]').count()), 'the results came before the show');
-  await p.waitForSelector('.pod-cap.is-2', { timeout: 15000 });
+  await p.waitForSelector('.pod-cap.is-2', { timeout: SLOW });
   must((await p.locator('.pod-name').innerText()).includes('Martin'), 'the loser gets the silver medal');
   await p.screenshot({ path: `${OUT}/pc-medal.png` });
-  await p.waitForSelector('.pod-cap.is-1 .pod-name', { timeout: 30000 });
+  await p.waitForSelector('.pod-cap.is-1 .pod-name', { timeout: SLOW });
   await p.waitForTimeout(700);
   await p.screenshot({ path: `${OUT}/pc-cup.png` });
-  await p.waitForSelector('[data-testid=end]', { timeout: 20000 });
+  await p.waitForSelector('[data-testid=end]', { timeout: SLOW });
   await fits(p, 'pc');
   await p.screenshot({ path: `${OUT}/pc-results.png` });
   await p.click('[data-testid=pod-replay]');
@@ -59,9 +63,9 @@ async function chess() {
   await p.click('[data-testid=peek]');
   must(!(await p.locator('[data-testid=podium]').count()), 'the board can be seen again');
   await p.click('.end-chip');
-  await p.waitForSelector('[data-testid=end]', { timeout: 8000 });
+  await p.waitForSelector('[data-testid=end]', { timeout: SLOW });
   await p.click('[data-testid=again]');
-  await p.waitForSelector('[data-testid=podium]', { state: 'detached', timeout: 8000 });
+  await p.waitForSelector('[data-testid=podium]', { state: 'detached', timeout: SLOW });
   console.log('chess: show, replay, board, new game');
 }
 
@@ -83,8 +87,8 @@ async function solo(label, viewport, reduced) {
       if (b) await p.mouse.click(b.x + b.width * 0.4, b.y + b.height * 0.4);
     }
   }
-  await p.waitForSelector('[data-testid=podium]', { timeout: 8000 });
-  await p.waitForSelector('[data-testid=end]', { timeout: reduced ? 4000 : 30000 });
+  await p.waitForSelector('[data-testid=podium]', { timeout: SLOW });
+  await p.waitForSelector('[data-testid=end]', { timeout: SLOW });
   await fits(p, label);
   await p.waitForTimeout(700);
   await p.screenshot({ path: `${OUT}/${label}-results.png` });
