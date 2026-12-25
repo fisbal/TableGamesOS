@@ -2,6 +2,7 @@
 // Plays real turns through the UI: glowing cards, the colour choice, drawing, doubting and the "Finalo!" button.
 // Run with: node scripts/check-finalo.mjs   (same servers as check-play.mjs; ONLY=pc|tablet|small)
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/';
@@ -14,6 +15,7 @@ const STEP_MS = 8000;
 
 async function open(viewport, mobile, name) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: Number(process.env.SCALE || 1), isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const p = await ctx.newPage();
   p.setDefaultTimeout(STEP_MS);
   p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
@@ -45,7 +47,7 @@ const has = (p, id) => p.locator(`[data-testid=${id}]`).count();
 
 /** One step for this player if there is something to do. */
 async function step(p) {
-  if (await has(p, 'end')) return 'end';
+  if (await p.locator('[data-over]').count()) return 'end';
   if (await has(p, 'coach')) {
     await shot(p, 'coach');
     await p.click('[data-testid=coach-next]');
@@ -87,7 +89,7 @@ async function step(p) {
     kind = 'draw';
     await p.click('[data-testid=fdraw]');
   }
-  await p.waitForFunction((t) => document.querySelector('[data-testid=end]') || window.__fo() !== t, seen, { timeout: 10000 });
+  await p.waitForFunction((t) => document.querySelector('[data-over]') || window.__fo() !== t, seen, { timeout: 10000 });
   return kind;
 }
 const state = (p) =>

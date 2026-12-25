@@ -2,6 +2,7 @@
 // with the same word list (read from public/dict) and taps the rack tiles and squares.
 // Run with: node --import tsx scripts/check-lettra.mjs   (same servers as check-play.mjs)
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 import { setLoader, loadDictionary, dictionary } from '../src/games/lettra/dict.ts';
 import { findMoves } from '../src/games/lettra/logic.ts';
@@ -18,6 +19,7 @@ const browser = await chromium.launch().catch(() => chromium.launch({ executable
 
 async function open(viewport, mobile) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: Number(process.env.SCALE || 1), isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   await p.goto(URL);
@@ -41,9 +43,9 @@ async function play(p, turns, label) {
   for (; done < turns; done++) {
     await p.waitForFunction(() => {
       const v = document.querySelector('[data-testid=lboard]')?.view;
-      return document.querySelector('[data-testid=end]') || (v && document.querySelector('.lettra-bar.is-mine'));
+      return document.querySelector('[data-over]') || (v && document.querySelector('.lettra-bar.is-mine'));
     }, null, { timeout: 60000 });
-    if (await p.locator('[data-testid=end]').count()) break;
+    if (await p.locator('[data-over]').count()) break;
     const v = await p.evaluate(() => document.querySelector('[data-testid=lboard]').view);
     const moves = findMoves(v.lang, v.board, v.rack, trie).sort((a, b) => b.score - a.score);
     const before = v.history.length;

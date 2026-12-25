@@ -1,6 +1,7 @@
 // Live check of the five one-player games: each is played through the real page, by tap and by drag.
 // Run with: node scripts/check-solo.mjs   (needs only the web page, no signalling server)
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/';
@@ -19,7 +20,7 @@ const problems = [];
 
 const state = (p, g) => p.evaluate((id) => JSON.parse(localStorage.getItem('tgos.solo.room.' + id)), g).then((r) => ({ ...r.state, status: r.status }));
 const tool = (p, id) => p.click(`[data-testid=tool-${id}]`);
-const ended = (p) => p.locator('[data-testid=end]').count();
+const ended = async (p) => (await p.locator('[data-over]').count()) > 0 && !!(await p.waitForSelector('[data-testid=end]', { timeout: 15000 }));
 async function newDeal(p, opts) {
   await tool(p, 'new');
   for (const [k, v] of Object.entries(opts)) await p.click(`[data-testid=opt-${k}-${v}]`);
@@ -204,6 +205,7 @@ process.on('uncaughtException', (e) => {
 
 for (const d of devices) {
   const ctx = await browser.newContext({ ...DEVICES[d], deviceScaleFactor: Number(process.env.SCALE || 1), locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const p = await ctx.newPage();
   p.label = d;
   p.setDefaultTimeout(8000);

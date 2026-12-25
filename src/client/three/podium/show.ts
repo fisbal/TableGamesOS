@@ -87,6 +87,9 @@ export class Show {
   private raf = 0;
   private stopped = false;
   private frames = 0;
+  private crawl = false;
+  private extra = 0;
+  private rest = false;
   private since = 0;
   private ro: ResizeObserver;
   private pad = { right: 0, bottom: 0 };
@@ -256,7 +259,14 @@ export class Show {
 
   /** Part of the picture covered by the results panel (0..1 of the width / height). */
   cover(right: number, bottom: number) {
+    if (this.crawl) (this.cam.r = right), (this.cam.b = bottom);
+    this.wake();
     this.pad = { right, bottom };
+  }
+
+  private wake() {
+    this.rest = false;
+    this.extra = 0;
   }
 
   private floatY() {
@@ -265,6 +275,7 @@ export class Show {
 
   private resize() {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
+    this.wake();
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     (this.sparks.points.material as THREE.ShaderMaterial).uniforms.px!.value = (h * this.renderer.getPixelRatio()) / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
@@ -273,19 +284,29 @@ export class Show {
   private frame = (now: number) => {
     if (this.stopped) return;
     this.raf = requestAnimationFrame(this.frame);
+    if (this.rest) return;
     const dt = Math.min(0.25, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    // a slower phone gets a slightly softer picture rather than a jerky one
-    if (this.frames >= 0 && ++this.frames === 45) {
-      if (now - this.since > 45 * 30 && this.renderer.getPixelRatio() > 1.25) {
+    // a slower device gets a softer picture rather than a jerky one; without a graphics chip,
+    // the last picture stands still so that the buttons keep answering
+    if (++this.frames === 4) this.since = now;
+    if (this.frames === 5 || this.frames === 10 || this.frames === 45) {
+      const ms = (now - this.since) / (this.frames - 4);
+      if (ms > (this.frames === 5 ? 400 : 110)) {
+        this.crawl = true;
+        this.renderer.shadowMap.enabled = false;
+        this.lamps[0]!.castShadow = false;
+        this.renderer.setPixelRatio(0.6);
+        this.resize();
+      } else if (this.frames > 5 && ms > 30 && this.renderer.getPixelRatio() > 1.25) {
         this.renderer.setPixelRatio(1.25);
         this.resize();
       }
-      this.frames = -1;
-    } else if (this.frames === 5) this.since = now;
+    }
     this.t += dt;
     this.step(Math.min(dt, 0.05));
     this.renderer.render(this.scene, this.camera);
+    if (this.crawl && this.t > this.length && ++this.extra > 6) this.rest = true;
   };
 
   /** Runs once when the clock passes `t`. */

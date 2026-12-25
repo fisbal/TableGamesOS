@@ -3,6 +3,7 @@
 // Needs: node scripts/peer-server.mjs  and the app served at APP_URL built with
 // VITE_PEER_HOST=127.0.0.1 VITE_PEER_PORT=9000 VITE_PEER_PATH=/tgos VITE_PEER_SECURE=false
 import { chromium } from 'playwright';
+import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/';
@@ -19,6 +20,7 @@ try {
 const scale = Number(process.env.SCALE || 1);
 const mk = async (name, viewport, mobile) => {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile, locale: LANG === 'fr' ? 'fr-CA' : 'en-CA' });
+  await skipShow(ctx);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error(`[${name}] pageerror`, e.message));
   page.label = name;
@@ -77,7 +79,7 @@ const pages = [pc, phone, tablet];
 async function takeTurn(p) {
   // play every card the UI marks as playable, then discard
   for (let guard = 0; guard < 40; guard++) {
-    if (await p.locator('[data-testid=end]').count()) return;
+    if (await p.locator('[data-over]').count()) return;
     const src = p.locator('.mine .card.is-playable').first();
     if (!(await src.count())) break;
     await src.click();
@@ -86,7 +88,7 @@ async function takeTurn(p) {
     await tgt.click({ force: true });
     await p.waitForTimeout(60);
   }
-  if (await p.locator('[data-testid=end]').count()) return;
+  if (await p.locator('[data-over]').count()) return;
   const hand = p.locator('[data-testid^=hand-]');
   if (await hand.count()) {
     await hand.nth(Math.floor(Math.random() * (await hand.count()))).click();
@@ -99,7 +101,7 @@ let turns = 0;
 let shotMid = false;
 let idle = 0;
 while (turns < Number(process.env.MAX_TURNS || 600)) {
-  if (await pc.locator('[data-testid=end]').count()) break;
+  if (await pc.locator('[data-over]').count()) break;
   let mover = null;
   for (const p of pages) if ((await p.locator('.turn-banner.is-mine').count()) > 0) mover = p;
   if (!mover) {
@@ -120,7 +122,7 @@ while (turns < Number(process.env.MAX_TURNS || 600)) {
   await takeTurn(mover);
   turns++;
   if (process.env.VERBOSE) console.log('turn', turns, mover.label, Date.now() - t0, 'ms');
-  await mover.waitForFunction((b) => !document.querySelector('.turn-banner.is-mine') || document.querySelector('[data-testid=end]'), before, { timeout: 10000 }).catch(() => {});
+  await mover.waitForFunction((b) => !document.querySelector('.turn-banner.is-mine') || document.querySelector('[data-over]'), before, { timeout: 10000 }).catch(() => {});
 }
 console.log('turns played', turns);
 for (const p of pages) await p.waitForSelector('[data-testid=end]', { timeout: 15000 });

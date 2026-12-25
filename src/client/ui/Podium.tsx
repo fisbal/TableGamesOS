@@ -64,10 +64,18 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
   const host = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const show = useRef<Show | null>(null);
+  const [built, setBuilt] = useState(false);
   const [beat, setBeat] = useState<Beat | null>(null);
   const top = useRef(data.entries.slice(0, 3)).current;
   const winners = top.filter((e) => e.place === 1);
   const done = beat?.k === 'results';
+  // Skip answers at once, even while the stage is still being built
+  const skipped = useRef(false);
+  const skip = () => {
+    skipped.current = true;
+    setBeat({ k: 'results' });
+    show.current?.skip();
+  };
 
   useEffect(() => {
     let off = false;
@@ -86,7 +94,7 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
                 plate: [t(`${data.gameId}.name`), new Date().toLocaleDateString(lang === 'fr' ? 'fr-CA' : 'en-CA', { day: 'numeric', month: 'long', year: 'numeric' })],
               },
               still,
-              onBeat: (b) => !off && setBeat(b),
+              onBeat: (b) => !off && !skipped.current && setBeat(b),
             }),
       )
       .then((s) => {
@@ -94,6 +102,8 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
         if (off) return s.dispose();
         clearTimeout(late);
         show.current = s;
+        if (skipped.current) s.skip();
+        setBuilt(true);
         (host.current as any).show = s; // for the live checks
       })
       .catch((e) => {
@@ -127,7 +137,7 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
       ro.disconnect();
       removeEventListener('resize', fit);
     };
-  }, [done]);
+  }, [done, built]);
 
   const names = winners.map((e) => plain(e.name)).join(' + ');
   let cap: ReactNode = null;
@@ -172,7 +182,7 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
           {cap}
         </div>
       )}
-      <button className="btn btn-ghost btn-small pod-skip" onClick={() => (done ? onReplay() : show.current?.skip())} data-testid={done ? 'pod-replay' : 'pod-skip'}>
+      <button className="btn btn-ghost btn-small pod-skip" onClick={() => (done ? onReplay() : skip())} data-testid={done ? 'pod-replay' : 'pod-skip'}>
         {t(done ? 'pod.replay' : 'pod.skip')}
       </button>
       {done && (

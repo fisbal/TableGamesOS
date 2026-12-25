@@ -8,6 +8,6 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   assetsInclude: ['**/*.glb'],
-  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 800 },
+  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 1000 },
   test: { include: ['src/**/*.test.ts'] },
 });

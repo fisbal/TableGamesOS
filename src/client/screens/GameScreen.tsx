@@ -45,7 +45,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
   const iWon = winners.includes(snap.you);
 
   return (
-    <div className={'game' + (cg.solo ? ' game-solo' : '')}>
+    <div className={'game' + (cg.solo ? ' game-solo' : '')} data-over={snap.status === 'ended' || undefined}>
       <header className="topbar topbar-game">
         <div className="topbar-left">
           <button className="btn btn-ghost btn-small back-btn" onClick={onLeave} data-testid="back" aria-label={cg.solo ? t('solo.back') : t('room.back')}>

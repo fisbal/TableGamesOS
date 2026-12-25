@@ -46,7 +46,10 @@ export function buildFloor() {
     }
     x.stroke();
   }
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 80), new THREE.MeshStandardMaterial({ map: texture(c), color: 0x4a443a, roughness: 0.28, metalness: 0 }));
+  const marble = texture(c);
+  marble.wrapS = marble.wrapT = THREE.MirroredRepeatWrapping;
+  marble.repeat.set(2.4, 2.4);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(20, 80), new THREE.MeshStandardMaterial({ map: marble, color: 0x4a443a, roughness: 0.28, metalness: 0 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   g.add(floor);
