@@ -10,6 +10,7 @@ import { I18nProvider, useI18n } from '../src/client/i18n';
 import { AVATAR_COLORS } from '../src/client/ui/Avatar';
 import { EndStage, preloadPodium } from '../src/client/ui/Podium';
 import { placeEmoji } from '../src/client/ui/ranking';
+import { NAME_MAX } from '../src/net/host';
 import { LangSwitch } from '../src/client/ui/LangSwitch';
 
 const PICS = import.meta.glob<string>('./trophies/*.webp', { eager: true, import: 'default', query: '?inline' });
@@ -34,7 +35,7 @@ function Demo() {
         {names.map((n, i) => (
           <label key={i}>
             <span>{t(`pod.place${i + 1}`)}</span>
-            <input id={'n' + i} className="input" maxLength={18} value={n} onChange={(e) => setNames(names.map((x, k) => (k === i ? e.target.value : x)))} />
+            <input id={'n' + i} className="input" maxLength={NAME_MAX} value={n} onChange={(e) => setNames(names.map((x, k) => (k === i ? e.target.value : x)))} />
           </label>
         ))}
       </div>

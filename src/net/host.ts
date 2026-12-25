@@ -61,11 +61,15 @@ export function newRoomCode(): string {
   return Array.from(a, (b) => abc[b % abc.length]).join('');
 }
 
+/** The longest name that is still easy to read on the winner's cup. */
+export const NAME_MAX = 14;
+
 export function cleanName(name: unknown): string {
   return String(name ?? '')
     .replace(/[\u0000-\u001f<>]/g, '')
     .trim()
-    .slice(0, 18);
+    .slice(0, NAME_MAX)
+    .trim();
 }
 
 export class RoomHost {
@@ -145,7 +149,7 @@ export class RoomHost {
       if (token && r.former?.some((p) => p.token === token)) return { ok: false, error: 'closed.voted' };
       // Mid-game, someone who left (or lost their phone's memory) gets their own seat back by name.
       const n = cleanName(name).toLowerCase();
-      const seat = r.players.find((p) => !p.bot && !p.isHost && !p.connected && p.name.toLowerCase() === n);
+      const seat = r.players.find((p) => !p.bot && !p.isHost && !p.connected && cleanName(p.name).toLowerCase() === n);
       if (!seat) return { ok: false, error: 'err.inProgress' };
       seat.connected = true;
       this.sys('chat.back', { name: seat.name });

@@ -471,7 +471,7 @@ export function buildTrophy(gameId: string, text: TrophyText): Trophy {
   const midR = skin[Math.floor(skin.length / 2)]!.x;
   const bandH = skin[skin.length - 1]!.y - skin[0]!.y;
   const sx = (TW / (arc * midR)) / (TH / bandH); // horizontal pixels per vertical pixel
-  const maxW = TW * 0.7;
+  const maxW = TW * 0.66;
   fit(g, name, maxW / sx, 250);
   const font = g.font;
   const nameW = g.measureText(name).width * sx;

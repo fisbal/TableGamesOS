@@ -71,7 +71,10 @@ async function chess() {
 
 async function solo(label, viewport, reduced) {
   const p = await open(viewport, true, reduced);
-  await p.fill('[data-testid=name]', 'Grand-maman Lucie').catch(() => {});
+  await p.locator('[data-testid=name]').pressSequentially('Grand-maman Lucie');
+  // a name longer than the cup allows is cut while typing, and the page says why
+  must((await p.inputValue('[data-testid=name]')).length <= 14 && (await p.locator('[data-testid=name-max]').isVisible()), 'the name must fit on the cup');
+  await p.screenshot({ path: `${OUT}/${label}-name.png` });
   await p.click('[data-testid=show-solo]');
   await p.click('[data-testid=solo-mahjong]');
   await p.waitForSelector('.solo-tools');

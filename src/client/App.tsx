@@ -1,3 +1,4 @@
+import { cleanName } from '../net/host';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RoomSnapshot } from '../shared/types';
 import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink } from '../net/peer';
@@ -63,7 +64,7 @@ export function App() {
   const resume = () => {
     const last = lastSession();
     if (!last) return;
-    const name = localStorage.getItem('tgos.name') || '';
+    const name = cleanName(localStorage.getItem('tgos.name'));
     if (last.role === 'host') {
       const saved = savedHostRoom(last.code);
       if (saved) open(hostRoom({ gameId: saved.gameId, name, restore: saved }, events()));
@@ -142,7 +143,7 @@ export function App() {
     const code = new URLSearchParams(location.search).get('t')?.toUpperCase();
     const last = lastSession();
     const alone = new URLSearchParams(location.search).get('solo');
-    if (alone && clientGame(alone)?.solo) solo(alone, localStorage.getItem('tgos.name') || '');
+    if (alone && clientGame(alone)?.solo) solo(alone, cleanName(localStorage.getItem('tgos.name')));
     else if (code && last?.code === code) resume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
