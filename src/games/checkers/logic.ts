@@ -11,6 +11,7 @@
  * Light ('w') plays upward, dark ('b') downward. Pieces: 'wm' 'wk' 'bm' 'bk'.
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
+import { robotLevel, botLevel } from '../../shared/level';
 
 export type Color = 'w' | 'b';
 export type DPiece = 'wm' | 'wk' | 'bm' | 'bk';
@@ -262,6 +263,7 @@ export const checkers: GameModule<DState, DAction, DView> = {
   maxPlayers: 2,
   stallMs: 5 * 60_000,
   options: [
+    robotLevel,
     {
       key: 'variant',
       label: 'opt.variant',
@@ -273,12 +275,11 @@ export const checkers: GameModule<DState, DAction, DView> = {
       default: 'international',
     },
     { key: 'color', label: 'opt.color', choices: [{ value: 'random', label: 'opt.random' }, { value: 'host', label: 'opt.hostLight' }, { value: 'guest', label: 'opt.hostDark' }], default: 'random' },
-    { key: 'level', label: 'opt.level', choices: [{ value: 1, label: 'opt.easy' }, { value: 2, label: 'opt.medium' }, { value: 3, label: 'opt.hard' }], default: 2 },
   ],
   setup(players: PlayerRef[], options, rng) {
     const [a, b] = [players[0]!.id, players[1]!.id];
     const hostLight = options.color === 'host' ? true : options.color === 'guest' ? false : rng() < 0.5;
-    return makeState(hostLight ? a : b, hostLight ? b : a, (options.variant as Variant) ?? 'international', Number(options.level ?? 2));
+    return makeState(hostLight ? a : b, hostLight ? b : a, (options.variant as Variant) ?? 'international', botLevel(options));
   },
   apply(s, playerId, a) {
     if (s.end) return { ok: false, error: 'checkers.err.over' };

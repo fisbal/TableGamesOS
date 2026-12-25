@@ -1,9 +1,14 @@
 /**
  * Mahjong Solo: clear the board by matching free tiles, two by two.
  * Boards are dealt backwards from an empty table, so each one can be cleared.
+ *
+ * Levels: several boards are dealt and tried out by a player who takes pairs at
+ * random. The kinder the level, the more often that player gets to the end. Hard
+ * and Expert also limit the shuffles.
  */
 import type { GameModule, Rng } from '../../shared/types';
 import { shuffle } from '../../shared/rng';
+import { isLevel, puzzleLevel, type Level } from '../../shared/level';
 import { BOARDS, type Pos } from './boards';
 
 /** Face = kind * 4 + variant. Kinds: 0-8 circles, 9-17 bamboo, 18-26 characters,
@@ -16,6 +21,8 @@ export interface MState {
   deal: number;
   board: string;
   size: string;
+  /** missing in games saved by older versions */
+  level?: Level;
   startPos: Pos[];
   startFaces: number[];
   pos: Pos[];
@@ -43,6 +50,9 @@ export interface MView {
   total: number;
   pairs: number; // pairs that can be taken now
   mixes: number;
+  level: Level;
+  /** shuffles left; null = as many as you like */
+  mixesLeft: number | null;
   moves: number;
   canUndo: boolean;
   stuck: boolean;
@@ -154,6 +164,54 @@ function mix(s: MState, rng: Rng): MState {
   return { ...s, pos, faces, past: [...s.past, { t: 'mix', pos: s.pos, faces: s.faces }], mixes: s.mixes + 1, hint: null };
 }
 
+const MIXES: Record<Level, number | null> = { easy: null, medium: null, hard: 2, expert: 0 };
+const mixesLeft = (s: MState) => {
+  const max = MIXES[s.level ?? 'medium'];
+  return max === null ? null : Math.max(0, max - s.mixes);
+};
+
+/** How players who take pairs at random do: 2 when they always clear the board, less when tiles are left. */
+export function kindness(pos: Pos[], faces: number[], rng: Rng, tries: number): number {
+  let sum = 0;
+  for (let k = 0; k < tries; k++) {
+    const gone = pos.map(() => false);
+    let left = pos.length;
+    for (;;) {
+      const open = new Map<number, number>();
+      let took = false;
+      for (const i of shuffle(freeTiles(pos, gone), rng)) {
+        const kind = kindOf(faces[i]);
+        const j = open.get(kind);
+        if (j === undefined) open.set(kind, i);
+        else {
+          gone[i] = gone[j] = true;
+          left -= 2;
+          took = true;
+          break;
+        }
+      }
+      if (!took) break;
+    }
+    sum += left ? 1 - left / pos.length : 2;
+  }
+  return sum / tries;
+}
+
+function dealFor(level: Level, pos: Pos[], gone: boolean[], rng: Rng): number[] {
+  const one = () => {
+    for (;;) {
+      const f = layPairs(pos, gone, facePairs(pos.length, rng), rng);
+      if (f) return f;
+    }
+  };
+  if (level === 'medium') return one();
+  // enough tries to tell a kind board from a cruel one, few enough to deal at once on a phone
+  const most = Math.min(18, Math.max(6, Math.round(850 / pos.length)));
+  const deals = Array.from({ length: level === 'hard' ? Math.ceil(most / 3) : most }, one).map((f) => ({ f, k: kindness(pos, f, rng, 5) }));
+  deals.sort((a, b) => a.k - b.k);
+  return deals[level === 'easy' ? deals.length - 1 : 0].f;
+}
+
 const isWon = (s: MState) => s.gone.every(Boolean);
 
 export const mahjong: GameModule<MState, MAction, MView> = {
@@ -162,6 +220,7 @@ export const mahjong: GameModule<MState, MAction, MView> = {
   minPlayers: 1,
   maxPlayers: 1,
   options: [
+    puzzleLevel,
     {
       key: 'size',
       label: 'opt.size',
@@ -179,9 +238,9 @@ export const mahjong: GameModule<MState, MAction, MView> = {
     const list = Object.entries(BOARDS).filter(([, b]) => b.size === size);
     const [board, { pos }] = (list.length ? list : Object.entries(BOARDS))[Math.floor(rng() * (list.length || 1))];
     const gone = pos.map(() => false);
-    let faces: number[] | null = null;
-    while (!faces) faces = layPairs(pos, gone, facePairs(pos.length, rng), rng);
-    return { pid: players[0].id, deal: Math.floor(rng() * 1e9), board, size, startPos: pos, startFaces: faces, pos, faces, gone, past: [], moves: 0, mixes: 0, hint: null };
+    const level = isLevel(options.level) ? options.level : 'easy';
+    const faces = dealFor(level, pos, gone, rng);
+    return { pid: players[0].id, deal: Math.floor(rng() * 1e9), board, size, level, startPos: pos, startFaces: faces, pos, faces, gone, past: [], moves: 0, mixes: 0, hint: null };
   },
   apply(s, pid, a, rng) {
     const bad = { ok: false as const, error: 'err.badMove' };
@@ -209,7 +268,7 @@ export const mahjong: GameModule<MState, MAction, MView> = {
         return pair ? { ok: true, state: { ...s, hint: pair } } : bad;
       }
       case 'shuffle':
-        return { ok: true, state: mix(s, rng) };
+        return mixesLeft(s) === 0 ? { ok: false, error: 'mahjong.err.noMix' } : { ok: true, state: mix(s, rng) };
       case 'restart':
         return { ok: true, state: { ...s, pos: s.startPos, faces: s.startFaces, gone: s.gone.map(() => false), past: [], moves: 0, mixes: 0, hint: null, deal: s.deal + 1 } };
     }
@@ -232,11 +291,13 @@ export const mahjong: GameModule<MState, MAction, MView> = {
       total: s.pos.length,
       pairs,
       mixes: s.mixes,
+      level: s.level ?? 'medium',
+      mixesLeft: mixesLeft(s),
       moves: s.moves,
       canUndo: s.past.length > 0 && !isWon(s),
       stuck: !pairs && tiles.length > 0,
       hint: s.hint,
-      solo: { won: isWon(s), key: s.size, moves: s.moves },
+      solo: { won: isWon(s), key: (s.level ?? 'medium') === 'medium' ? s.size : s.size + '.' + s.level, moves: s.moves },
     };
   },
   activePlayers: (s) => (isWon(s) ? [] : [s.pid]),

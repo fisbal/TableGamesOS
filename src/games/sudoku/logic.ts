@@ -4,8 +4,8 @@
  */
 import type { GameModule, Rng } from '../../shared/types';
 import { shuffle } from '../../shared/rng';
+import { puzzleLevel, type Level } from '../../shared/level';
 
-export type Level = 'easy' | 'medium' | 'hard' | 'expert';
 export interface UHint {
   cell: number;
   value: number;
@@ -205,7 +205,7 @@ export const sudoku: GameModule<UState, UAction, UView> = {
   minPlayers: 1,
   maxPlayers: 1,
   options: [
-    { key: 'level', label: 'opt.level', choices: (['easy', 'medium', 'hard', 'expert'] as const).map((v) => ({ value: v, label: 'opt.level.' + v })), default: 'easy' },
+    puzzleLevel,
     { key: 'check', label: 'opt.check', choices: [{ value: 'on', label: 'opt.check.on' }, { value: 'off', label: 'opt.check.off' }], default: 'on' },
   ],
   setup(players, options, rng) {

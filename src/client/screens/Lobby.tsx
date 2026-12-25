@@ -7,6 +7,7 @@ import { clientGame } from '../games/registry';
 import { useI18n } from '../i18n';
 import { Avatar } from '../ui/Avatar';
 import { Brand } from '../ui/Brand';
+import { LevelBars, LevelPicker } from '../ui/Level';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Rules } from '../ui/Rules';
 
@@ -53,6 +54,8 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
   const host = snap.players.find((p) => p.isHost);
   const isHost = !!me?.isHost;
   const url = inviteUrl(snap.code);
+  const level = game.options.find((o) => o.key === 'level');
+  const options = game.options.filter((o) => o !== level && (!o.when || o.when(snap.options)));
 
   const copy = async (what: 'code' | 'link') => {
     await writeClip(what === 'code' ? snap.code : url);
@@ -133,7 +136,12 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
                 {p.isHost && <span className="tag tag-gold">{t('room.host')}</span>}
                 {p.id === snap.you && <span className="tag">{t('room.you')}</span>}
                 {!p.connected && <span className="tag tag-muted">{t('room.away')}</span>}
-                {p.bot && <span className="tag tag-bot">{t('room.robot')}</span>}
+                {p.bot && (
+                  <span className="tag tag-bot">
+                    {t('room.robot')}
+                    {level && <LevelBars value={snap.options.level ?? level.default} of={level.choices.length} />}
+                  </span>
+                )}
                 {isHost && !p.isHost && (
                   <button className="seat-kick" onClick={() => link.send({ t: 'kick', playerId: p.id })} title={t('room.kick')}>
                     ✕
@@ -145,10 +153,17 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
         </ul>
       </section>
 
-      {game.options.length > 0 && (
+      {level && (
+        <section className="panel" data-testid="level">
+          <h2 className="section-title">{t('level.robots')}</h2>
+          <LevelPicker def={level} value={snap.options.level} info={(l) => t('level.bots.' + l)} disabled={!isHost} onPick={(v) => link.send({ t: 'options', options: { level: v } })} />
+        </section>
+      )}
+
+      {options.length > 0 && (
         <section className="panel">
           <h2 className="section-title">{t('room.options')}</h2>
-          {game.options.map((o) => (
+          {options.map((o) => (
             <div key={o.key} className="opt">
               <span className="field-label">{t(`${snap.gameId}.${o.label}`)}</span>
               <div className="chips">

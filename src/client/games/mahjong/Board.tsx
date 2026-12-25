@@ -105,15 +105,15 @@ export function MahjongBoard({ snap, send }: BoardProps) {
     setSel(id);
   };
 
-  const message = !live ? null : v.stuck ? t('mahjong.stuck') : v.moves === 0 ? t('mahjong.start') : t(v.pairs === 1 ? 'mahjong.pairs1' : 'mahjong.pairs', { n: v.pairs });
+  const message = !live ? null : v.stuck ? t(v.mixesLeft === 0 ? 'mahjong.stuckUndo' : 'mahjong.stuck') : v.moves === 0 ? t('mahjong.start') : t(v.pairs === 1 ? 'mahjong.pairs1' : 'mahjong.pairs', { n: v.pairs });
   const order = v.tiles.slice().sort((p, q) => p.id - q.id);
   return (
     <SoloFrame
       snap={snap}
       send={send}
       message={message}
-      tools={[{ id: 'shuffle', label: t('mahjong.shuffle'), onClick: () => act({ t: 'shuffle' }), disabled: !live, glow: v.stuck }]}
-      facts={[[t('mahjong.left'), `${v.left}/${v.total}`], [t('mahjong.board'), t('mahjong.b.' + v.board)]]}
+      tools={[{ id: 'shuffle', label: t('mahjong.shuffle'), onClick: () => act({ t: 'shuffle' }), disabled: !live || v.mixesLeft === 0, glow: v.stuck && v.mixesLeft !== 0, badge: v.mixesLeft ?? undefined }]}
+      facts={[[t('mahjong.left'), `${v.left}/${v.total}`], [t('mahjong.board'), t('mahjong.b.' + v.board), 'extra']]}
     >
       <div ref={ref} className="solo-fit mj-table" style={{ ['--tw' as any]: tw + 'px', ['--d' as any]: d + 'px' }} data-testid="mjtable">
         {tw > 0 &&

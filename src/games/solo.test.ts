@@ -16,7 +16,7 @@ const must = <S>(r: { ok: true; state: S } | { ok: false; error: string }): S =>
 describe('klondike', () => {
   const follow = (seed: number, draw: number) => {
     const rng = seeded(seed);
-    let s: KState = klondike.setup(me, { draw, deal: 'sure' }, rng);
+    let s: KState = klondike.setup(me, { level: draw === 3 ? 'hard' : 'easy' }, rng);
     expect(s.sure).toBe(true);
     let steps = 0;
     while (!klondike.result(s) && steps++ < 900) {
@@ -48,7 +48,7 @@ describe('klondike', () => {
   });
   it('hides face-down cards and undoes', () => {
     const rng = seeded(9);
-    const s = klondike.setup(me, { draw: 3, deal: 'any' }, rng);
+    const s = klondike.setup(me, { level: 'hard', deal: 'any' }, rng);
     expect(klondike.view(s, 'p').faces.filter((f) => f !== null)).toHaveLength(7);
     const d = must(klondike.apply(s, 'p', { t: 'draw' }, rng));
     expect(d.core.waste).toHaveLength(3);
@@ -66,9 +66,9 @@ describe('klondike', () => {
 describe('spider', () => {
   it('hints never go in circles, keep all 104 cards, and win most one-suit games', () => {
     let won = 0;
-    for (const [g, suits] of [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 2], [8, 4]]) {
+    for (const [g, suits] of [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 2], [8, 3], [9, 4]]) {
       const rng = seeded(g);
-      let s: SState = spider.setup(me, { suits }, rng);
+      let s: SState = spider.setup(me, { level: ['', 'easy', 'medium', 'hard', 'expert'][suits] }, rng);
       expect(s.core.tab.map((t) => t.length)).toEqual([6, 6, 6, 6, 5, 5, 5, 5, 5, 5]);
       const seen = new Map<string, number>();
       for (let i = 0; i < 500 && !spider.result(s); i++) {
@@ -91,7 +91,7 @@ describe('spider', () => {
   }, 60000);
   it('refuses runs of mixed suits and deals onto empty columns', () => {
     const rng = seeded(3);
-    const s = spider.setup(me, { suits: 4 }, rng);
+    const s = spider.setup(me, { level: 'expert' }, rng);
     expect(runLength(s.core, s.cards, 0)).toBe(1);
     const hole = { ...s, core: { ...s.core, tab: s.core.tab.map((t, i) => (i === 0 ? [] : t)) } };
     expect(spider.apply(hole, 'p', { t: 'deal' }, rng)).toEqual({ ok: false, error: 'spider.err.empty' });

@@ -7,6 +7,7 @@
  * Squares are 0..63, index = rank * 8 + file, rank 0 = White's back rank (a1 = 0, h8 = 63).
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
+import { robotLevel, botLevel } from '../../shared/level';
 
 export type Color = 'w' | 'b';
 export type Kind = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
@@ -433,13 +434,13 @@ export const chess: GameModule<CState, CAction, CView> = {
   maxPlayers: 2,
   stallMs: 5 * 60_000,
   options: [
+    robotLevel,
     { key: 'color', label: 'opt.color', choices: [{ value: 'random', label: 'opt.random' }, { value: 'host', label: 'opt.hostWhite' }, { value: 'guest', label: 'opt.hostBlack' }], default: 'random' },
-    { key: 'level', label: 'opt.level', choices: [{ value: 1, label: 'opt.easy' }, { value: 2, label: 'opt.medium' }, { value: 3, label: 'opt.hard' }], default: 2 },
   ],
   setup(players: PlayerRef[], options, rng) {
     const [a, b] = [players[0]!.id, players[1]!.id];
     const hostWhite = options.color === 'host' ? true : options.color === 'guest' ? false : rng() < 0.5;
-    return makeState(hostWhite ? a : b, hostWhite ? b : a, Number(options.level ?? 2));
+    return makeState(hostWhite ? a : b, hostWhite ? b : a, botLevel(options));
   },
   apply(s, playerId, a) {
     if (s.end) return { ok: false, error: 'chess.err.over' };

@@ -2,9 +2,13 @@
  * Solitaire (Klondike), one player. Cards are values 0..51 (suit * 13 + rank,
  * suits ♠♥♣♦, ace = 0) and piles hold card *slots* (uids), so a face-down
  * card can be animated without telling the page which card it is.
+ *
+ * Levels: Easy turns one card and deals gentle games, Medium turns one card,
+ * Hard turns three, Expert turns three and allows only three trips through the stock.
  */
 import type { GameModule, Rng } from '../../shared/types';
 import { shuffle } from '../../shared/rng';
+import { isLevel, puzzleLevel, type Level } from '../../shared/level';
 
 export interface Core {
   stock: number[]; // last = top
@@ -12,6 +16,8 @@ export interface Core {
   found: number[][]; // one pile per suit
   tab: number[][];
   down: number[]; // face-down cards at the bottom of each column
+  /** how many more times the stock can be turned over; missing = as often as you like */
+  again?: number;
 }
 export type Faces = (number | null)[];
 /** Piles: 'w' waste, 'f0'..'f3' foundations, 't0'..'t6' columns. */
@@ -25,6 +31,7 @@ export interface KState {
   pid: string;
   deal: number;
   cards: number[];
+  level: Level;
   draw: 1 | 3;
   sure: boolean; // a winning line was found for this deal
   start: Core;
@@ -39,6 +46,7 @@ export interface KView {
   deal: number;
   faces: Faces;
   core: Core;
+  level: Level;
   draw: 1 | 3;
   sure: boolean;
   moves: number;
@@ -54,8 +62,11 @@ export const suitOf = (v: number) => Math.floor(v / 13);
 export const rankOf = (v: number) => v % 13;
 export const isRed = (v: number) => suitOf(v) % 2 === 1;
 const top = (p: number[]) => p[p.length - 1];
-const clone = (c: Core): Core => ({ stock: c.stock.slice(), waste: c.waste.slice(), found: c.found.map((x) => x.slice()), tab: c.tab.map((x) => x.slice()), down: c.down.slice() });
+const clone = (c: Core): Core => ({ stock: c.stock.slice(), waste: c.waste.slice(), found: c.found.map((x) => x.slice()), tab: c.tab.map((x) => x.slice()), down: c.down.slice(), ...(c.again === undefined ? {} : { again: c.again }) });
 const isWon = (c: Core) => c.found.every((f) => f.length === 13);
+
+/** The stock is empty and may not be turned over again. */
+export const stockDone = (c: Core) => !c.stock.length && (!c.waste.length || c.again === 0);
 
 export function dealCore(): Core {
   const tab: number[][] = [];
@@ -94,6 +105,7 @@ function doMove(c: Core, m: Move): Core {
 function doDraw(c: Core, k: number): Core {
   const n = clone(c);
   if (!n.stock.length) {
+    if (n.again !== undefined) n.again--;
     n.stock = n.waste.reverse();
     n.waste = [];
   } else for (let i = 0; i < k && n.stock.length; i++) n.waste.push(n.stock.pop()!);
@@ -143,7 +155,7 @@ function talon(c: Core, k: number): { core: Core; draws: number }[] {
       seen.add(u);
       out.push({ core: cur, draws: d });
     } else if (u !== undefined && d > cur.stock.length + cur.waste.length + 2) break;
-    if (!cur.stock.length && !cur.waste.length) break;
+    if (stockDone(cur)) break;
     cur = doDraw(cur, k);
   }
   return out;
@@ -206,7 +218,7 @@ function usefulMoves(c: Core, f: Faces, k: number): SMove[] {
 }
 
 const keyOf = (c: Core, k: number) =>
-  c.tab.map((t, i) => t.join('.') + (t.length ? '' : '') + ':' + c.down[i]).sort().join('|') + '/' + c.found.map((x) => x.length).join('.') + '/' + c.waste.concat(c.stock.slice().reverse()).join('.') + (k === 1 ? '' : '/' + c.waste.length);
+  c.tab.map((t, i) => t.join('.') + (t.length ? '' : '') + ':' + c.down[i]).sort().join('|') + '/' + c.found.map((x) => x.length).join('.') + '/' + c.waste.concat(c.stock.slice().reverse()).join('.') + (k === 1 ? '' : '/' + c.waste.length) + (c.again === undefined ? '' : '/' + c.again);
 
 /** Looks for a winning line within a budget. Gives its first move, null when none was found. */
 export function solve(start: Core, cards: number[], k: number, budget: number): { first: SMove | null } | null {
@@ -253,7 +265,7 @@ function autoStep(s: KState): Core | null {
     }
   }
   if (best) return doMove(c, best);
-  return c.stock.length || c.waste.length ? doDraw(c, s.draw) : null;
+  return stockDone(c) ? null : doDraw(c, s.draw);
 }
 
 function findHint(s: KState): Hint {
@@ -276,22 +288,26 @@ export const klondike: GameModule<KState, KAction, KView> = {
   minPlayers: 1,
   maxPlayers: 1,
   options: [
-    { key: 'draw', label: 'opt.draw', choices: [{ value: 1, label: 'opt.draw.1' }, { value: 3, label: 'opt.draw.3' }], default: 1 },
-    { key: 'deal', label: 'opt.deal', choices: [{ value: 'sure', label: 'opt.deal.sure' }, { value: 'any', label: 'opt.deal.any' }], default: 'sure' },
+    puzzleLevel,
+    { key: 'deal', label: 'opt.deal', choices: [{ value: 'sure', label: 'opt.deal.sure' }, { value: 'any', label: 'opt.deal.any' }], default: 'sure', when: (o) => o.level !== 'easy' },
   ],
   setup(players, options, rng: Rng) {
-    const draw = options.draw === 3 ? 3 : 1;
+    const level = isLevel(options.level) ? options.level : 'easy';
+    const draw = level === 'easy' || level === 'medium' ? 1 : 3;
     const start = dealCore();
+    if (level === 'expert') start.again = 2;
     const deck = Array.from({ length: 52 }, (_, i) => i);
     let cards = shuffle(deck, rng);
     let sure = false;
-    if (options.deal !== 'any') {
-      for (let i = 0; i < 60 && !sure; i++) {
+    if (options.deal !== 'any' || level === 'easy') {
+      // a gentle deal is one where playing the obvious moves is nearly enough
+      const budget = level === 'easy' ? 70 : level === 'expert' ? 600 : 1500;
+      for (let i = 0; i < 80 && !sure; i++) {
         if (i) cards = shuffle(deck, rng);
-        sure = !!solve(start, cards, draw, 1500);
+        sure = !!solve(start, cards, draw, budget);
       }
     }
-    return { pid: players[0].id, deal: Math.floor(rng() * 1e9), cards, draw, sure, start, core: start, past: [], moves: 0, hint: null, auto: false };
+    return { pid: players[0].id, deal: Math.floor(rng() * 1e9), level, cards, draw, sure, start, core: start, past: [], moves: 0, hint: null, auto: false };
   },
   apply(s, pid, a) {
     const bad = { ok: false as const, error: 'err.badMove' };
@@ -300,7 +316,7 @@ export const klondike: GameModule<KState, KAction, KView> = {
     const next = (core: Core): { ok: true; state: KState } => ({ ok: true, state: { ...s, core, past: [...s.past.slice(-399), s.core], moves: s.moves + 1, hint: null, auto: false } });
     switch (a?.t) {
       case 'draw':
-        if (!s.core.stock.length && !s.core.waste.length) return bad;
+        if (stockDone(s.core)) return bad;
         return next(doDraw(s.core, s.draw));
       case 'move': {
         const m = { from: String(a.from), n: Number(a.n), to: String(a.to) };
@@ -329,6 +345,7 @@ export const klondike: GameModule<KState, KAction, KView> = {
       deal: s.deal,
       faces: s.cards.map((v, u) => (open.has(u) ? v : null)),
       core: s.core,
+      level: s.level ?? (s.draw === 3 ? 'hard' : 'medium'),
       draw: s.draw,
       sure: s.sure,
       moves: s.moves,
@@ -337,7 +354,7 @@ export const klondike: GameModule<KState, KAction, KView> = {
       auto: s.auto,
       stuck: !won && !usefulMoves(s.core, s.cards, s.draw).length,
       hint: s.hint,
-      solo: { won, key: 'draw' + s.draw, moves: s.moves },
+      solo: { won, key: s.level === 'easy' || s.level === 'expert' ? s.level : 'draw' + s.draw, moves: s.moves },
     };
   },
   activePlayers: (s) => (isWon(s.core) ? [] : [s.pid]),

@@ -10,6 +10,9 @@
 - Multiplayer is host-authoritative peer-to-peer (no server to run). Game logic must stay pure and deterministic
   given the rng, and `view()` must never leak hidden cards.
 - Every new game: rule tests with a bot game for 2..10 players, then `scripts/check-play.mjs` style live check.
+- Difficulty (Martin, 2026-12-25): every game has a `level` option, always first and always from `src/shared/level.ts`: `robotLevel` (1-3) for
+  family games, `puzzleLevel` (easy to expert, explained by the game's own `level.<name>` strings) for solo games. `src/games/level.test.ts`
+  plays the levels against each other: a new level must really change who wins.
 - A vote can remove a player mid-game (`RoomHost`, `src/net/vote.test.ts`, `scripts/check-vote.mjs`): every family game needs a working
   `onPlayerLeave`, and `stallMs` when long thinking is normal (chess, checkers, Lettra: 5 min; default 90 s).
 - One-player games have `solo: true` in both registries: no lobby, no table code, no network (`src/net/solo.ts`). They
