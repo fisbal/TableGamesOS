@@ -41,20 +41,22 @@ export function carry(gameId: string, o: Options): Options {
   return level ? { ...o, level } : o;
 }
 
-export function soloRoom(opts: { gameId: string; name: string }, ev: LinkEvents): RoomLink {
+export function soloRoom(opts: { gameId: string; name: string; avatar?: string }, ev: LinkEvents): RoomLink {
   const deliver = (_: string, msg: HostMsg) =>
     queueMicrotask(() => {
       if (msg.t === 'snapshot') ev.onSnapshot(msg.snap);
       else if (msg.t === 'error') ev.onError(msg.key);
+      else if (msg.t === 'brag') ev.onBrag?.(msg.from, msg.id);
     });
   const saved = savedSolo(opts.gameId);
   if (saved) saved.options = carry(opts.gameId, saved.options);
-  const host = new RoomHost(saved ?? { code: 'SOLO', gameId: opts.gameId, hostName: opts.name }, deliver);
+  const host = new RoomHost(saved ?? { code: 'SOLO', gameId: opts.gameId, hostName: opts.name, avatar: opts.avatar }, deliver);
   host.onChange = (room) => {
     write(KEY + room.gameId, room);
     write(OPTS + room.gameId, room.options);
   };
   ev.onStatus('open');
+  if (saved && opts.avatar) host.handle(host.hostId, { t: 'avatar', avatar: opts.avatar });
   if (saved) host.broadcast();
   else host.handle(host.hostId, { t: 'newDeal', options: carry(opts.gameId, read<Options>(OPTS + opts.gameId) ?? {}) });
   return {

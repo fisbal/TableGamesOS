@@ -386,6 +386,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         <ExitScene
           key={exits[0].id}
           color={color(exits[0].id)}
+          avatar={snap.players.find((p) => p.id === exits[0]!.id)?.avatar}
           face={exits[0].face}
           title={exits[0].id === you ? t('trento.exit.you') : t('trento.exit', { name: name(exits[0].id) })}
           note={t('trento.exit.place', { n: exits[0].place + (lang === 'fr' ? 'e' : (['', '', 'nd', 'rd'][exits[0].place] ?? 'th')) })}

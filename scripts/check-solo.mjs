@@ -67,11 +67,18 @@ async function cards(p, g, opts, limit) {
       if (s.core.stock.length) { const c = await cardAt(p, s.core.stock.at(-1)); await p.mouse.click(c.x, c.y + 10); } else await p.click('[data-testid=pile-stock]');
     } else if (h.t === 'deal') await tool(p, 'deal');
     else {
-      const from = await cardAt(p, h.uid);
+      let from = await cardAt(p, h.uid);
       const pile = typeof h.to === 'number' ? 't' + h.to : h.to;
       const col = pile[0] === 't' ? s.core.tab[+pile.slice(1)] : [];
       const dest = col.length ? (await cardAt(p, col.at(-1))).b : await p.locator(`[data-testid=pile-${pile}]`).boundingBox();
-      const hit = await p.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-uid]')?.dataset.uid, from);
+      // On a slow machine the last card may still be flying over this one: a card is only covered if it stays so.
+      let hit;
+      for (let i = 0; i < 8; i++) {
+        hit = await p.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-uid]')?.dataset.uid, from);
+        if (hit === String(h.uid)) break;
+        await p.waitForTimeout(150);
+        from = await cardAt(p, h.uid);
+      }
       if (hit !== String(h.uid)) problems.push(`${g}: card ${h.uid} is covered by ${hit}`);
       await drag(p, from, { x: dest.x + dest.width / 2, y: dest.y + dest.width * 0.3 });
     }

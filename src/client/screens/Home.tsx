@@ -6,6 +6,8 @@ import { lastSession } from '../../net/peer';
 import { savedSolo } from '../../net/solo';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Brand } from '../ui/Brand';
+import { AvatarChooser } from '../ui/AvatarChooser';
+import { keepAvatar, myAvatar } from '../ui/mine';
 
 /** Finds a table code in whatever was pasted: the code, the invite link or the whole invite message. */
 export function codeFrom(text: string): string {
@@ -39,6 +41,7 @@ export function Home({
   const [name, setName] = useState(() => cleanName(localStorage.getItem('tgos.name')));
   const [code, setCode] = useState(invite);
   const [nameErr, setNameErr] = useState(false);
+  const [avatar, setAvatar] = useState(myAvatar);
   const nameRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
@@ -93,6 +96,7 @@ export function Home({
       )}
 
       <section className="panel identity">
+        <AvatarChooser value={avatar} name={name} onPick={(id) => setAvatar(keepAvatar(id))} />
         <label className="field">
           <span className="field-label">{t('home.yourName')}</span>
           <input

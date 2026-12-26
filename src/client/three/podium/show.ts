@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clamp, disposeTree, mix, outBack, outCubic, smooth, span } from './kit';
 import { loadRobot, Robot } from './robot';
+import { Android } from '../avatars/android';
+import { avatarDef } from '../../../shared/avatars';
 import { Beam, buildCurtain, buildFloor, buildRays, buildStep, buildWreath, Confetti, Sparks, STEP_H, STEP_X, Streamers } from './stage';
 import { buildMedal, buildTrophy, type Trophy } from './trophy';
 
@@ -17,6 +19,8 @@ export interface PodiumPlayer {
   place: number;
   /** colour of the robot's joints */
   color: string;
+  /** the player's android; without one, the plain robot */
+  avatar?: string;
 }
 
 export interface ShowOptions {
@@ -151,7 +155,8 @@ export class Show {
       const step = buildStep(p.place);
       step.position.x = x;
       s.add(step);
-      const bot = new Robot(gltf, p.color, i * 1.37);
+      const def = avatarDef(p.avatar);
+      const bot = def ? new Android(gltf, def) : new Robot(gltf, p.color, i * 1.37);
       bot.root.position.set(x, top, 0);
       bot.root.rotation.y = i === 1 ? 0.12 : i === 2 ? -0.12 : 0;
       s.add(bot.root);
@@ -463,6 +468,10 @@ export class Show {
       bot.look.x = watch * 0.25 - lift * 0.22;
     }
     bot.root.position.y = f.top + hop;
+    if (bot instanceof Android) {
+      const proud = f.cup ? t > T.take : t > f.t + 1.35;
+      bot.mood(proud ? 'grin' : 'smile');
+    }
     bot.update(dt);
 
     if (f.medal) {

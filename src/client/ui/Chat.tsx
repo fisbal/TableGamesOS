@@ -4,6 +4,7 @@ import type { ClientMsg, RoomSnapshot } from '../../shared/types';
 import { PHRASES, REACTIONS } from '../../net/host';
 import { useI18n } from '../i18n';
 import { Avatar, AVATAR_COLORS } from './Avatar';
+import { ClipBubble, Recorder, MicIcon, VoiceButton, VoiceCard, type VoiceKit } from './Voice';
 
 const EMOJI: Record<string, string[]> = {
   '😀': ['😀', '😄', '😁', '😂', '🤣', '😊', '😇', '🙂', '😉', '😍', '🥰', '😘', '😋', '😎', '🤩', '🥳', '😏', '😅', '😬', '🤔', '🤫', '😮', '😱', '😴', '😢', '😭', '😤', '😡', '🤯', '🥶', '🤗', '🙃'],
@@ -17,14 +18,23 @@ export function Chat({
   send,
   open,
   setOpen,
+  voice,
+  voiceErr,
+  setVoiceErr,
 }: {
   snap: RoomSnapshot;
   send(m: ClientMsg): void;
   open: boolean;
   setOpen(o: boolean): void;
+  voice: VoiceKit | null;
+  voiceErr: string | null;
+  setVoiceErr(key: string | null): void;
 }) {
   const { t } = useI18n();
   const [text, setText] = useState('');
+  const [recording, setRecording] = useState(false);
+  // null when the host's version has no voice
+  const kit = snap.voice ? voice : null;
   const [tool, setTool] = useState<'none' | 'emoji' | 'phrases'>('none');
   const [cat, setCat] = useState(Object.keys(EMOJI)[0]);
   const [seen, setSeen] = useState(() => snap.chat.at(-1)?.id ?? 0);
@@ -76,7 +86,13 @@ export function Chat({
         {unread > 0 && <span className="chat-unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
         );
-        return slot ? createPortal(b, slot) : b;
+        const all = (
+          <>
+            {kit && <VoiceButton live={kit.live} snap={snap} docked={!!slot} hidden={open} onOpen={() => setOpen(true)} />}
+            {b}
+          </>
+        );
+        return slot ? createPortal(all, slot) : all;
       })()}
 
       <aside className={'chat' + (open ? ' is-open' : '')} aria-hidden={!open} data-testid="chat">
@@ -93,6 +109,8 @@ export function Chat({
             ✕
           </button>
         </header>
+
+        {kit && <VoiceCard live={kit.live} snap={snap} error={voiceErr} clearError={() => setVoiceErr(null)} />}
 
         <div className="chat-react" role="group" aria-label={t('chat.react')}>
           {REACTIONS.map((e) => (
@@ -121,7 +139,7 @@ export function Chat({
             return (
               <div key={m.id} className={'msg' + (mine ? ' is-mine' : '') + (grouped ? ' is-grouped' : '')}>
                 {!mine && !grouped && <span className="msg-name" style={{ color: AVATAR_COLORS[(p?.color ?? 0) % AVATAR_COLORS.length] }}>{p?.name ?? '—'}</span>}
-                <div className={'bubble' + (m.phrase ? ' is-phrase' : '') + (onlyEmoji ? ' is-emoji' : '')}>{body}</div>
+                <div className={'bubble' + (m.phrase ? ' is-phrase' : '') + (onlyEmoji ? ' is-emoji' : '') + (m.clip && kit ? ' is-clip' : '')}>{m.clip && kit ? <ClipBubble clip={m.clip} player={kit.clips} /> : body}</div>
               </div>
             );
           })}
@@ -162,6 +180,9 @@ export function Chat({
           </div>
         )}
 
+        {recording && kit ? (
+          <Recorder live={kit.live} send={send} onClose={() => setRecording(false)} onError={setVoiceErr} />
+        ) : (
         <form
           className="chat-form"
           onSubmit={(e) => {
@@ -185,12 +206,29 @@ export function Chat({
             data-testid="chat-input"
             enterKeyHint="send"
           />
-          <button className="btn btn-gold send" disabled={!text.trim()} aria-label={t('chat.send')} data-testid="chat-send">
+          {kit && !text.trim() && (
+            <button
+              type="button"
+              className="btn btn-gold send"
+              onClick={() => {
+                setTool('none');
+                setVoiceErr(null);
+                setRecording(true);
+              }}
+              aria-label={t('voice.record')}
+              title={t('voice.record')}
+              data-testid="record"
+            >
+              <MicIcon size={21} />
+            </button>
+          )}
+          <button className="btn btn-gold send" hidden={!!kit && !text.trim()} disabled={!text.trim()} aria-label={t('chat.send')} data-testid="chat-send">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
               <path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z" />
             </svg>
           </button>
         </form>
+        )}
       </aside>
     </>
   );

@@ -8,19 +8,26 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvas, disposeTree, enamel, metal, mix, outBack, outCubic, smooth, span, texture } from '../podium/kit';
 import { loadRobot, Robot } from '../podium/robot';
+import { Android } from '../avatars/android';
+import { avatarDef } from '../../../shared/avatars';
 import { Beam, Sparks } from '../podium/stage';
 
 export const warmUp = () => loadRobot();
 export interface ExitOptions {
   /** the player's colour, for the joints and the shield */
   color: string;
+  /** the player's android; without one, the plain robot */
+  avatar?: string;
   /** what the dice that hit show; 0 = they lost their last points by themselves */
   face: number;
   onDone(): void;
 }
 
 /** Who walks off: the only place where the character is made. It must be 1.8 m tall, facing +z. */
-export const buildFigure = (gltf: Awaited<ReturnType<typeof loadRobot>>, color: string): Robot => new Robot(gltf, color, Math.random() * 3);
+export const buildFigure = (gltf: Awaited<ReturnType<typeof loadRobot>>, color: string, avatar?: string): Robot => {
+  const def = avatarDef(avatar);
+  return def ? new Android(gltf, def) : new Robot(gltf, color, Math.random() * 3);
+};
 
 const HIT = 0.95, GRIEF = 1.45, SLUMP = 3.05, TURN = 3.4, WALK = 3.85, END = 6.4;
 const LEG = 0.88;
@@ -133,7 +140,7 @@ export class Exit {
     glow(this.sparks.points.material as THREE.Material);
     s.add(this.beam.mesh, this.sparks.points);
 
-    this.bot = buildFigure(gltf, o.color);
+    this.bot = buildFigure(gltf, o.color, o.avatar);
     s.add(this.bot.root);
 
     // the shield, whole, and the pieces it will break into
@@ -281,6 +288,7 @@ export class Exit {
         h.fingers.lerp(this.tmp.set(0, -1, 0.12), slump);
       }
     }
+    if (bot instanceof Android) bot.mood(t < HIT ? 'smile' : 'sad');
     bot.update(dt);
 
     // the shield and the dice that break it

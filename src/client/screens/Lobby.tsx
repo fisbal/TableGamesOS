@@ -7,6 +7,8 @@ import { clientGame } from '../games/registry';
 import { useI18n } from '../i18n';
 import { Avatar } from '../ui/Avatar';
 import { Brand } from '../ui/Brand';
+import { AvatarChooser } from '../ui/AvatarChooser';
+import { keepAvatar } from '../ui/mine';
 import { LevelBars, LevelPicker } from '../ui/Level';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Rules } from '../ui/Rules';
@@ -131,7 +133,13 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
               );
             return (
               <li key={p.id} className={'seat' + (p.connected ? '' : ' is-away')}>
-                <Avatar name={p.name} color={p.color} />
+                {p.id === snap.you && p.avatar ? (
+                  <AvatarChooser value={p.avatar} name={p.name} onPick={(id) => link.send({ t: 'avatar', avatar: keepAvatar(id) })}>
+                    <Avatar name={p.name} color={p.color} size={46} />
+                  </AvatarChooser>
+                ) : (
+                  <Avatar name={p.name} color={p.color} size={46} />
+                )}
                 <span className="seat-name">{p.bot ? p.name.replace(/^🤖\s*/, '') : p.name}</span>
                 {p.isHost && <span className="tag tag-gold">{t('room.host')}</span>}
                 {p.id === snap.you && <span className="tag">{t('room.you')}</span>}

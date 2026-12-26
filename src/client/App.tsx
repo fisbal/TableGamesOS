@@ -1,7 +1,7 @@
 import { cleanName } from '../net/host';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RoomSnapshot } from '../shared/types';
-import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink } from '../net/peer';
+import type { ClientMsg, RoomSnapshot } from '../shared/types';
+import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink, type VoiceMsg } from '../net/peer';
 import { soloRoom } from '../net/solo';
 import { clientGame } from './games/registry';
 import { useI18n } from './i18n';
@@ -11,6 +11,12 @@ import { Lobby } from './screens/Lobby';
 import { GameScreen } from './screens/GameScreen';
 import { Toasts, useToasts } from './ui/Toasts';
 import { Chat, FloatingReactions } from './ui/Chat';
+import { FacesProvider } from './ui/Avatar';
+import { BragShow, preloadBrag, type BragItem } from './ui/Brag';
+import { myAvatar } from './ui/mine';
+import { SpeakingNow, type VoiceKit } from './ui/Voice';
+import { LiveVoice } from './voice/live';
+import { ClipPlayer } from './voice/clips';
 
 export function App() {
   const { t } = useI18n();
@@ -28,13 +34,41 @@ export function App() {
     setTimeout(() => setFloats((xs) => xs.filter((x) => x.id !== id)), 2600);
   }, []);
 
+  // A very good move: that player's android walks in and shows off.
+  const [brag, setBrag] = useState<BragItem | null>(null);
+  const onBrag = useCallback((from: string, id: number) => {
+    const s = snapRef.current;
+    const p = s?.players.find((x) => x.id === from);
+    if (!s || !p?.avatar || s.status !== 'playing' || document.hidden) return;
+    const name = p.name.replace(/^🤖\s*/, '');
+    setBrag((b) => b ?? { key: `${s.code}.${id}`, avatar: p.avatar!, name, from: from === s.you ? 1 : -1 });
+  }, []);
+
+  // Voice belongs to one table: a new one for each link.
+  const [voice, setVoice] = useState<VoiceKit | null>(null);
+  const [voiceErr, setVoiceErr] = useState<string | null>(null);
+  const voiceRef = useRef<VoiceKit | null>(null);
+  const endVoice = useCallback((tell: boolean) => {
+    voiceRef.current?.live.leave(tell);
+    voiceRef.current?.clips.close();
+    voiceRef.current = null;
+    setVoice(null);
+    setVoiceErr(null);
+  }, []);
+
   const events = useCallback(
     () => ({
-      onSnapshot: (s: RoomSnapshot) => setSnap(s),
+      onSnapshot: (s: RoomSnapshot) => {
+        setSnap(s);
+        voiceRef.current?.live.update(s);
+      },
+      onVoice: (m: VoiceMsg) => (m.t === 'rtc' ? voiceRef.current?.live.signal(m.from, m.data) : voiceRef.current?.clips.take(m)),
       onReact,
+      onBrag,
       onError: (key: string) => push(key),
       onStatus: (s: LinkStatus) => setStatus(s),
       onClosed: (reason: string) => {
+        endVoice(false);
         linkRef.current = null;
         setLink(null);
         setSnap(null);
@@ -46,32 +80,37 @@ export function App() {
         if (location.search !== `?t=${code}`) history.replaceState(null, '', url);
       },
     }),
-    [push, onReact],
+    [push, onReact, onBrag, endVoice],
   );
 
   const open = (l: RoomLink) => {
     linkRef.current = l;
+    endVoice(false);
+    const send = (m: ClientMsg) => l.send(m);
+    voiceRef.current = { live: new LiveVoice(send, setVoiceErr), clips: new ClipPlayer(send) };
+    setVoice(voiceRef.current);
     setLink(l);
     setNotice(null);
   };
 
-  const create = (gameId: string, name: string) => open(hostRoom({ gameId, name }, events()));
+  const create = (gameId: string, name: string) => open(hostRoom({ gameId, name, avatar: myAvatar() }, events()));
   const solo = (gameId: string, name: string) => {
     history.replaceState(null, '', `${location.pathname}?solo=${gameId}`);
-    open(soloRoom({ gameId, name: name || 'Solo' }, events()));
+    open(soloRoom({ gameId, name: name || 'Solo', avatar: myAvatar() }, events()));
   };
-  const join = (code: string, name: string) => open(joinRoom({ code, name }, events()));
+  const join = (code: string, name: string) => open(joinRoom({ code, name, avatar: myAvatar() }, events()));
   const resume = () => {
     const last = lastSession();
     if (!last) return;
     const name = cleanName(localStorage.getItem('tgos.name'));
     if (last.role === 'host') {
       const saved = savedHostRoom(last.code);
-      if (saved) open(hostRoom({ gameId: saved.gameId, name, restore: saved }, events()));
+      if (saved) open(hostRoom({ gameId: saved.gameId, name, avatar: myAvatar(), restore: saved }, events()));
     } else join(last.code, name);
   };
   const leave = () => {
     setAskLeave(false);
+    endVoice(true);
     linkRef.current?.close();
     linkRef.current = null;
     setLink(null);
@@ -115,6 +154,14 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [screenKey]);
+
+  // The androids' show belongs to the game it happened in; fetch it while the first cards are played.
+  const playing = snap?.status === 'playing';
+  useEffect(() => {
+    if (!playing) return setBrag(null);
+    const id = setTimeout(preloadBrag, 3000);
+    return () => clearTimeout(id);
+  }, [playing]);
 
   // Installed Android app: keep running in the background while at a table (the host's phone runs it).
   const soloGame = !!(snap && clientGame(snap.gameId)?.solo);
@@ -182,12 +229,13 @@ export function App() {
   }
 
   return (
-    <>
+    <FacesProvider players={[...(snap?.former ?? []), ...(snap?.players ?? [])]}>
       {link && status === 'reconnecting' && snap && <div className="netbar">{t('status.reconnecting')}</div>}
       {screen}
       {link && snap && !clientGame(snap.gameId)?.solo && (
         <>
-          <Chat snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} />
+          <Chat snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} voice={voice} voiceErr={voiceErr} setVoiceErr={setVoiceErr} />
+          {voice && !chatOpen && <SpeakingNow live={voice.live} snap={snap} />}
           <FloatingReactions items={floats} name={(id) => snap.players.find((p) => p.id === id)?.name ?? ''} />
         </>
       )}
@@ -207,7 +255,8 @@ export function App() {
           </div>
         </div>
       )}
+      {brag && playing && <BragShow key={brag.key} item={brag} onDone={() => setBrag(null)} canHide />}
       <Toasts items={toasts.items} />
-    </>
+    </FacesProvider>
   );
 }

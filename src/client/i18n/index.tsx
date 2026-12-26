@@ -2,12 +2,14 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { en } from './en';
 import { fr } from './fr';
 import { podiumStrings } from './podium';
+import { avatarStrings } from './avatars';
+import { voiceStrings } from './voice';
 import { GAME_STRINGS } from '../games/strings';
 
 export type Lang = 'en' | 'fr';
 type Dict = Record<string, string>;
 
-const BASE: Record<Lang, Dict> = { en: { ...en, ...podiumStrings.en }, fr: { ...fr, ...podiumStrings.fr } };
+const BASE: Record<Lang, Dict> = { en: { ...en, ...podiumStrings.en, ...avatarStrings.en, ...voiceStrings.en }, fr: { ...fr, ...podiumStrings.fr, ...avatarStrings.fr, ...voiceStrings.fr } };
 
 function initialLang(): Lang {
   try {

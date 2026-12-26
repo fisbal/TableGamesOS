@@ -9,7 +9,7 @@ export const preloadExit = () => void load().then((m) => m.warmUp()).catch(() =>
  * Somebody is out: their robot takes the last hit, cannot believe it, and leaves the table under its own
  * little rain cloud. Drawn over the table; taps go through it, so nobody has to wait.
  */
-export function ExitScene({ color, face, title, note, onDone }: { color: string; face: number; title: string; note: string; onDone(): void }) {
+export function ExitScene({ color, avatar, face, title, note, onDone }: { color: string; avatar?: string; face: number; title: string; note: string; onDone(): void }) {
   const host = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
@@ -24,7 +24,7 @@ export function ExitScene({ color, face, title, note, onDone }: { color: string;
     // never keeps the caption on screen if 3D is slow or missing
     const late = setTimeout(() => !scene && !off && setPlain(true), 2500);
     load()
-      .then((m) => (off ? null : m.Exit.create(host.current!, { color, face, onDone: () => !off && done.current() })))
+      .then((m) => (off ? null : m.Exit.create(host.current!, { color, avatar, face, onDone: () => !off && done.current() })))
       .then((s) => {
         if (off) s?.dispose();
         else scene = s;
