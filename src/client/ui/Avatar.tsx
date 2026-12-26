@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { PublicPlayer } from '../../shared/types';
-import { isAvatar } from '../../shared/avatars';
+import { avatarDef, isAvatar } from '../../shared/avatars';
 import { portrait } from './portraits';
 
 export const AVATAR_COLORS = ['#e8b64a', '#4fb3e8', '#5ccf8f', '#e86f6f', '#b48cff', '#ff9f5a', '#4fd1c5', '#f06fb4', '#9fb34f', '#8a9bff'];
@@ -20,7 +20,7 @@ export function Avatar({ name, color, size = 36 }: { name: string; color: number
   const face = useContext(Faces).get(color);
   if (face)
     return (
-      <span className="avatar avatar-face" style={{ width: size, height: size, ['--c' as any]: c }} data-face={face} aria-hidden>
+      <span className="avatar avatar-face" style={{ width: size, height: size, ['--c' as any]: c }} data-face={avatarDef(face)!.id} aria-hidden>
         <img src={portrait(face)} alt="" draggable={false} />
       </span>
     );

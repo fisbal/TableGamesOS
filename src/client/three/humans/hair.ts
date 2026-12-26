@@ -157,6 +157,45 @@ function bun(at: V, r: number, color: string, tip: string, seed: number) {
   return geos;
 }
 
+/** Tight curls: small rings of hair in a soft round cloud, `far` metres off the skull. */
+function coils(far: number, color: string, seed: number, band: boolean) {
+  const rnd = seeded(seed), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], M = 9;
+  const c0 = new THREE.Color(color), c = new THREE.Color(), at = v3(), n = v3(), m = v3();
+  for (let i = 0; i < 2600; i++) {
+    const y = 1 - (((i * 0.7548776662) % 1) * 1.62), a = ((i * 0.569840291) % 1) * Math.PI * 2, s = Math.sqrt(Math.max(0, 1 - y * y)), out = v3(Math.sin(a) * s, y, Math.cos(a) * s);
+    // the hairline: above the forehead, in front of the ears, down to the nape
+    const line = mix(mix(-0.012, 0.056, smooth(clamp((out.z - 0.3) / 0.35))), -0.1, smooth(clamp((-out.z - 0.05) / 0.5))), h = out.y * SKULL.ry - line;
+    if (h < 0) continue;
+    // room for a headband
+    if (band && out.z > 0.25 && out.y * SKULL.ry < 0.064) continue;
+    const grown = smooth(clamp(h / 0.035)), deep = rnd() ** 2, off = 0.006 + far * (0.25 + 0.75 * grown) * (1 - 0.4 * deep) + (rnd() - 0.5) * 0.006;
+    at.set(out.x * (SKULL.rx + off), SKULL.y + out.y * (SKULL.ry + off), SKULL.z + out.z * (SKULL.rz + off));
+    const ax = v3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).addScaledVector(out, 0.5).normalize(), u = v3(0.3, 1, 0.2).cross(ax).normalize(), w = v3().crossVectors(ax, u);
+    const R = (0.0068 + rnd() * 0.0045) * (0.65 + 0.35 * grown), half = R * 0.42, ph = rnd() * 6.28, base = pos.length / 3, shade = (0.62 + rnd() * 0.5) * (1 - 0.45 * deep), turn = 5 + rnd() * 2;
+    for (let j = 0; j <= M; j++) {
+      const t = ph + (j / M) * turn, drift = (j / M - 0.5) * R * 1.5;
+      n.copy(u).multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t));
+      c.copy(c0).multiplyScalar(shade * (0.8 + 0.35 * clamp(n.dot(out) + 0.4)));
+      for (const e of [-1, 1]) {
+        m.copy(at).addScaledVector(n, R).addScaledVector(ax, drift + e * half);
+        pos.push(m.x, m.y, m.z);
+        m.copy(out).addScaledVector(n, 0.8).addScaledVector(ax, e * 0.4).normalize();
+        nor.push(m.x, m.y, m.z);
+        uv.push(0.5 + e * 0.32, 0.95 - (j / M) * 0.5);
+        col.push(c.r, c.g, c.b);
+      }
+      if (j < M) { const o = base + j * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  return g;
+}
+
 /** What a ready-made haircut does not have: buns, a fringe, a mohawk. */
 export function extraHair(p: Person): THREE.Object3D[] {
   const c = p.hair, t = p.hairTip ?? c, Y = SKULL.y, geos: THREE.BufferGeometry[] = [];
@@ -167,6 +206,7 @@ export function extraHair(p: Person): THREE.Object3D[] {
       case 'topbun': geos.push(...bun(v3(0, Y + 0.15, -0.05), 0.05, c, t, 6)); break;
       case 'buns': for (const s of [-1, 1]) geos.push(...bun(v3(s * 0.07, Y + 0.116, -0.025), 0.044, c, t, 9 + s)); break;
       case 'fringe': grow({ n: 1000, length: 0.088, width: 0.0065, comb: (r, o) => v3(r.x * 5 + 0.12, -0.2, 1).addScaledVector(o, 0.35), hug: true, lift: 0.012, gravity: 10, front: 0.07, side: 0.2, back: 0.2, steps: 10 }, 13, c, c); break;
+      case 'curls': geos.push(coils(((p.puff ?? 1) - 1) * 0.13 + 0.026, c, 31, p.with!.includes('band'))); break;
       case 'mohawk': grow({ n: 750, length: 0.085, width: 0.008, comb: (_r, o, q) => v3((q() - 0.5) * 0.18, 0.35, -0.12).addScaledVector(o, 1), lift: 0, gravity: 0, front: 0.066, side: 0.0, back: -0.05, steps: 8, size: (r, q) => (Math.abs(r.x) < 0.017 ? 0.75 + q() * 0.4 : 0.001) }, 23); break;
     }
   if (!geos.length) return [];
@@ -188,12 +228,14 @@ export function hairMesh(from: NonNullable<Looks['hair']>, head: Float32Array, p
     const q = [0, 0, 0];
     for (let j = 0; j < 3; j++) { for (let m = 0; m < 3; m++) q[j]! += (head[ref[i * 3 + m]! * 3 + j]! * w[i * 3 + m]!) / 8000; q[j]! += off[i * 3 + j]! * k; }
     p.set(...place(q[0]!, q[1]!, q[2]!));
-    if (who.puff) { const m = v3(0, SKULL.y + 0.02, SKULL.z - 0.01); p.sub(m).multiplyScalar(mix(1, who.puff, smooth(clamp((0.1 - p.z) / 0.06)) * 0.75 + 0.25)).add(m); }
+    const cloud = who.with?.includes('curls');
+    if (cloud) { const m = v3(0, SKULL.y, SKULL.z), r = Math.hypot((p.x - m.x) / SKULL.rx, (p.y - m.y) / SKULL.ry, (p.z - m.z) / SKULL.rz); if (r > 1.03) p.sub(m).multiplyScalar(1.03 / r).add(m); }
+    else if (who.puff) { const m = v3(0, SKULL.y + 0.02, SKULL.z - 0.01); p.sub(m).multiplyScalar(mix(1, who.puff, smooth(clamp((0.1 - p.z) / 0.06)) * 0.75 + 0.25)).add(m); }
     // shorter or longer than drawn, measured from the chin's height
     if (who.length !== undefined && p.y < 1.64) p.y = 1.64 - (1.64 - p.y) * who.length;
     if (p.y < 1.56) outside(p, 0.012);
     p.toArray(pos, i * 3);
-    c.copy(a).lerp(b, smooth(clamp((1.66 - p.y) / 0.22))).toArray(col, i * 3);
+    c.copy(a).lerp(b, smooth(clamp((1.66 - p.y) / 0.22))).multiplyScalar(cloud ? 0.45 : 1).toArray(col, i * 3);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));

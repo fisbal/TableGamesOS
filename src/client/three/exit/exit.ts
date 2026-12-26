@@ -9,10 +9,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { canvas, disposeTree, enamel, metal, mix, outBack, outCubic, smooth, span, texture } from '../podium/kit';
 import { loadRobot, Robot } from '../podium/robot';
 import { Android } from '../avatars/android';
+import type { Human } from '../humans/human';
+import { humanFor, warmHumans } from '../humans/load';
 import { avatarDef } from '../../../shared/avatars';
 import { Beam, Sparks } from '../podium/stage';
 
-export const warmUp = () => loadRobot();
+export const warmUp = () => Promise.all([loadRobot(), warmHumans()]);
 export interface ExitOptions {
   /** the player's colour, for the joints and the shield */
   color: string;
@@ -24,9 +26,9 @@ export interface ExitOptions {
 }
 
 /** Who walks off: the only place where the character is made. It must be 1.8 m tall, facing +z. */
-export const buildFigure = (gltf: Awaited<ReturnType<typeof loadRobot>>, color: string, avatar?: string): Robot => {
+export const buildFigure = (gltf: Awaited<ReturnType<typeof loadRobot>>, color: string, avatar?: string, human?: Human): Robot => {
   const def = avatarDef(avatar);
-  return def ? new Android(gltf, def) : new Robot(gltf, color, Math.random() * 3);
+  return def ? new Android(gltf, def, human) : new Robot(gltf, color, Math.random() * 3);
 };
 
 const HIT = 0.95, GRIEF = 1.45, SLUMP = 3.05, TURN = 3.4, WALK = 3.85, END = 6.4;
@@ -104,10 +106,11 @@ export class Exit {
   private tmp = V();
 
   static async create(host: HTMLElement, o: ExitOptions) {
-    return new Exit(host, o, await loadRobot());
+    const [gltf, human] = await Promise.all([loadRobot(), humanFor(o.avatar)]);
+    return new Exit(host, o, gltf, human);
   }
 
-  private constructor(private host: HTMLElement, private o: ExitOptions, gltf: Awaited<ReturnType<typeof loadRobot>>) {
+  private constructor(private host: HTMLElement, private o: ExitOptions, gltf: Awaited<ReturnType<typeof loadRobot>>, human?: Human) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     this.renderer.setClearColor(0, 0);
@@ -140,7 +143,7 @@ export class Exit {
     glow(this.sparks.points.material as THREE.Material);
     s.add(this.beam.mesh, this.sparks.points);
 
-    this.bot = buildFigure(gltf, o.color, o.avatar);
+    this.bot = buildFigure(gltf, o.color, o.avatar, human);
     s.add(this.bot.root);
 
     // the shield, whole, and the pieces it will break into

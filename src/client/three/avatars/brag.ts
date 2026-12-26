@@ -7,15 +7,15 @@ import { clamp, mix, outBack, outCubic, seeded, smooth, span } from '../podium/k
 import { loadRobot } from '../podium/robot';
 import { Android } from './android';
 import type { Human } from '../humans/human';
-import type { AvatarDef } from '../../../shared/avatars';
+import { humanFor, warmHumans } from '../humans/load';
+import { avatarDef, type AvatarDef } from '../../../shared/avatars';
 import { STRIDE } from './moves';
 import { litScene, tuned } from './scene';
 
 export type BragBeat = 'walk' | 'say' | 'kiss' | 'party' | 'run' | 'gone';
 export interface BragOptions {
-  avatar: AvatarDef;
-  /** a human head for it */
-  human?: Human;
+  /** the android, with its skin colour: "stella" or "stella-5" */
+  avatar: string;
   /** the side it comes from: -1 left, 1 right */
   from: -1 | 1;
   onBeat(b: BragBeat): void;
@@ -54,7 +54,7 @@ const star = () => pic((g) => {
   g.fill();
 });
 
-export const warmAvatars = () => loadRobot();
+export const warmAvatars = () => Promise.all([loadRobot(), warmHumans()]);
 
 export class Brag {
   private r: THREE.WebGLRenderer;
@@ -81,28 +81,30 @@ export class Brag {
   private ro: ResizeObserver;
   private tmp = new THREE.Vector3();
   private readonly turn: number;
+  private readonly def: AvatarDef;
 
   static async create(host: HTMLElement, o: BragOptions) {
-    const gltf = await loadRobot();
-    const b = new Brag(host, o, gltf);
+    const [gltf, human] = await Promise.all([loadRobot(), humanFor(o.avatar)]);
+    const b = new Brag(host, o, gltf, human);
     await b.r.compileAsync(b.scene, b.cam).catch(() => {});
     b.go();
     return b;
   }
 
-  private constructor(private host: HTMLElement, private o: BragOptions, gltf: Awaited<ReturnType<typeof loadRobot>>) {
+  private constructor(private host: HTMLElement, private o: BragOptions, gltf: Awaited<ReturnType<typeof loadRobot>>, human?: Human) {
+    this.def = avatarDef(o.avatar)!;
     this.r = tuned(new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }));
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.r.setClearColor(0, 0);
     host.appendChild(this.r.domElement);
-    const { scene, key } = litScene(this.r, 1024, !!o.human);
+    const { scene, key } = litScene(this.r, 1024, !!human);
     this.scene = scene;
     this.key = key;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 6), new THREE.ShadowMaterial({ opacity: 0.42 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
-    this.who = new Android(gltf, o.avatar, o.human);
+    this.who = new Android(gltf, this.def, human);
     this.who.root.position.x = -50;
     scene.add(this.who.root);
     this.turn = o.from;
@@ -172,7 +174,7 @@ export class Brag {
   }
 
   private act(dt: number) {
-    const { t, T, who, turn } = this, d = this.o.avatar, sw = d.swagger;
+    const { t, T, who, turn } = this, d = this.def, sw = d.swagger;
     const root = who.root;
     const inK = 1 - smooth(span(t, T.say - 0.28, T.say + 0.12));
     const runK = smooth(span(t, T.run + 0.02, T.run + 0.24));

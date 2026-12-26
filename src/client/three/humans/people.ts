@@ -28,7 +28,7 @@ export interface Person {
   puff?: number;
   /** what hangs below the chin: 1 = as drawn, 0 = nothing */
   length?: number;
-  with?: ('topknot' | 'topbun' | 'buns' | 'fringe' | 'mohawk')[];
+  with?: ('topknot' | 'topbun' | 'buns' | 'fringe' | 'mohawk' | 'curls' | 'band')[];
   hair: string;
   hairTip?: string;
   /** skin picture for light skin */
@@ -58,7 +58,7 @@ const PEOPLE: Record<string, Recipe> = {
   },
   maya: {
     ...her, mix: [0.8, 0, 0.2], shape: { 'head-oval': 0.4, 'eye-scale-incr': 0.65, 'cheek-bones-incr': 0.45, 'nose-width1-decr': 0.25, 'chin-width-decr': 0.2, 'nose-scale-horiz-decr': 0.3 },
-    lips: '#b03040', eyes: '#7a4a20', brow: { n: 1, color: '#1d120d', thick: 1 }, shadow: '#b06a2a', locks: 'afro01', puff: 1.3, hair: '#3a2014',
+    lips: '#b03040', eyes: '#7a4a20', brow: { n: 1, color: '#1d120d', thick: 1 }, shadow: '#b06a2a', locks: 'afro01', with: ['curls', 'band'], puff: 1.3, hair: '#3a2014',
   },
   coco: {
     ...her, mix: [0.1, 0.1, 0.8], shape: { 'head-oval': 0.6, 'eye-scale-incr': 0.6, 'cheek-bones-incr': 0.7, 'eye-corner2-up': 0.35, 'neck-scale-vert-incr': 0.3, 'nose-scale-horiz-decr': 0.35, 'mouth-upperlip-volume-incr': 0.45, 'mouth-lowerlip-volume-incr': 0.4 },
@@ -94,7 +94,7 @@ const PEOPLE: Record<string, Recipe> = {
   },
   ziggy: {
     ...him, mix: [0.9, 0, 0.1], shape: { 'head-oval': 0.4, 'cheek-bones-incr': 0.4, 'nose-scale-horiz-decr': 0.2, 'eye-scale-incr': 0.5, 'chin-prominent-incr': 0.2 },
-    lips: '#8d4a40', eyes: '#5a3418', brow: { n: 12, color: '#150c08', thick: 1.2 }, stubble: 0.3, beard: 'moustache', locks: 'afro01', puff: 1.16, hair: '#2c1810', without: ['shades'],
+    lips: '#8d4a40', eyes: '#5a3418', brow: { n: 12, color: '#150c08', thick: 1.2 }, stubble: 0.3, beard: 'moustache', locks: 'afro01', with: ['curls'], puff: 1.16, hair: '#2c1810', without: ['shades'],
   },
   turbo: {
     ...him, mix: [0, 0.35, 0.65], shape: { 'head-invertedtriangular': 0.4, 'chin-width-incr': 0.15, 'cheek-bones-incr': 0.5, 'eye-scale-incr': 0.55, 'nose-scale-horiz-decr': 0.2 },
@@ -110,7 +110,7 @@ const PEOPLE: Record<string, Recipe> = {
   },
   milo: {
     ...him, mix: [0.45, 0, 0.55], shape: { 'head-round': 0.35, 'eye-scale-incr': 0.65, 'nose-point-up': 0.2, 'ear-wing-incr': 0.3, 'mouth-lowerlip-volume-incr': 0.2, 'mouth-scale-horiz-incr': 0.2 },
-    blush: 0.45, eyes: '#5a8a3c', brow: { n: 11, color: '#2a1810', thick: 1.1 }, freckles: 0.6, locks: 'afro01', puff: 1.08, face: 'him2', hair: '#4a2c1a',
+    blush: 0.45, eyes: '#5a8a3c', brow: { n: 11, color: '#2a1810', thick: 1.1 }, freckles: 0.6, locks: 'afro01', with: ['curls'], puff: 0.98, face: 'him2', hair: '#4a2c1a',
   },
   marin: {
     ...him, mix: [0, 0, 1], shape: { 'head-square': 0.5, 'chin-width-incr': 0.3, 'nose-volume-incr': 0.2, 'cheek-volume-incr': 0.2, 'eye-scale-incr': 0.4, 'chin-cleft-incr': 0.5 },

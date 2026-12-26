@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { avatarDef } from '../../shared/avatars';
 import { useI18n } from '../i18n';
-import { AvatarPicker } from './AvatarPicker';
+import { AvatarPicker, SkinPicker } from './AvatarPicker';
 import { BragShow, preloadBrag, SpeechButton } from './Brag';
 import { portrait } from './portraits';
 
@@ -51,8 +51,10 @@ function Chooser({ value, name, onPick, onClose }: { value: string; name: string
           <div className="ava-scroll">
             <AvatarPicker value={value} onPick={onPick} />
           </div>
-          <div className="ava-foot">
+          <SkinPicker value={value} onPick={onPick}>
             <SpeechButton />
+          </SkinPicker>
+          <div className="ava-foot">
             <button className="btn btn-ghost" onClick={() => setShow((n) => n + 1)} data-testid="avatar-try">
               ▶ {t('ava.try')}
             </button>

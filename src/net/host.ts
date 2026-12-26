@@ -7,7 +7,7 @@ import type { ChatMsg, ClientMsg, HostMsg, PublicPlayer, RoomSnapshot, RoomStatu
 import { CLIP_MAX_MS, CLIP_PART, CLIP_PARTS, MAX_PLAYERS } from '../shared/types';
 import { GAMES } from '../games/registry';
 import { BRAGS, type Memo } from '../games/brag';
-import { AVATARS, isAvatar } from '../shared/avatars';
+import { AVATARS, avatarDef, isAvatar } from '../shared/avatars';
 
 export interface HostPlayer extends PublicPlayer {
   token: string;
@@ -423,7 +423,7 @@ export class RoomHost {
 
   /** An android nobody has yet, for robots and for guests who did not choose. */
   private freeAvatar(players: PublicPlayer[]): string {
-    const used = new Set(players.map((p) => p.avatar));
+    const used = new Set(players.map((p) => avatarDef(p.avatar)?.id));
     const free = AVATARS.filter((a) => !used.has(a.id));
     // not drawn from the game's own rng, which only deals cards
     return free[Math.floor(Math.random() * free.length)]!.id;

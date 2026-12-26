@@ -156,7 +156,15 @@ export class Human {
   /** The face of a chosen android ("stella", or "stella-5" with another skin colour). */
   static async of(word: string): Promise<Human | undefined> {
     const who = personOf(word), she = !!avatarDef(word)?.she;
-    return who && new Human(who, she, await looksFor(who, she));
+    if (!who) return undefined;
+    const looks = await looksFor(who, she);
+    // a third of a second of work or more: faces are made one by one, with room for the page to move in between
+    await new Promise((r) => setTimeout(r, 16));
+    return new Human(who, she, looks);
+  }
+  /** Unpacks what every face shares. */
+  static warm() {
+    headData();
   }
   private teeth!: THREE.Mesh;
   private locks: THREE.Object3D[] = [];
