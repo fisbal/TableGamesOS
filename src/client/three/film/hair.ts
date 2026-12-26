@@ -97,7 +97,11 @@ export class Hair {
 
 type Style = (h: Hair) => void;
 const wob = (i: number, k = 1) => Math.sin(i * 12.9898 * k) * 0.5 + Math.sin(i * 4.7 * k + 1) * 0.5;
+const LOW: Line = [[0, 0.84], [0.45, 0.86], [0.72, 0.78], [0.98, 0.5], [1.1, 0.12], [1.22, -0.12], [1.42, -0.1], [1.52, 0.16], [1.78, 0.12], [2.0, -0.35], [2.35, -0.72], [3.15, -0.78]];
 export const STYLES: Record<string, Style> = {
+  none() {},
+  crop(h) { h.cap(LOW, () => 0.07, () => 0.9, 0.07); },
+  afro(h) { h.cap(LOW, (a, y) => 0.55 + 0.035 * Math.sin(a * 23) * Math.sin(y * 21), () => 0.95, 0.5); },
   /** Short sides, a thick top brushed up and back. */
   quiff(h) {
     h.cap([[0, 0.86], [0.45, 0.88], [0.72, 0.8], [0.98, 0.5], [1.1, 0.12], [1.22, -0.12], [1.42, -0.1], [1.52, 0.16], [1.78, 0.12], [2.0, -0.35], [2.35, -0.72], [3.15, -0.78]],

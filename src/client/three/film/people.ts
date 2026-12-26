@@ -15,10 +15,18 @@ export const FILM: Record<string, Film> = {
   },
   her: {
     shape: { skull: 0.95, cheek: 0.87, jaw: 0.64, chin: 0.25, long: 1.2, nose: { w: 0.5, h: 0.56, out: -0.01, y: -0.26 }, eye: 1.2, apart: 0.425, slant: 0.2, lips: 0.85, mouth: 0.76, my: -0.67, ear: 0.82 },
-    tones: { skin: '#f5c4ab', blush: 0.9, lips: '#d8757a', lipstick: 0.55, iris: '#3f8f7a', brow: '#5a2f1c', browThick: 0.55, browArch: 0.12, lashes: 0.7, shadow: '#c98066' },
-    hair: ['waves', '#7a3b24'], build: { chest: 0.13, waist: 0.108, hip: 0.146, neck: 0.042, bust: 1, arm: 0.034, leg: 0.074, hand: 0.92 }, wear: { top: 'rollneck', color: '#93304f', legs: '#39405a', shoes: '#c98a1e', suit: 'heart' },
+    tones: { skin: '#f5c4ab', blush: 0.9, lips: '#d8757a', lipstick: 0.55, iris: '#6b4226', brow: '#5a2f1c', browThick: 0.55, browArch: 0.12, lashes: 0.7, shadow: '#c98066' },
+    hair: ['waves', '#4a2a1e'], build: { chest: 0.13, waist: 0.108, hip: 0.146, neck: 0.042, bust: 1, arm: 0.034, leg: 0.074, hand: 0.92 }, wear: { top: 'rollneck', color: '#93304f', legs: '#39405a', shoes: '#c98a1e', suit: 'heart' },
   },
 };
+const as = (f: Film, tones: Partial<Tones>, hair: Film['hair'], color: string, glasses?: string): Film => ({ ...f, tones: { ...f.tones, ...tones }, hair, glasses, wear: { ...f.wear, color } });
+Object.assign(FILM, {
+  w4: as(FILM.her!, { skin: '#7a4630', lips: '#a04a48', brow: '#1c1210' }, ['afro', '#2a1a14'], '#e0a42a'),
+  w10: as(FILM.her!, { skin: '#c98d66', lips: '#c0263a', lipstick: 1, brow: '#2a1812' }, ['waves', '#33201a'], '#157a55'),
+  m4: as(FILM.him!, { skin: '#7a4a32', lips: '#8a4a40', brow: '#17100e' }, ['crop', '#1a1412'], '#cf962a'),
+  m10: as(FILM.him!, { skin: '#613a29', lips: '#7a4038', brow: '#140e0c' }, ['none', '#1a1412'], '#1d1d22'),
+  m6: as(FILM.him!, { skin: '#b57a54', lips: '#9a5548', brow: '#1c1210' }, ['quiff', '#231815'], '#ece6da'),
+});
 const SIZE = 0.118;
 
 function glasses(color: string, h: FilmHead) {
