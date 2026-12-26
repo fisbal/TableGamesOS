@@ -302,7 +302,8 @@ export const klondike: GameModule<KState, KAction, KView> = {
     if (options.deal !== 'any' || level === 'easy') {
       // a gentle deal is one where playing the obvious moves is nearly enough
       const budget = level === 'easy' ? 70 : level === 'expert' ? 600 : 1500;
-      for (let i = 0; i < 80 && !sure; i++) {
+      // about one expert deal in ten passes: 80 shuffles left one game in sixty without a known way to win
+      for (let i = 0; i < 500 && !sure; i++) {
         if (i) cards = shuffle(deck, rng);
         sure = !!solve(start, cards, draw, budget);
       }

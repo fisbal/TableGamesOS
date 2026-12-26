@@ -46,6 +46,10 @@ describe('klondike', () => {
     for (let i = 0; i < 4; i++) won3 += +follow(i + 50, 3);
     expect(won3).toBeGreaterThanOrEqual(3);
   });
+  it('keeps shuffling until an expert deal is known to be winnable', () => {
+    // this one needs more than 80 shuffles
+    expect(klondike.setup(me, { level: 'expert' }, seeded(125)).sure).toBe(true);
+  });
   it('hides face-down cards and undoes', () => {
     const rng = seeded(9);
     const s = klondike.setup(me, { level: 'hard', deal: 'any' }, rng);
