@@ -52,6 +52,28 @@ export interface GameModule<S = any, A = any, V = any> {
   ready?(options: Record<string, string | number>): boolean;
   /** Called when a player leaves for good during a game. */
   onPlayerLeave?(state: S, playerId: string, rng: Rng): S;
+  /** Games played against the clock, where things also happen between the moves. Robots are then moved by `beat`, not by `bot`. */
+  live?: LiveGame<S, A>;
+}
+
+export interface LiveGame<S = any, A = any> {
+  /** The countdown running now. A new key starts a new countdown. */
+  clock(state: S): { key: string; ms: number } | null;
+  /** Called several times a second, `at` ms after the countdown started (it goes on past its end). null = nothing happens. */
+  beat(state: S, at: number, bots: string[], rng: Rng): Beat<S> | null;
+  /** What to pass straight on to the others when this move is too small and frequent for a new picture of the table; null = an ordinary move. */
+  relay(before: S, action: A): unknown | null;
+  /** Everything a device needs to catch up on what was relayed, in parts that fit in one message each. */
+  sync(state: S, what: unknown): unknown[];
+}
+export interface Beat<S = any> {
+  state: S;
+  /** relayed to every device */
+  relay?: unknown[];
+  /** the table changed: everyone gets a new picture of it */
+  changed?: boolean;
+  /** whose move it was, if it was one */
+  by?: string;
 }
 
 /* ---------------- Network protocol ---------------- */
@@ -111,6 +133,8 @@ export interface RoomSnapshot {
   stallMs?: number;
   /** Players removed during this game: boards may still show their name. */
   former?: PublicPlayer[];
+  /** Countdown of a game played against the clock: ms left when sent, out of how many. */
+  clock?: { left: number; of: number } | null;
   /** True when the host's version can carry voice. */
   voice?: boolean;
 }
@@ -149,6 +173,8 @@ export type ClientMsg =
   | { t: 'hello'; name: string; token?: string; avatar?: string }
   | { t: 'avatar'; avatar: string }
   | { t: 'action'; action: unknown }
+  /** live games: send me what I missed */
+  | { t: 'sync'; what: unknown }
   | { t: 'start' }
   /** solo games: start over at once, with these options */
   | { t: 'newDeal'; options?: Record<string, string | number> }
@@ -177,6 +203,8 @@ export type HostMsg =
   | { t: 'react'; from: string; emoji: string; id: number }
   /** a very good move: this player's painted person comes in and shows off */
   | { t: 'brag'; from: string; id: number }
+  /** live games: what happened between two pictures of the table (a line being drawn) */
+  | { t: 'live'; data: unknown }
   | { t: 'rtc'; from: string; data: RtcSignal }
   | { t: 'clipData'; id: string; i: number; n: number; data: string }
   | { t: 'clipGone'; id: string }

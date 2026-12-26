@@ -9,6 +9,7 @@ import { SurpassBoard, SurpassCover } from './surpass/Board';
 import { JokeroBoard, JokeroCover } from './jokero/Board';
 import { FinaloBoard, FinaloCover } from './finalo/Board';
 import { TrentoBoard, TrentoCover } from './trento/Board';
+import { GribouilleBoard, GribouilleCover } from './gribouille/Board';
 import { ChevauxBoard, ChevauxCover } from './chevaux/Board';
 import { LotoBoard, LotoCover } from './loto/Board';
 import { KlondikeBoard, KlondikeCover } from './klondike/Board';
@@ -20,6 +21,8 @@ import { BlocksBoard, BlocksCover } from './blocks/Board';
 export interface BoardProps {
   snap: RoomSnapshot;
   send(msg: ClientMsg): void;
+  /** live games: calls back with what happens between two pictures of the table */
+  live?(fn: (data: unknown) => void): () => void;
   playerName(id: string): string;
   playerColor(id: string): number;
 }
@@ -42,6 +45,7 @@ export const CLIENT_GAMES: ClientGame[] = [
   { id: 'jokero', minPlayers: 2, maxPlayers: 10, minutes: '15–60', accent: '#e0607e', Board: JokeroBoard, Cover: JokeroCover },
   { id: 'finalo', minPlayers: 2, maxPlayers: 10, minutes: '10–25', accent: '#9a7cf5', Board: FinaloBoard, Cover: FinaloCover },
   { id: 'trento', minPlayers: 2, maxPlayers: 10, minutes: '5–20', accent: '#e0482c', Board: TrentoBoard, Cover: TrentoCover },
+  { id: 'gribouille', minPlayers: 2, maxPlayers: 10, minutes: '10–30', accent: '#57bdf0', Board: GribouilleBoard, Cover: GribouilleCover },
   { id: 'chevaux', minPlayers: 2, maxPlayers: 10, minutes: '15–45', accent: '#c9772e', Board: ChevauxBoard, Cover: ChevauxCover },
   { id: 'cascade', minPlayers: 2, maxPlayers: 10, minutes: '15–40', accent: '#e8b64a', Board: CascadeBoard, Cover: CascadeCover },
   { id: 'greedy', minPlayers: 1, maxPlayers: 10, minutes: '15–45', accent: '#e86f4a', Board: GreedyBoard, Cover: GreedyCover },

@@ -27,6 +27,12 @@ export function App() {
   const toasts = useToasts();
   const push = toasts.push;
   const linkRef = useRef<RoomLink | null>(null);
+  // small, frequent news of a live game (a line being drawn) goes straight to its board
+  const liveRef = useRef(new Set<(data: unknown) => void>());
+  const live = useCallback((fn: (data: unknown) => void) => {
+    liveRef.current.add(fn);
+    return () => void liveRef.current.delete(fn);
+  }, []);
   const [chatOpen, setChatOpen] = useState(false);
   const [floats, setFloats] = useState<{ id: number; from: string; emoji: string }[]>([]);
   const onReact = useCallback((from: string, emoji: string, id: number) => {
@@ -65,6 +71,7 @@ export function App() {
       onVoice: (m: VoiceMsg) => (m.t === 'rtc' ? voiceRef.current?.live.signal(m.from, m.data) : voiceRef.current?.clips.take(m)),
       onReact,
       onBrag,
+      onLive: (data: unknown) => liveRef.current.forEach((f) => f(data)),
       onError: (key: string) => push(key),
       onStatus: (s: LinkStatus) => setStatus(s),
       onClosed: (reason: string) => {
@@ -237,7 +244,7 @@ export function App() {
   } else if (snap.status === 'lobby') {
     screen = <Lobby snap={snap} link={link} onLeave={requestLeave} />;
   } else {
-    screen = <GameScreen snap={snap} link={link} onLeave={requestLeave} />;
+    screen = <GameScreen snap={snap} link={link} live={live} onLeave={requestLeave} />;
   }
 
   return (

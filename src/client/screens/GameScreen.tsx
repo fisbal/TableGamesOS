@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { RoomSnapshot } from '../../shared/types';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ClientMsg, RoomSnapshot } from '../../shared/types';
 import type { RoomLink } from '../../net/peer';
-import { clientGame } from '../games/registry';
+import { clientGame, type BoardProps } from '../games/registry';
 import { useI18n } from '../i18n';
 import { Brand } from '../ui/Brand';
 import { LangSwitch } from '../ui/LangSwitch';
@@ -12,22 +12,23 @@ import { EndStage, preloadPodium } from '../ui/Podium';
 import { placeEmoji, ranking } from '../ui/ranking';
 import { IdleNudge, PlayersPanel, VoteBanner } from '../ui/Vote';
 
-export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void }) {
+export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; link: RoomLink; live: BoardProps['live']; onLeave(): void }) {
   const { t } = useI18n();
   const [rules, setRules] = useState(false);
   const [people, setPeople] = useState(false);
   const [peek, setPeek] = useState(false);
   // the winners' show plays once, for those who saw the game end (not after a reload)
-  const [live, setLive] = useState(false);
+  const [saw, setSaw] = useState(false);
   useEffect(() => {
     if (snap.status === 'ended') return;
     setPeek(false);
-    setLive(true);
+    setSaw(true);
     const id = setTimeout(preloadPodium, 4000);
     return () => clearTimeout(id);
   }, [snap.status]);
+  const send = useCallback((m: ClientMsg) => link.send(m), [link]);
   const onPeek = () => {
-    setLive(false);
+    setSaw(false);
     setPeek(true);
   };
   const endReason = (snap.view as { end?: { reason?: string } } | null)?.end?.reason;
@@ -78,7 +79,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
       </header>
 
       <main className="felt">
-        <cg.Board snap={boardSnap} send={(m) => link.send(m)} playerName={name} playerColor={color} />
+        <cg.Board snap={boardSnap} send={send} live={live} playerName={name} playerColor={color} />
       </main>
 
       {snap.status === 'ended' && peek && (
@@ -88,9 +89,9 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
       )}
       {snap.status === 'ended' && !peek &&
         (cg.solo ? (
-          <SoloEnd snap={snap} live={live} send={(m) => link.send(m)} onPeek={onPeek} />
+          <SoloEnd snap={snap} live={saw} send={(m) => link.send(m)} onPeek={onPeek} />
         ) : (
-          <EndStage live={live} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: snap.you, entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
+          <EndStage live={saw} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: snap.you, entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
             <div className="modal end" role="dialog" aria-modal data-testid="end">
               {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
               <h2 className="end-title">{winners.length === 0 ? t('end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
@@ -115,7 +116,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
                   </button>
                 )}
                 <button className="btn btn-ghost" onClick={onPeek} data-testid="peek">
-                  {t('end.seeBoard')}
+                  {t(snap.gameId === 'gribouille' ? 'gribouille.album.see' : 'end.seeBoard')}
                 </button>
               </div>
             </div>

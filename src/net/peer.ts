@@ -21,6 +21,8 @@ export interface LinkEvents {
   onReact?(from: string, emoji: string, id: number): void;
   /** a player shows off */
   onBrag?(from: string, id: number): void;
+  /** live games: a line being drawn */
+  onLive?(data: unknown): void;
   /** Voice: call set-up from another player, or the sound of a voice message. */
   onVoice?(msg: VoiceMsg): void;
 }
@@ -180,6 +182,7 @@ export function hostRoom(
         else if (msg.t === 'error') ev.onError(msg.key);
         else if (msg.t === 'react') ev.onReact?.(msg.from, msg.emoji, msg.id);
         else if (msg.t === 'brag') ev.onBrag?.(msg.from, msg.id);
+        else if (msg.t === 'live') ev.onLive?.(msg.data);
         else if (msg.t === 'rtc' || msg.t === 'clipData' || msg.t === 'clipGone') ev.onVoice?.(msg);
       });
       return;
@@ -301,6 +304,7 @@ export function hostRoom(
     send: (msg) => host.handle(host.hostId, msg),
     close() {
       closed = true;
+      host.stop();
       document.removeEventListener('visibilitychange', onVisible);
       for (const c of conns.values()) {
         try {
@@ -389,6 +393,9 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string }, 
           break;
         case 'brag':
           ev.onBrag?.(msg.from, msg.id);
+          break;
+        case 'live':
+          ev.onLive?.(msg.data);
           break;
         case 'rtc':
         case 'clipData':

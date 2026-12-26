@@ -1,0 +1,4 @@
+/* a shared page may not save files: the app keeps this button */
+.gr-photo-row .btn-gold {
+  display: none;
+}

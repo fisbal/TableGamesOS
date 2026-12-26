@@ -8,6 +8,7 @@ import { surpass } from './surpass/logic';
 import { jokero } from './jokero/logic';
 import { finalo } from './finalo/logic';
 import { trento } from './trento/logic';
+import { gribouille } from './gribouille/logic';
 import { chevaux } from './chevaux/logic';
 import { loto } from './loto/logic';
 import { klondike } from './klondike/logic';
@@ -27,6 +28,7 @@ export const GAMES: Record<string, GameModule> = {
   [jokero.id]: jokero,
   [finalo.id]: finalo,
   [trento.id]: trento,
+  [gribouille.id]: gribouille,
   [chevaux.id]: chevaux,
   [loto.id]: loto,
   [klondike.id]: klondike,

@@ -7,6 +7,7 @@ import { surpassStrings } from './surpass/strings';
 import { jokeroStrings } from './jokero/strings';
 import { finaloStrings } from './finalo/strings';
 import { trentoStrings } from './trento/strings';
+import { gribouilleStrings } from './gribouille/strings';
 import { chevauxStrings } from './chevaux/strings';
 import { lotoStrings } from './loto/strings';
 import { klondikeStrings } from './klondike/strings';
@@ -26,6 +27,7 @@ export const GAME_STRINGS: Record<string, { en: Record<string, string>; fr: Reco
   jokero: jokeroStrings,
   finalo: finaloStrings,
   trento: trentoStrings,
+  gribouille: gribouilleStrings,
   chevaux: chevauxStrings,
   loto: lotoStrings,
   klondike: klondikeStrings,

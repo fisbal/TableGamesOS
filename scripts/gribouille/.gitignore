@@ -1,0 +1,6 @@
+raw/
+*.npz
+*.pkl
+*.so
+cats.json
+picked.json

@@ -56,6 +56,11 @@
 - Long rows of cards must fit the narrowest phone: use `useFan` (`src/client/games/surpass/Board.tsx`), never a fixed overlap. One row that is too wide shrinks the whole
   page on a phone. The host's line to the signalling server (`src/net/peer.ts`): reconnect it, never destroy it (that cuts the guests), and keep its token (`tgos.line.<code>`), or the
   server refuses the code for 90 s. "Connection lost" shows only when it matters: guests, lobby, or a player away; never against robots. Live check: `scripts/check-line.mjs`.
+- Gribouille (drawing and guessing, `src/games/gribouille/`): the first game against the clock. `GameModule.live` (`clock`, `beat`, `relay`, `sync`) lets the host move time on and pass small, frequent
+  news (`{t:'live'}`: a line being drawn) without a new picture of the table; its robots move in `beat`, not in `bot`. Everybody plays in their own language: a word is one line of `words.ts`, French and English.
+  A drawing is a list of orders (`ink.ts`), painted on a sheet of fixed size (`painter.ts`) so that filling gives the same picture on every device. Robots draw people's drawings from
+  Google's "Quick, Draw!" (CC BY 4.0, credited in the rules) and recognise drawings with a small network: `public/ink/`, rebuilt with `scripts/gribouille/` after adding a word with a Quick, Draw! category.
+  The network never sees the answer; keep it so. Live check: `scripts/check-gribouille.mjs` (ONLY=trio|robots|small).
 - Loto (`src/games/loto/`, `src/client/games/loto/`): traditional 90-number game, no money or bets. Everybody plays at once: the host's device draws at the pace chosen
   (`useCaller` in `Board.tsx`; the first player in `setup` is the host), and waits until the robots have looked at their cards. `activePlayers` lists those who still have to look, then the one
   who draws. Players who shout on the same number share the prize; the next `draw` closes it. Robots differ by how often they miss a number (`EYES`). Bag, barrels and tokens are ray traced by

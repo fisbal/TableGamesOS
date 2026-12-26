@@ -136,7 +136,8 @@ describe('vote to remove a player', () => {
   });
 
   // Every family game must carry on, to a proper end, without the removed player.
-  const games = Object.values(GAMES).filter((g) => !g.solo && g.bot && g.id !== 'lettra' && g.maxPlayers >= 4);
+  // (Games against the clock have the same test in their own folder.)
+  const games = Object.values(GAMES).filter((g) => !g.solo && g.bot && !g.live && g.id !== 'lettra' && g.maxPlayers >= 4);
   for (const g of games) {
     for (const n of [3, 4, Math.min(10, g.maxPlayers)]) {
       it(`${g.id}, ${n} players: goes on after removing whoever is to play`, () => {
