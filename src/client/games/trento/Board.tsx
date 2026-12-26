@@ -165,6 +165,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         end += e.k === 'guard' || e.die ? 1000 : 150;
         later(end, () => {
           wave(boxOf(seat(e.who)), '#ffd75a', 2, 0);
+          slam('🛡️', boxOf(seat(e.who)), '#c9962a');
+          if (e.k === 'block') shake(el, 0.9);
           burst(boxOf(seat(e.who)), TIER_SPARKS[5]!, 50, 1.4);
           tell(t('trento.say.' + e.k + (e.k === 'block' && e.die ? 'Die' : ''), { name: name(e.who) }), 'gold');
         });
