@@ -51,7 +51,12 @@ export const trentoStrings = {
     'say.guard': '{name} gets a block! 🛡️',
     'say.block': '{name} blocks the attack! 🛡️',
     'say.blockDie': '{name} blocks the extra die! 🛡️',
-    block: 'Has a block: it stops the next attack or extra die',
+    askHit: '{name} hits you for {n}. Use your block?',
+    askDie: '{name} wins an extra die. Stop it with your block?',
+    askThem: 'Will {name} block?',
+    blockUse: 'Block!',
+    blockKeep: 'Keep it for later',
+    block: 'Has a block: it can stop an attack or an extra die, once',
     exit: '{name} is out!',
     'exit.you': 'You are out!',
     'exit.place': '{n} place',
@@ -70,7 +75,7 @@ export const trentoStrings = {
       'Exactly 30 — you are safe, and the next player plays.\n' +
       'Over 30 — you attack with what is above 30. With 34, you attack with 4s.\n' +
       'The attack — choose a player and roll all six dice. Each die showing your number takes that many points from them. Set those dice aside and roll the others again, until a roll has none. If all six hit, they all come back!\n' +
-      'Your dice — they start white and change when you play well: coloured, ice, fire, light, then gold. Reaching 30, hitting and knocking players out move them on. Once golden, luck sometimes adds a die to your attack; when two players have gold it can also give a block, which stops the next attack on you or the next extra die of another player.\n' +
+      'Your dice — they start white and change when you play well: coloured, ice, fire, light, then gold. Reaching 30, hitting and knocking players out move them on. Once golden, luck sometimes adds a die to your attack; when two players have gold it can also give a block. It works once, against an attack on you or the extra die of another player: you are asked each time, and you choose when to use it.\n' +
       'The end — the last player standing wins. The host can choose a game of 5 or 10 rounds instead: the most points wins.\n' +
       'Options — the attacker chooses the target, or always hits the next player; start with 20, 30 or 50 points.',
   },
@@ -126,7 +131,12 @@ export const trentoStrings = {
     'say.guard': '{name} reçoit un blocage ! 🛡️',
     'say.block': '{name} bloque l’attaque ! 🛡️',
     'say.blockDie': '{name} bloque le dé de plus ! 🛡️',
-    block: 'A un blocage : il arrête la prochaine attaque ou le prochain dé de plus',
+    askHit: '{name} va vous enlever {n}. Utiliser votre blocage ?',
+    askDie: '{name} gagne un dé de plus. L’arrêter avec votre blocage ?',
+    askThem: 'Blocage de {name} ou pas ?',
+    blockUse: 'Bloquer !',
+    blockKeep: 'Le garder pour plus tard',
+    block: 'A un blocage : il peut arrêter une attaque ou un dé de plus, une seule fois',
     exit: '{name} est éliminé !',
     'exit.you': 'Vous êtes éliminé !',
     'exit.place': '{n} place',
@@ -145,7 +155,7 @@ export const trentoStrings = {
       '30 pile — vous êtes à l’abri, et c’est au suivant.\n' +
       'Plus de 30 — vous attaquez avec ce qui dépasse 30. Avec 34, vous attaquez avec des 4.\n' +
       'L’attaque — choisissez un joueur et lancez les six dés. Chaque dé qui montre votre nombre lui enlève autant de points. Mettez ces dés de côté et relancez les autres, jusqu’à un lancer qui n’en donne aucun. Si les six touchent, ils reviennent tous !\n' +
-      'Vos dés — ils sont blancs au départ et changent quand vous jouez bien : couleur, glace, feu, lumière, puis or. Atteindre 30, toucher et éliminer les font avancer. En or, la chance ajoute parfois un dé à votre attaque ; dès que deux joueurs ont l’or, elle peut aussi donner un blocage, qui arrête la prochaine attaque contre vous ou le prochain dé de plus d’un autre joueur.\n' +
+      'Vos dés — ils sont blancs au départ et changent quand vous jouez bien : couleur, glace, feu, lumière, puis or. Atteindre 30, toucher et éliminer les font avancer. En or, la chance ajoute parfois un dé à votre attaque ; dès que deux joueurs ont l’or, elle peut aussi donner un blocage. Il sert une seule fois, contre une attaque ou contre le dé de plus d’un autre joueur : on vous le demande à chaque fois, et vous choisissez le moment.\n' +
       'La fin — le dernier joueur debout gagne. L’hôte peut aussi choisir une partie en 5 ou 10 tours : le plus de points gagne.\n' +
       'Options — l’attaquant choisit sa cible, ou frappe toujours le joueur suivant ; on commence avec 20, 30 ou 50 points.',
   },

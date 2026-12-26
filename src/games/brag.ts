@@ -70,7 +70,7 @@ export const BRAGS: Record<string, Rule> = {
     return !!m && s.history.length > b.history.length && (m.taken.length >= 3 || m.crowned);
   }),
   /** ten points or more taken in a single attack (somebody knocked out has a scene of their own) */
-  trento: rule<Trento>((s, b) => (s.attack?.dealt ?? 0) >= 10 && (b.attack?.dealt ?? 0) < 10),
+  trento: rule<Trento>((s, b, by) => by === s.players[s.turn]?.id && (s.attack?.dealt ?? 0) >= 10 && (b.attack?.dealt ?? 0) < 10),
 
   /* one-player games */
   klondike: rule<Klondike>((s, b, _by, memo) => suitDone(s.core.found.filter((f) => f.length === 13).length, b.core.found.filter((f) => f.length === 13).length, memo)),

@@ -103,21 +103,51 @@ describe('Trento: dice that change', () => {
     expect(s.attack!.dice).toBe(6);
     expect(charge(golden(3, [0, 1]), 0, 0.9).attack!.dice).toBe(7);
   });
-  it('a block stops an attack that hits, once', () => {
-    let s = charge(start(2));
+  const reply = (s: TState, id: string, use: boolean) => {
+    const r = trento.apply(s, id, { t: 'block', use }, dice());
+    if (!r.ok) throw new Error(r.error);
+    return r.state;
+  };
+  it('a block against an attack: the target sees the hits and decides', () => {
+    const s = charge(start(2));
     s.players[1]!.block = true;
-    const miss = act(s, { t: 'strike' }, dice(1, 1, 1, 1, 1, 1));
-    expect(miss.players[1]!.block).toBe(true);
-    s = act(s, { t: 'strike' }, dice(4, 4, 1, 1, 1, 1));
-    expect(s.players[1]).toMatchObject({ points: 30, block: false });
-    expect(s.turn).toBe(1);
+    // nothing to block after a miss
+    expect(act(s, { t: 'strike' }, dice(1, 1, 1, 1, 1, 1)).players[1]!.block).toBe(true);
+    const hit = act(s, { t: 'strike' }, dice(4, 4, 1, 1, 1, 1));
+    expect(hit).toMatchObject({ phase: 'block', ask: { who: 'p1', what: 'hit', hits: 2 } });
+    expect(hit.players[1]!.points).toBe(30);
+    expect(trento.activePlayers(hit)).toEqual(['p1']);
+    expect(trento.apply(hit, 'p0', { t: 'strike' }, dice()).ok).toBe(false);
+    expect(trento.apply(hit, 'p1', { t: 'roll' }, dice()).ok).toBe(false);
+    const stopped = reply(hit, 'p1', true);
+    expect(stopped.players[1]).toMatchObject({ points: 30, block: false });
+    expect(stopped).toMatchObject({ turn: 1, phase: 'start', ask: null });
+    const kept = reply(hit, 'p1', false);
+    expect(kept.players[1]).toMatchObject({ points: 22, block: true });
+    expect(kept).toMatchObject({ turn: 0, phase: 'attack', ask: null, attack: { dice: 4 } });
   });
-  it('a block stops the extra die of somebody else', () => {
-    const s = golden(3, [0, 1]);
+  it('a block against an extra die: every holder is asked in turn', () => {
+    const s = golden(4, [0, 1]);
+    s.players[1]!.block = s.players[3]!.block = true;
+    const one = charge(s, 0, 0.9);
+    expect(one).toMatchObject({ phase: 'block', ask: { who: 'p1', what: 'die' }, attack: { dice: 6 } });
+    const two = reply(one, 'p1', false);
+    expect(two.ask!.who).toBe('p3');
+    expect(reply(two, 'p3', false)).toMatchObject({ phase: 'attack', attack: { dice: 7 } });
+    const no = reply(two, 'p3', true);
+    expect(no).toMatchObject({ phase: 'attack', attack: { dice: 6 } });
+    expect(no.players[3]!.block).toBe(false);
+    expect(no.players[1]!.block).toBe(true);
+    // somebody leaves while being asked
+    expect(trento.onPlayerLeave!(one, 'p1', () => 0.9).ask!.who).toBe('p3');
+    expect(trento.onPlayerLeave!(two, 'p3', () => 0.9)).toMatchObject({ phase: 'attack', attack: { dice: 7 } });
+    expect(trento.onPlayerLeave!(one, 'p0', () => 0.9)).toMatchObject({ phase: 'start', turn: 1, ask: null });
+  });
+  it('the target leaves while deciding: the attack looks for somebody else', () => {
+    const s = charge(start(3));
     s.players[1]!.block = true;
-    const r = charge(s, 0, 0.9);
-    expect(r.attack!.dice).toBe(6);
-    expect(r.players[1]!.block).toBe(false);
+    const hit = act(s, { t: 'strike', who: 'p1' }, dice(4, 4, 1, 1, 1, 1));
+    expect(trento.onPlayerLeave!(hit, 'p1', () => 0.9)).toMatchObject({ phase: 'attack', ask: null, attack: { who: 'p2' } });
   });
 });
 
@@ -173,7 +203,7 @@ describe('Trento: robots', () => {
         let s = trento.setup(people(n), { ...o, level: (g % 3) + 1 }, rng);
         let moves = 0;
         while (!s.winner) {
-          const id = s.players[s.turn]!.id;
+          const id = trento.activePlayers(s)[0]!;
           expect(s.players[s.turn]!.out).toBe(0);
           const before = JSON.stringify(s);
           const r = trento.apply(s, id, trentoBot(s, id, rng)!, rng);

@@ -47,7 +47,7 @@ async function step(p) {
   const s = await p.evaluate(() => {
     const has = (id) => !!document.querySelector(`[data-testid=${id}]`);
     return {
-      over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('tr-roll'), keep: has('tr-keep'), strike: has('tr-strike'), target: has('tr-target'), exit: has('tr-exit'),
+      over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('tr-roll'), keep: has('tr-keep'), strike: has('tr-strike'), block: has('tr-block'), target: has('tr-target'), exit: has('tr-exit'),
       rolling: !!document.querySelector('.is-rolling'),
       say: document.querySelector('[data-testid=tr-say]')?.className.match(/is-(\w+)/)?.[1],
       dice: [...document.querySelectorAll('button.tr-die')].map((d) => +d.dataset.value),
@@ -58,6 +58,8 @@ async function step(p) {
   if (s.coach) return await shot(p, 'coach'), await tap('[data-testid=coach-next]'), 'ui';
   if (s.exit) return await shot(p, 'exit', 500), 'wait';
   if (s.say && s.say !== 'plain') await shot(p, 'say-' + s.say, 250);
+  // use the block one time out of two
+  if (s.block) return await shot(p, 'block', 300), await tap((count.block ?? 0) % 2 ? '[data-testid=tr-noblock]' : '[data-testid=tr-block]'), 'block';
   if (s.roll) return await shot(p, 'start'), await tap('[data-testid=tr-roll]'), 'roll';
   if (s.target) return await shot(p, 'aim', 300), await tap('[data-testid=tr-target]'), 'strike';
   if (s.strike) return await shot(p, 'attack', 300), await tap('[data-testid=tr-strike]'), 'strike';
