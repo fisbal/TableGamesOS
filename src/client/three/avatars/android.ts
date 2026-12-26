@@ -7,6 +7,8 @@ import { outfit, shapedGeometry, SHAPES, widen } from './body';
 import type { AvatarDef } from '../../../shared/avatars';
 import { Face, type Mood } from './face';
 import type { Human } from '../humans/human';
+import type { FilmPerson } from '../film/people';
+import { tie } from '../film/body';
 import { buildHair, SKULL } from './hair';
 import { buildCape, chestGear, headGear, hipCloth } from './gear';
 import { moves, type MoveName } from './moves';
@@ -17,7 +19,7 @@ const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), rq = new THREE.Qu
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
 
 export class Android extends Robot {
-  face: Face | Human;
+  face: Face | Human | FilmPerson;
   /** extra turns, radians, around the figure's own axes: x forwards, y left, z towards its left */
   sway: Record<'Hips' | 'Spine' | 'Spine1' | 'Neck' | 'Head', THREE.Vector3> = { Hips: new THREE.Vector3(), Spine: new THREE.Vector3(), Spine1: new THREE.Vector3(), Neck: new THREE.Vector3(), Head: new THREE.Vector3() };
   /** bent fingers, 0..1, per hand: index + middle, ring + little, thumb */
@@ -32,7 +34,7 @@ export class Android extends Robot {
   private blinkAt = 1.6;
   private enlarged: THREE.Group;
 
-  constructor(gltf: GLTF, readonly def: AvatarDef, private human?: Human) {
+  constructor(gltf: GLTF, readonly def: AvatarDef, private human?: Human | FilmPerson) {
     super(gltf, def.look.joints, def.pitch * 3);
     const l = human ? { ...def.look, ...human.look(def.look) } : def.look;
     const meshes: THREE.SkinnedMesh[] = [];
@@ -47,6 +49,12 @@ export class Android extends Robot {
       m.material = outfit(l, from === shell ? 'shell' : 'joints', !!human);
       this.mats.push(m.material as THREE.Material);
     });
+    if (human && 'body' in human) {
+      // our own body, clothes and hands instead of the robot's
+      const sk = shell.skeleton, body = meshes.find((m) => m.name === shell.name)!;
+      for (const m of meshes) m.visible = false;
+      for (const m of tie(human.body(), body, new THREE.Matrix4().multiplyMatrices(sk.bones[0]!.matrixWorld, sk.boneInverses[0]!).invert())) { this.own.push(m); }
+    }
     widen((n) => this.bone(n), l.build);
 
     this.face = human ?? new Face(shell, l, def.she);

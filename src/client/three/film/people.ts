@@ -2,19 +2,21 @@
 import * as THREE from 'three';
 import { FilmHead, skinMaterial, type Shape, type Tones } from './head';
 import { Hair, STYLES } from './hair';
-import { neck, pin, rollneck, sweater, type Build } from './clothes';
+import { bodyParts, type Build, type Outfit } from './body';
+import type { Look } from '../../../shared/avatars';
+import type { Mood } from '../avatars/face';
 
-interface Film { shape: Shape; tones: Tones; hair: [style: string, color: string]; glasses?: string; build: Build; top: ['sweater' | 'rollneck', string, string?]; suit: 'spade' | 'heart' | 'club' | 'diamond' }
+interface Film { shape: Shape; tones: Tones; hair: [style: string, color: string]; glasses?: string; build: Build; wear: Outfit }
 export const FILM: Record<string, Film> = {
   him: {
     shape: { skull: 0.93, cheek: 0.9, jaw: 0.77, chin: 0.36, long: 1.48, nose: { w: 1.05, h: 1, out: 0.1, y: -0.35 }, eye: 1.08, apart: 0.44, slant: 0, lips: 0.55, mouth: 1, ear: 1.12 },
     tones: { skin: '#f3c3a2', blush: 0.95, lips: '#c4473f', lipstick: 0, iris: '#6a5040', brow: '#4a2a1c', browThick: 1.05, browArch: 0.08, lashes: 0 },
-    hair: ['quiff', '#7a4a33'], glasses: '#17171b', build: { shoulder: 0.175, chest: 0.165, neck: 0.056, bust: 0, arm: 0.05 }, top: ['sweater', '#1d5a45', '#f3ead9'], suit: 'spade',
+    hair: ['quiff', '#7a4a33'], glasses: '#17171b', build: { chest: 0.16, waist: 0.142, hip: 0.146, neck: 0.056, bust: 0, arm: 0.047, leg: 0.076, hand: 1.08 }, wear: { top: 'sweater', color: '#1d5a45', shirt: '#f3ead9', legs: '#3a3f55', shoes: '#7a4a2a', suit: 'spade' },
   },
   her: {
     shape: { skull: 0.94, cheek: 0.91, jaw: 0.72, chin: 0.27, long: 1.4, nose: { w: 0.74, h: 0.78, out: 0.03, y: -0.33 }, eye: 1.13, apart: 0.43, slant: 0.2, lips: 1.15, mouth: 0.86, ear: 0.82 },
     tones: { skin: '#f3c5a5', blush: 0.85, lips: '#d8505e', lipstick: 0.75, iris: '#3f8f7a', brow: '#5a2f1c', browThick: 0.7, browArch: 0.1, lashes: 0.85, shadow: '#c98066' },
-    hair: ['waves', '#7a3b24'], build: { shoulder: 0.145, chest: 0.137, neck: 0.042, bust: 1, arm: 0.04 }, top: ['rollneck', '#efe0c6'], suit: 'heart',
+    hair: ['waves', '#7a3b24'], build: { chest: 0.13, waist: 0.108, hip: 0.146, neck: 0.042, bust: 1, arm: 0.038, leg: 0.074, hand: 0.92 }, wear: { top: 'rollneck', color: '#efe0c6', legs: '#5a2438', shoes: '#c98a1e', suit: 'heart' },
   },
 };
 const SIZE = 0.118;
@@ -35,13 +37,27 @@ function glasses(color: string, h: FilmHead) {
   return g;
 }
 
-export function buildBust(id: string) {
-  const f = FILM[id]!, head = new FilmHead(f.shape, f.tones), root = new THREE.Group(), hair = new Hair(head, f.hair[1]);
-  STYLES[f.hair[0]]!(hair);
-  head.mesh.add(hair.mesh());
-  if (f.glasses) head.mesh.add(glasses(f.glasses, head));
-  head.mesh.scale.setScalar(SIZE);
-  head.mesh.position.set(0, 1.705, 0);
-  root.add(head.mesh, pin(f.build, f.suit), neck(f.build, skinMaterial(f.tones.skin)), f.top[0] === 'sweater' ? sweater(f.build, f.top[1], f.top[2]) : rollneck(f.build, f.top[1]));
-  return { root, head };
+/** A film-style person, with the same handles as the realistic faces: the walking figure wears it. */
+export class FilmPerson {
+  mesh = new THREE.Group();
+  mouthAt = new THREE.Vector3(0, 1.705 - 0.8 * SIZE, 1.02 * SIZE);
+  private head: FilmHead;
+  private extra: THREE.Mesh[] = [];
+  constructor(readonly f: Film) {
+    this.head = new FilmHead(f.shape, f.tones);
+    const hair = new Hair(this.head, f.hair[1]);
+    STYLES[f.hair[0]]!(hair);
+    const g = new THREE.Group();
+    this.extra.push(hair.mesh());
+    g.add(this.head.mesh, this.extra[0]!);
+    if (f.glasses) g.add(glasses(f.glasses, this.head));
+    g.scale.setScalar(SIZE);
+    g.position.set(0, 1.705, 0);
+    this.mesh.add(g);
+  }
+  hair(): THREE.Object3D[] { return []; }
+  look(_l: Look): Partial<Look> { return { extras: [], hat: undefined, build: 'lean' }; }
+  body() { return bodyParts(this.f.build, this.f.wear, this.f.tones.skin); }
+  draw(m: Mood, shut: number, talk: number) { this.head.draw(m, shut, talk); }
+  dispose() { this.head.dispose(); for (const m of this.extra) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
 }

@@ -1,31 +1,39 @@
-/** Close-ups of the film-style heads. ?ids=&w=&h=&yaw=0,0.5&mood=smile,kiss&dist=&ly= */
+/** Contact sheet of the film-style people. ?ids=&view=head|bust|full&yaw=0,0.5&mood=smile,kiss&move=walk,run&w=&h=&cols= */
 import * as THREE from 'three';
+import { AVATARS } from '../src/shared/avatars';
+import { Android } from '../src/client/three/avatars/android';
 import { litScene, tuned } from '../src/client/three/avatars/scene';
-import { FILM, buildBust } from '../src/client/three/film/people';
-const q = new URLSearchParams(location.search), num = (k: string, d: number) => +(q.get(k) ?? d);
+import { loadRobot } from '../src/client/three/podium/robot';
+import { FILM, FilmPerson } from '../src/client/three/film/people';
+const q = new URLSearchParams(location.search), num = (k: string, d: number) => +(q.get(k) ?? d), list = (k: string, d: string) => (q.get(k) ?? d).split(',');
 const W = num('w', 500), H = num('h', 560), g = document.getElementById('g')!;
-const r = tuned(new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }));
+const gltf = await loadRobot(), r = tuned(new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }));
 r.setSize(W, H);
-const { scene } = litScene(r, 2048, true);
-const fill = new THREE.DirectionalLight(0xffdccb, num('fill', 0.95));
+const { scene } = litScene(r, 2048, true), fill = new THREE.DirectionalLight(0xffdccb, num('fill', 0.95));
 fill.position.set(-1.5, 0.6, 3);
 scene.add(fill);
-const t0 = performance.now();
-for (const id of q.get('ids')?.split(',') ?? Object.keys(FILM)) {
-  const b = buildBust(id);
-  console.log(id, Math.round(performance.now() - t0));
-  scene.add(b.root);
-  for (const yaw of (q.get('yaw') ?? '0').split(',').map(Number)) for (const mood of (q.get('mood') ?? 'smile').split(',')) {
-    b.root.rotation.y = yaw;
-    for (let i = 0; i < 30; i++) b.head.draw(mood as any, num('shut', 0), num('talk', 0.5));
-    const cam = new THREE.PerspectiveCamera(20, W / H, 0.05, 30);
-    cam.position.set(0, num('cy', 1.72), num('dist', 1.75)); cam.lookAt(0, num('ly', 1.66), 0);
+if (q.get('cols')) g.style.cssText = `display:grid;grid-template-columns:repeat(${q.get('cols')},${W}px)`;
+for (const id of list('ids', Object.keys(FILM).join())) {
+  const t0 = performance.now(), p = new FilmPerson(FILM[id]!), t1 = performance.now(), m = new Android(gltf, AVATARS[0]!, p as any);
+  console.log(id, 'head', Math.round(t1 - t0), 'body', Math.round(performance.now() - t1), 'ms');
+  scene.add(m.root);
+  for (const mv of list('move', 'stand')) for (const yaw of list('yaw', '0').map(Number)) for (const mood of list('mood', 'smile')) {
+    m.root.rotation.y = yaw;
+    m.gait(mv === 'walk' ? 1 : 0, mv === 'run' ? 1 : 0);
+    m.arms.Right.w = m.arms.Left.w = 0;
+    m.fingers.Right = [0, 0, 0];
+    if (mv === 'wave') { m.arm('Right', 1, [-0.42, 1.62, 0.2], [0, 1, 0.1], [-1, -0.6, -0.2], [0, 0, 1]); m.arm('Left', 1, [0.24, 1.06, 0.1], [-0.8, -0.3, 0.3], [1, 0, -0.3]); }
+    for (let i = 0; i < num('n', 14); i++) m.update(1 / 30);
+    for (let i = 0; i < 30; i++) p.draw(mood as any, num('shut', 0), num('talk', 0.5));
+    const cam = new THREE.PerspectiveCamera(20, W / H, 0.05, 30), v = q.get('view') ?? 'bust', [cy, ly, d] = v === 'full' ? [1.15, 0.94, 6] : v === 'head' ? [1.72, 1.7, 1.25] : [1.7, 1.6, 2.1];
+    cam.position.set(0, num('cy', cy!), num('dist', d!)); cam.lookAt(0, num('ly', ly!), 0);
     r.render(scene, cam);
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     c.getContext('2d')!.drawImage(r.domElement, 0, 0);
     g.append(c);
   }
-  scene.remove(b.root);
+  scene.remove(m.root);
+  m.dispose();
 }
 (window as any).ready = true;
