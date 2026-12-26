@@ -20,6 +20,9 @@
   Live check: `scripts/check-solo.mjs` (DEVICES, GAMES, LANG_UI to run a part).
 - Finalo effects live in `src/client/games/finalo/fx.ts` (one particle canvas, waves, signs, shake). In `scripts/check-*.mjs`, clicks on pulsing
   buttons need `force: true`, or Playwright waits forever for them to stand still.
+- Trento (`src/client/games/trento/`): CSS 3D dice (`Cube.tsx`), moves are shown first and points change when the hit lands (`busy`, `points` in `Board.tsx`).
+  A player who goes out gets the 3D exit scene (`src/client/three/exit/exit.ts`, character made in `buildFigure`); `view.endWait` holds the winners' show until
+  it is over, and `botMs` makes the robots wait for it. Live check: `scripts/check-trento.mjs` (ONLY=pc|tablet|small|exit).
 - Winners' show (`src/client/three/podium/`, `src/client/ui/Podium.tsx`): 3D podium at the end of every game. A new game needs its cup
   (`STYLES` + `TOPPERS` in `trophy.ts`), its words (`trophy.<id>`, `cheer.<id>` in `src/client/i18n/podium.ts`) and points the ranking can
   read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`). Robot = X Bot (mixamo.com, via the three.js examples), as in GPS OS.

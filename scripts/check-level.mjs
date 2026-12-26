@@ -23,7 +23,7 @@ const host = await open({ width: 390, height: 844 });
 const guest = await open({ width: 1440, height: 900 });
 await host.fill('[data-testid=name]', 'Martin');
 
-for (const id of ['surpass', 'jokero', 'finalo', 'cascade', 'greedy', 'lettra', 'chess', 'checkers']) {
+for (const id of ['surpass', 'jokero', 'finalo', 'trento', 'cascade', 'greedy', 'lettra', 'chess', 'checkers']) {
   await host.click(`[data-testid=create-${id}]`);
   await host.waitForSelector('[data-testid=room-code]');
   await host.click('[data-testid=add-bot]');

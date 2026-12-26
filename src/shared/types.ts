@@ -33,6 +33,8 @@ export interface GameModule<S = any, A = any, V = any> {
   options: GameOptionDef[];
   /** How long a turn may last before the table is offered a vote (default 90 s; thinking games need more). */
   stallMs?: number;
+  /** Pause before a robot moves, for games with long animations (default: the host's own). */
+  botMs?(state: S): number;
   setup(players: PlayerRef[], options: Record<string, string | number>, rng: Rng): S;
   /** Apply an action. Must be pure: never mutate `state`. Error = i18n key. */
   apply(state: S, playerId: string, action: A, rng: Rng): ActionResult<S>;
