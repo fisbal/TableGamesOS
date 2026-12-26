@@ -1,0 +1,43 @@
+// Trento in numbers: length of a game, points won and lost, gifts, and whether the first player has an edge. Robots play many games.
+// Run with: node --import tsx scripts/sim-trento.mjs [games]
+import { trento, STEPS } from '../src/games/trento/logic.ts';
+import { tierOf } from '../src/shared/dice.ts';
+
+const N = Number(process.argv[2] || 200);
+const rngOf = (a) => () => ((a = (a + 0x6d2b79f5) | 0), (a = Math.imul(a ^ (a >>> 15), a | 1)), (a ^= a + Math.imul(a ^ (a >>> 7), a | 61)), ((a ^ (a >>> 14)) >>> 0) / 4294967296);
+for (const options of [{}, { rounds: 5 }, { rounds: 10 }, { start: 20 }, { start: 50 }])
+  for (const n of options.start || options.rounds ? [2, 4] : [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    let first = 0, ties = 0;
+    const sum = { moves: 0, turns: 0, ms: 0, even: 0, six: 0, straight: 0, out: 0, gift: 0, gifts: 0, saved: 0, lost: 0, dealt: 0, over: 0, tier: 0 };
+    const lengths = [];
+    for (let g = 0; g < N; g++) {
+      const rng = rngOf(g * 7919 + n);
+      let s = trento.setup(Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: '' })), { level: 2, ...options }, rng);
+      const opener = s.players[s.first].id;
+      let moves = 0, top = 0;
+      while (!s.winner && moves < 20000) {
+        const id = trento.activePlayers(s)[0];
+        const before = s.turn;
+        s = trento.apply(s, id, trento.bot(s, id, rng), rng).state;
+        moves++;
+        sum.ms += trento.botMs(s);
+        if (s.turn !== before) sum.turns++;
+        for (const e of s.ev) {
+          if (e.k === 'gain') sum[e.why]++;
+          if (e.k === 'gift') sum.gifts++, (sum.gift += e.what === 'points');
+          if (e.k === 'under') (sum.lost += e.lost), (sum.saved += !!e.saved);
+          if (e.k === 'strike') sum.dealt += e.dealt;
+        }
+        top = Math.max(top, ...s.players.map((p) => p.points));
+      }
+      lengths.push(moves);
+      sum.moves += moves;
+      sum.over += top;
+      sum.tier += s.players.reduce((a, p) => a + tierOf(p.stars, STEPS), 0) / n;
+      if (s.winner.includes(opener)) first++;
+      if (s.winner.length > 1) ties++;
+    }
+    const per = (k) => (sum[k] / N).toFixed(1);
+    lengths.sort((a, b) => a - b);
+    console.log(`${JSON.stringify(options)} ${n} players: ${per('moves')} moves (longest 5%: ${lengths[Math.floor(N * 0.95)]}+), ${(sum.ms / N / 60000).toFixed(1)} min of robot time, ${(sum.turns / N / n).toFixed(1)} turns each | per game: exactly 30 ${per('even')}, six ${per('six')}, straight ${per('straight')}, knock-outs ${per('out')}, gifts ${per('gifts')} (${per('gift')} points), saved ${per('saved')} | lost ${per('lost')} hit ${per('dealt')} | highest ${per('over')} | dice level ${per('tier')} | opener wins ${Math.round((100 * first) / N)}% (fair ${Math.round(100 / n)}%), ties ${Math.round((100 * ties) / N)}%`);
+  }

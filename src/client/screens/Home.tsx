@@ -89,7 +89,7 @@ export function Home({
       {last && !invite && (
         <div className="notice notice-gold">
           <span>{t('home.resume', { code: last.code })}</span>
-          <button className="btn btn-small" onClick={onResume}>
+          <button className="btn btn-small" onClick={onResume} data-testid="resume">
             {t('home.resumeBtn')}
           </button>
         </div>

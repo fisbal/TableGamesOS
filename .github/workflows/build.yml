@@ -187,8 +187,12 @@ jobs:
           if-no-files-found: ignore
 
   trento:
-    name: Trento (PC, phone and robots; 10 players on a tablet)
+    name: Trento (${{ matrix.part }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [game, rounds]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -209,16 +213,20 @@ jobs:
           node scripts/peer-server.mjs &
           npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
-          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/trento timeout 480 node scripts/check-trento.mjs
-          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
-          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=rounds SHOTS=screens/trento timeout 400 node scripts/check-trento.mjs
-          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=small,phone SHOTS=screens/lobby timeout 200 node scripts/check-lobby.mjs
-          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/lobby timeout 200 node scripts/check-lobby.mjs
+          if [ "${{ matrix.part }}" = game ]; then
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/trento timeout 480 node scripts/check-trento.mjs
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
+          else
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=rounds SHOTS=screens/trento timeout 400 node scripts/check-trento.mjs
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=small,phone SHOTS=screens/lobby timeout 200 node scripts/check-lobby.mjs
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/lobby timeout 200 node scripts/check-lobby.mjs
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=gifts SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
+          fi
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screens-trento
+          name: screens-trento-${{ matrix.part }}
           path: screens/
           if-no-files-found: ignore
 

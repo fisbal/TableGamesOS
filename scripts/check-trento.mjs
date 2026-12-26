@@ -1,6 +1,6 @@
 // Live check: Trento. A phone joins a PC table (two people + a robot) and they play to the end; ten players on a
 // tablet; the 3D scene of a player going out (ONLY=exit, real 3D).
-// Run with: node scripts/check-trento.mjs   (same servers as check-play.mjs; ONLY=pc|rounds|tablet|small|exit)
+// Run with: node scripts/check-trento.mjs   (same servers as check-play.mjs; ONLY=pc|rounds|gifts|tablet|small|exit)
 import { chromium } from 'playwright';
 import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
@@ -41,6 +41,7 @@ const shot = async (p, name, wait = 0) => {
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (over > 1) errors.push(`${p.label} ${name}: page is ${over}px too wide`);
 };
+const top0 = (d) => Math.max(...d);
 const count = {};
 let useBest = false;
 /** One step for this player if there is something to do. Clicks are forced: some buttons pulse. */
@@ -48,7 +49,7 @@ async function step(p) {
   const s = await p.evaluate(() => {
     const has = (id) => !!document.querySelector(`[data-testid=${id}]`);
     return {
-      over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('tr-roll'), keep: has('tr-keep') || has('tr-best'), strike: has('tr-strike'), block: has('tr-block'), target: has('tr-target'), exit: has('tr-exit'),
+      over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('tr-roll'), reroll: has('tr-reroll'), keep: has('tr-keep') || has('tr-best'), strike: has('tr-strike'), block: has('tr-block'), target: has('tr-target'), exit: has('tr-exit'),
       rolling: !!document.querySelector('.is-rolling'),
       say: document.querySelector('[data-testid=tr-say]')?.className.match(/is-(\w+)/)?.[1],
       dice: [...document.querySelectorAll('button.tr-die')].map((d) => +d.dataset.value),
@@ -66,6 +67,7 @@ async function step(p) {
   if (s.strike) return await shot(p, 'attack', 300), await tap('[data-testid=tr-strike]'), 'strike';
   if (s.keep && s.dice.length && !s.rolling) {
     // the dice a careful player keeps: every 5 and 6, or else the best one
+    if (s.reroll && top0(s.dice) < 5) return await tap('[data-testid=tr-reroll]'), 'reroll';
     if (useBest) await tap('[data-testid=tr-best]');
     const top = Math.max(...s.dice);
     const pick = s.dice.map((d, i) => (d >= 5 ? i : -1)).filter((i) => i >= 0);
@@ -146,6 +148,67 @@ if (!only || only === 'rounds') {
   await a.click('[data-testid=create-trento]');
   await a.waitForSelector('.opt');
   if ((await on()) !== again) errors.push(`the next table lost the options: ${await on()}`);
+}
+if (!only || only === 'gifts') {
+  // Points won and gifts: a saved table is changed so that each one comes with the next move.
+  const FR = LANG === 'fr';
+  const size = JSON.parse(process.env.SIZE || '[360,780]');
+  const p = await open({ width: size[0], height: size[1] }, size[0] < 1000, 'gifts' + size[0]);
+  await p.evaluate(() => ['tgos.trento.coach', 'tgos.trento.coach.gifts'].forEach((k) => localStorage.setItem(k, '1')));
+  await p.reload();
+  await p.fill('[data-testid=name]', 'Martin');
+  await host(p, Number(process.env.BOTS || 1));
+  await p.click('[data-testid=start]');
+  await p.waitForSelector('.tr');
+  for (const [name, kept, roll, mine, more, points, words] of [
+    ['even', [6, 5, 5, 5], [5, 4], { stars: 4 }, {}, [35, 40], FR ? /cadeau/i : /gift/i],
+    ['straight', [1, 2, 3, 4], [5, 6], { stars: 0 }, {}, [40, 45], FR ? /suite/i : /straight/i],
+    ['six', [2, 2, 2, 2], [2, 2], { stars: 0 }, {}, [40, 45], FR ? /pareils/i : /six of a kind/i],
+    ['ice', [6, 6, 6, 4], [3, 1], { stars: 0, ice: true }, {}, [30], FR ? /glace/i : /ice/i],
+    ['hand', [6, 6, 6, 4], [3, 1], { stars: 0, block: true, reroll: true, ice: true }, {}, [], /./],
+    ['fury', [6, 6, 6, 4], [3, 1], { stars: 0, ice: true }, { round: 5, first: 1 }, [30], FR ? /double/i : /double/i],
+  ]) {
+    await p.goto('about:blank');
+    await p.goto(URL + 'manifest.webmanifest').catch(() => {});
+    await p.evaluate(([kept, roll, mine, more]) => {
+      const k = Object.keys(localStorage).find((x) => x.startsWith('tgos.host.'));
+      const room = JSON.parse(localStorage.getItem(k));
+      const me = room.state.players.findIndex((x) => x.id === room.hostId);
+      const n = room.state.players.length;
+      room.state.players.forEach((x, i) => Object.assign(x, { points: 30, out: 0, stars: 0, block: false, reroll: false, ice: false }, i === me ? mine : {}));
+      Object.assign(room.state, { round: 1, turn: me, first: me, phase: 'pick', kept, roll, attack: null, ask: null, shown: null, winner: null, ev: [] }, more);
+      if (more.first) room.state.first = (me + 1) % n;
+      Object.assign(room, { status: 'playing', winners: null });
+      localStorage.setItem(k, JSON.stringify(room));
+    }, [kept, roll, mine, more]);
+    await p.goto(URL);
+    await p.click('[data-testid=resume]');
+    await p.waitForSelector('[data-testid=tr-all]');
+    await p.waitForTimeout(300);
+    if (name === 'hand') {
+      await p.waitForSelector('[data-testid=tr-reroll]');
+      await shot(p, name);
+      const rollId = await p.evaluate(() => document.querySelector('.tr-dice').outerHTML);
+      await p.click('[data-testid=tr-reroll]');
+      await p.waitForFunction((h) => document.querySelector('.tr-dice').outerHTML !== h, rollId);
+      await p.waitForSelector('[data-testid=tr-reroll]', { state: 'detached' });
+      continue;
+    }
+    if (name === 'straight') (await p.click('[data-testid=tr-die-0]')), await p.waitForSelector('[data-testid=tr-near]'), await shot(p, 'near');
+    await p.click('[data-testid=tr-all]');
+    await p.click('[data-testid=tr-keep]');
+    const seen = [];
+    for (const t0 = Date.now(); Date.now() - t0 < 7000; await p.waitForTimeout(40)) {
+      const say = await p.evaluate(() => document.querySelector('[data-testid=tr-say]')?.textContent);
+      if (say && !seen.includes(say)) seen.push(say), await shot(p, `${name}-${seen.length}`, 250);
+      if (seen.some((x) => words.test(x)) && Date.now() - t0 > (name === 'fury' ? 4000 : 5000)) break;
+    }
+    const now = await p.evaluate(() => +document.querySelector('.tr-seat.is-me .tr-shield b').textContent);
+    console.log(name, now, seen);
+    if (!points.includes(now)) errors.push(`${name}: ${now} points instead of ${points}`);
+    if (name === 'fury' && !(await p.$('[data-testid=tr-fury]'))) errors.push('fury: no sign that hits count double');
+    if (!seen.some((x) => words.test(x))) errors.push(`${name}: not announced (${seen})`);
+  }
 }
 if (!only || only === 'tablet') {
   const tab = await open({ width: 820, height: 1180 }, true, 'tablet');

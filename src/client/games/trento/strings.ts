@@ -26,9 +26,9 @@ export const trentoStrings = {
     need1: '{n} more to reach 30, with 1 die',
     short: '{n} short of 30',
     reached: '30 reached: the rest is for the attack',
-    safe: 'Exactly 30: safe!',
+    safe: 'Exactly 30: you win 5 points!',
     over: 'attack with {n}s!',
-    warline: 'Each {n} takes {n} off the shield',
+    warline: 'Each {n} takes {d} off the shield',
     roll: 'Roll the dice',
     tap: 'Tap the dice to keep, or:',
     keep: 'Keep {n}, roll {d} dice',
@@ -45,7 +45,31 @@ export const trentoStrings = {
     gone: 'Left',
     'say.under': '{name} loses {n}',
     'say.underYou': 'You lose {n}',
-    'say.even': 'Exactly 30! Safe.',
+    'say.even': 'Exactly 30!',
+    six: 'Six of a kind: +{n} points!',
+    straight: 'A straight: +{n} points!',
+    'near.six': 'Six of a kind in sight: {d} more {v}s for +{n}',
+    'near.straight': 'Straight in sight: {v} missing for +{n}',
+    'slam.six': '6 × !',
+    'slam.straight': '1-2-3-4-5-6',
+    'say.six': 'Six of a kind! +{n} for {name}',
+    'say.straight': 'A straight! +{n} for {name}',
+    'say.saved': 'The ice saves {name}: nothing lost!',
+    'say.savedYou': 'Your ice saves you: nothing lost!',
+    'say.reroll': 'Second chance: the dice fly again!',
+    'say.fury2': 'It’s heating up: hits count double!',
+    'say.fury3': 'Final storm: hits count triple!',
+    fury2: 'Hits count double',
+    fury3: 'Hits count triple',
+    'gift.you.points': 'Your gift: +{n} points! 🎁',
+    'gift.you.reroll': 'Your gift: a second chance! 🔁',
+    'gift.you.ice': 'Your gift: protective ice! 🧊',
+    'gift.they.points': 'Gift for {name}: +{n} points! 🎁',
+    'gift.they.reroll': 'Gift for {name}: a second chance! 🔁',
+    'gift.they.ice': 'Gift for {name}: protective ice! 🧊',
+    reroll: 'Has a second chance: can throw the dice on the table again, once',
+    ice: 'Has protective ice: the next loss under 30 is cancelled',
+    rerollUse: 'Throw them again',
     'say.charge': 'Attack! {name} aims for {n}s',
     'say.miss': 'No {n}: the attack is over',
     'say.combo': '{n} hits at once!',
@@ -65,6 +89,7 @@ export const trentoStrings = {
     'coach.1': 'Roll six dice and keep at least one after each roll. Once all six are kept, their total has to reach 30.',
     'coach.2': 'Under 30? You lose the difference: with 26, you lose 4 points. At 0, you are out.',
     'coach.3': 'Over 30? You attack! With 34, you roll for 4s: each one takes 4 points from a rival, for as long as they keep coming.',
+    'coach.4': 'You win points too: +{a} for exactly 30, +{b} for six of a kind or 1-2-3-4-5-6, +{c} for knocking a player out. And each time your dice get better, you get a surprise gift!',
     'coach.next': 'Next',
     'coach.go': 'Let’s play',
     'err.pick': 'Keep at least one die.',
@@ -74,11 +99,14 @@ export const trentoStrings = {
       'Goal — keep your shield up longer than everyone else. Everybody starts with 30 points; at 0, you are out.\n' +
       'Your turn — roll the six dice and keep at least one. Roll the others again, keep at least one more, and so on until all six are kept. Then add them up.\n' +
       'Under 30 — you lose the difference. With 26, you lose 4 points.\n' +
-      'Exactly 30 — you are safe, and the next player plays.\n' +
+      'Exactly 30 — you win 5 points, and the next player plays.\n' +
+      'Six of a kind or a straight (1-2-3-4-5-6) — you win 10 points, whatever the total, and never lose any.\n' +
       'Over 30 — you attack with what is above 30. With 34, you attack with 4s.\n' +
-      'The attack — choose a player and roll all six dice. Each die showing your number takes that many points from them. Set those dice aside and roll the others again, until a roll has none. If all six hit, they all come back!\n' +
-      'Your dice — they start white and change when you play well: coloured, ice, fire, light, then gold. Reaching 30, hitting and knocking players out move them on. Once golden, luck sometimes adds a die to your attack; when two players have gold it can also give a block. It works once, against an attack on you or the extra die of another player: you are asked each time, and you choose when to use it.\n' +
-      'The end — the last player standing wins. The host can choose a game of 5 or 10 rounds instead: the most points wins.\n' +
+      'The attack — choose a player and roll all six dice. Each die showing your number takes that many points from them. Set those dice aside and roll the others again, until a roll has none. If all six hit, they all come back! Knock a player out and you win 5 points.\n' +
+      'Your dice — they start white and change when you play well: coloured, ice, fire, light, then gold. Reaching 30, hitting and knocking players out move them on.\n' +
+      'Gifts — each new kind of dice before gold brings a surprise: 5 points 🎁, a second chance 🔁 (throw all the dice on the table again, once) or protective ice 🧊 (your next loss under 30 is cancelled).\n' +
+      'Gold — once your dice are golden, luck sometimes adds a die to your attack; when two players have gold it can also give a block. It works once, against an attack on you or the extra die of another player: you are asked each time, and you choose when to use it.\n' +
+      'The end — the last player standing wins. From round 6 hits count double, and from round 10 triple. The host can choose a game of 5 or 10 rounds instead: the most points wins, and hits stay simple.\n' +
       'Options — the attacker chooses the target, or always hits the next player; start with 20, 30 or 50 points.',
   },
   fr: {
@@ -108,9 +136,9 @@ export const trentoStrings = {
     need1: 'Encore {n} pour atteindre 30, avec 1 dé',
     short: 'Il manque {n} pour faire 30',
     reached: '30 atteint : le reste compte pour l’attaque',
-    safe: '30 pile : à l’abri !',
+    safe: '30 pile : 5 points gagnés !',
     over: 'attaque avec des {n} !',
-    warline: 'Chaque {n} enlève {n} au bouclier',
+    warline: 'Chaque {n} enlève {d} au bouclier',
     roll: 'Lancer les dés',
     tap: 'Touchez les dés à garder, ou :',
     keep: 'Garder {n}, relancer {d} dés',
@@ -127,7 +155,31 @@ export const trentoStrings = {
     gone: 'Parti',
     'say.under': '{name} perd {n}',
     'say.underYou': 'Vous perdez {n}',
-    'say.even': '30 pile ! À l’abri.',
+    'say.even': '30 pile !',
+    six: 'Six pareils : +{n} points !',
+    straight: 'Une suite : +{n} points !',
+    'near.six': 'Six pareils en vue : encore {d} fois le {v} pour +{n}',
+    'near.straight': 'Suite en vue : il manque {v} pour +{n}',
+    'slam.six': '6 × !',
+    'slam.straight': '1-2-3-4-5-6',
+    'say.six': 'Six pareils ! +{n} pour {name}',
+    'say.straight': 'Une suite ! +{n} pour {name}',
+    'say.saved': 'La glace protège {name} : rien de perdu !',
+    'say.savedYou': 'Votre glace vous protège : rien de perdu !',
+    'say.reroll': 'Seconde chance : les dés repartent !',
+    'say.fury2': 'Ça chauffe : les coups comptent double !',
+    'say.fury3': 'Tempête finale : les coups comptent triple !',
+    fury2: 'Les coups comptent double',
+    fury3: 'Les coups comptent triple',
+    'gift.you.points': 'Votre cadeau : +{n} points ! 🎁',
+    'gift.you.reroll': 'Votre cadeau : une seconde chance ! 🔁',
+    'gift.you.ice': 'Votre cadeau : une glace protectrice ! 🧊',
+    'gift.they.points': 'Cadeau pour {name} : +{n} points ! 🎁',
+    'gift.they.reroll': 'Cadeau pour {name} : une seconde chance ! 🔁',
+    'gift.they.ice': 'Cadeau pour {name} : une glace protectrice ! 🧊',
+    reroll: 'A une seconde chance : peut relancer une fois les dés sur la table',
+    ice: 'A une glace protectrice : la prochaine perte sous 30 est annulée',
+    rerollUse: 'Tout relancer',
     'say.charge': 'À l’attaque ! {name} vise les {n}',
     'say.miss': 'Aucun {n} : l’attaque est finie',
     'say.combo': '{n} coups d’un seul lancer !',
@@ -147,6 +199,7 @@ export const trentoStrings = {
     'coach.1': 'Lancez six dés et gardez-en au moins un à chaque lancer. Une fois les six gardés, leur total doit atteindre 30.',
     'coach.2': 'Moins de 30 ? Vous perdez la différence : avec 26, vous perdez 4 points. À 0, vous êtes éliminé.',
     'coach.3': 'Plus de 30 ? Vous attaquez ! Avec 34, vous visez les 4 : chacun enlève 4 points à un adversaire, tant qu’il en sort.',
+    'coach.4': 'On gagne aussi des points : +{a} pour 30 pile, +{b} pour six pareils ou 1-2-3-4-5-6, +{c} pour un joueur éliminé. Et chaque fois que vos dés s’améliorent, vous recevez un cadeau surprise !',
     'coach.next': 'Suivant',
     'coach.go': 'C’est parti',
     'err.pick': 'Gardez au moins un dé.',
@@ -156,11 +209,14 @@ export const trentoStrings = {
       'But — garder son bouclier plus longtemps que tous les autres. Chacun commence avec 30 points ; à 0, on est éliminé.\n' +
       'Votre tour — lancez les six dés et gardez-en au moins un. Relancez les autres, gardez-en encore au moins un, et ainsi de suite jusqu’à ce que les six soient gardés. Faites alors le total.\n' +
       'Moins de 30 — vous perdez la différence. Avec 26, vous perdez 4 points.\n' +
-      '30 pile — vous êtes à l’abri, et c’est au suivant.\n' +
+      '30 pile — vous gagnez 5 points, et c’est au suivant.\n' +
+      'Six dés pareils ou une suite (1-2-3-4-5-6) — vous gagnez 10 points, quel que soit le total, et vous ne perdez rien.\n' +
       'Plus de 30 — vous attaquez avec ce qui dépasse 30. Avec 34, vous attaquez avec des 4.\n' +
-      'L’attaque — choisissez un joueur et lancez les six dés. Chaque dé qui montre votre nombre lui enlève autant de points. Mettez ces dés de côté et relancez les autres, jusqu’à un lancer qui n’en donne aucun. Si les six touchent, ils reviennent tous !\n' +
-      'Vos dés — ils sont blancs au départ et changent quand vous jouez bien : couleur, glace, feu, lumière, puis or. Atteindre 30, toucher et éliminer les font avancer. En or, la chance ajoute parfois un dé à votre attaque ; dès que deux joueurs ont l’or, elle peut aussi donner un blocage. Il sert une seule fois, contre une attaque ou contre le dé de plus d’un autre joueur : on vous le demande à chaque fois, et vous choisissez le moment.\n' +
-      'La fin — le dernier joueur debout gagne. L’hôte peut aussi choisir une partie en 5 ou 10 tours : le plus de points gagne.\n' +
+      'L’attaque — choisissez un joueur et lancez les six dés. Chaque dé qui montre votre nombre lui enlève autant de points. Mettez ces dés de côté et relancez les autres, jusqu’à un lancer qui n’en donne aucun. Si les six touchent, ils reviennent tous ! Éliminez un joueur et vous gagnez 5 points.\n' +
+      'Vos dés — ils sont blancs au départ et changent quand vous jouez bien : couleur, glace, feu, lumière, puis or. Atteindre 30, toucher et éliminer les font avancer.\n' +
+      'Cadeaux — chaque nouvelle sorte de dés avant l’or apporte une surprise : 5 points 🎁, une seconde chance 🔁 (relancer une fois tous les dés sur la table) ou une glace protectrice 🧊 (votre prochaine perte sous 30 est annulée).\n' +
+      'L’or — avec des dés d’or, la chance ajoute parfois un dé à votre attaque ; dès que deux joueurs ont l’or, elle peut aussi donner un blocage. Il sert une seule fois, contre une attaque ou contre le dé de plus d’un autre joueur : on vous le demande à chaque fois, et vous choisissez le moment.\n' +
+      'La fin — le dernier joueur debout gagne. À partir du tour 6, les coups comptent double, et triple à partir du tour 10. L’hôte peut aussi choisir une partie en 5 ou 10 tours : le plus de points gagne, et les coups restent simples.\n' +
       'Options — l’attaquant choisit sa cible, ou frappe toujours le joueur suivant ; on commence avec 20, 30 ou 50 points.',
   },
 };
