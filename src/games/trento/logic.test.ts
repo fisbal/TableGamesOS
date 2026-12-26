@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { trento, trentoBot, bestKeep, HITS, type TState } from './logic';
+import { trento, trentoBot, bestKeep, FURY, GAIN, HITS, type TState } from './logic';
 import { seeded } from '../../shared/rng';
 import { ranking } from '../../client/ui/ranking';
 
 const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i }));
-/** An rng that gives these dice, in order. */
+/** An rng that gives these dice, in order; after them, no golden luck, and gifts are ice (the last in the list). */
 const dice = (...d: number[]) => {
   let i = 0;
   return () => {
-    if (i >= d.length) throw new Error('no dice left');
+    if (i >= d.length) return 0.99;
     return (d[i++]! - 0.5) / 6;
   };
 };
@@ -36,15 +36,83 @@ describe('Trento: building a total', () => {
     expect(s.players.map((p) => p.points)).toEqual([26, 30, 30]);
     expect(s.players[s.turn]!.id).toBe('p1');
   });
-  it('exactly 30 costs nobody anything', () => {
-    const s = all(start(2), 5, 5, 5, 5, 5, 5);
-    expect(s.players.map((p) => p.points)).toEqual([30, 30]);
+  it('exactly 30 gives points back', () => {
+    const s = all(start(2), 6, 5, 5, 5, 5, 4);
+    expect(s.players.map((p) => p.points)).toEqual([30 + GAIN.even, 30]);
+    expect(s.ev).toContainEqual({ k: 'gain', who: 'p0', why: 'even', n: GAIN.even });
     expect(s.turn).toBe(1);
   });
   it('the last die is kept by itself', () => {
     const s = act(act(start(2), { t: 'roll' }, dice(6, 6, 6, 5, 5, 1)), { t: 'roll', keep: [0, 1, 2, 3, 4] }, dice(2));
     expect(s.turn).toBe(1);
     expect(s.shown).toEqual({ by: 'p0', dice: [6, 6, 6, 5, 5, 2], kind: 'sum', face: 0 });
+  });
+});
+
+describe('Trento: points won and gifts', () => {
+  it('six of a kind and a straight pay, whatever their total', () => {
+    expect(all(start(2), 1, 1, 1, 1, 1, 1).players[0]!.points).toBe(30 + GAIN.six);
+    expect(all(start(2), 4, 2, 6, 1, 5, 3).players[0]!.points).toBe(30 + GAIN.straight);
+    // six 5s make 30 as well, and count once
+    expect(all(start(2), 5, 5, 5, 5, 5, 5).players[0]!.points).toBe(30 + GAIN.six);
+    const six = all(start(2), 6, 6, 6, 6, 6, 6);
+    expect(six.players[0]!.points).toBe(30 + GAIN.six);
+    expect(six.attack).toMatchObject({ face: 6 });
+  });
+  it('knocking somebody out gives points', () => {
+    const s = start(3);
+    s.players[1]!.points = 4;
+    const t = act(all(s, 6, 6, 6, 6, 5, 5), { t: 'strike', who: 'p1' }, dice(4, 1, 1, 1, 1, 1));
+    expect(t.players.map((p) => p.points)).toEqual([30 + GAIN.out, 0, 30]);
+  });
+  /** p0 with 1 star reaches 30: the first new dice, and their gift */
+  const gift = (luck: number, hand = {}) => {
+    const s = start(2);
+    Object.assign(s.players[0]!, { stars: 1, ...hand });
+    return act(act(s, { t: 'roll' }, dice(6, 5, 5, 5, 5, 4)), { t: 'roll', keep: [0, 1, 2, 3, 4, 5] }, () => luck);
+  };
+  it('new dice come with a gift, never twice the same one in hand', () => {
+    expect(gift(0).players[0]).toMatchObject({ points: 30 + GAIN.even + GAIN.gift });
+    expect(gift(0.5).players[0]).toMatchObject({ points: 30 + GAIN.even, reroll: true });
+    expect(gift(0.9).players[0]).toMatchObject({ points: 30 + GAIN.even, ice: true });
+    expect(gift(0.9, { ice: true }).players[0]).toMatchObject({ reroll: true });
+    expect(gift(0.9, { ice: true, reroll: true }).players[0]!.points).toBe(30 + GAIN.even + GAIN.gift);
+  });
+  it('several levels at once bring several gifts, and gold none', () => {
+    const s = start(2);
+    s.players[0]!.stars = 1;
+    const t = act(all(s, 6, 6, 6, 6, 5, 5), { t: 'strike' }, dice(4, 4, 4, 4, 4, 1));
+    expect(t.players[0]!.stars).toBe(7);
+    expect(t.ev.filter((e) => e.k === 'gift')).toHaveLength(1);
+    expect(t.players[0]).toMatchObject({ reroll: true, ice: true });
+    t.players[0]!.stars = 19;
+    expect(act(t, { t: 'strike' }, dice(4)).ev.filter((e) => e.k === 'gift')).toHaveLength(0);
+  });
+  it('ice saves from one loss under 30', () => {
+    const s = start(2);
+    s.players[0]!.ice = true;
+    const t = all(s, 6, 6, 6, 4, 3, 1);
+    expect(t.players[0]).toMatchObject({ points: 30, ice: false });
+    expect(t.ev).toContainEqual({ k: 'under', by: 'p0', total: 26, lost: 0, saved: true });
+  });
+  it('a second throw: every die on the table flies again, once', () => {
+    const s = start(2);
+    s.players[0]!.reroll = true;
+    expect(trento.apply(s, 'p0', { t: 'reroll' }, dice()).ok).toBe(false);
+    const t = act(act(s, { t: 'roll' }, dice(6, 1, 1, 1, 1, 2)), { t: 'roll', keep: [0] }, dice(1, 1, 1, 1, 2));
+    expect(trento.apply(t, 'p1', { t: 'reroll' }, dice()).ok).toBe(false);
+    const u = act(t, { t: 'reroll' }, dice(6, 5, 5, 4, 5));
+    expect(u).toMatchObject({ kept: [6], roll: [6, 5, 5, 4, 5], phase: 'pick' });
+    expect(trento.apply(u, 'p0', { t: 'reroll' }, dice()).ok).toBe(false);
+  });
+  it('a long game heats up: hits count double, then triple, but not with a number of rounds', () => {
+    const hit = (round: number, o = {}) => {
+      const s = start(2, { start: 50, ...o });
+      s.round = round;
+      return 50 - act(all(s, 6, 6, 6, 6, 5, 5), { t: 'strike' }, dice(4, 1, 1, 1, 1, 1)).players[1]!.points;
+    };
+    expect([1, FURY[0] - 1, FURY[0], FURY[1]].map((n) => hit(n))).toEqual([4, 4, 8, 12]);
+    expect(hit(10, { rounds: 10 })).toBe(4);
   });
 });
 
@@ -159,21 +227,22 @@ describe('Trento: the end', () => {
     s = act(all(s, 6, 6, 6, 6, 6, 6), { t: 'strike', who: 'p2' }, dice(6, 1, 1, 1, 1, 1));
     expect(s.players[2]).toMatchObject({ points: 0, out: 1 });
     expect(s.players[s.turn]!.id).toBe('p1');
-    s = act(s, { t: 'roll' }, dice(1, 1, 1, 1, 1, 1));
+    s = act(s, { t: 'roll' }, dice(1, 1, 1, 1, 1, 2));
     s = act(s, { t: 'roll', keep: [0, 1, 2, 3, 4, 5] });
     expect(s.winner).toEqual(['p0']);
     const r = ranking({ view: trento.view(s, null), winners: s.winner, players: people(3) as any });
-    expect(r.map((x) => [x.id, x.place, x.score])).toEqual([['p0', 1, 30], ['p1', 2, 0], ['p2', 3, 0]]);
+    expect(r.map((x) => [x.id, x.place, x.score])).toEqual([['p0', 1, 30 + GAIN.six + GAIN.out], ['p1', 2, 0], ['p2', 3, 0]]);
   });
   it('after the last round, most points wins', () => {
     let s = start(2, { rounds: 5 });
     for (let i = 0; i < 5; i++) {
       expect([s.round, s.winner]).toEqual([i + 1, null]);
-      s = all(s, 5, 5, 5, 5, 5, 5);
-      s = all(s, 5, 5, 5, 5, 5, 4);
+      s = all(s, 6, 6, 6, 6, 4, 2);
+      s = all(s, 6, 6, 6, 6, 4, 1);
     }
     expect(s.winner).toEqual(['p0']);
-    expect(s.players.map((p) => p.points)).toEqual([30, 25]);
+    // five times exactly 30, and the third gift is points: ice and a second throw are still in hand
+    expect(s.players.map((p) => p.points)).toEqual([30 + 5 * GAIN.even, 25]);
   });
   it('goes on when somebody leaves, whatever they were doing', () => {
     let s = all(start(4), 6, 6, 6, 6, 5, 5);

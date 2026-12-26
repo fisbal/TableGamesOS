@@ -3,6 +3,7 @@ import { boxOf, burst, jolt, wave } from '../finalo/fx';
 
 export const FIRE = ['#fff1b8', '#ffb340', '#ff6a2a', '#e0311d'];
 export const ICE = ['#ffffff', '#cfe6ff', '#8fc4ff'];
+export const HEAL = ['#ffffff', '#b8ffd6', '#6fe0a0', '#ffd75a'];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A die's worth of fire flies in an arc from `from` and explodes on `to`. */

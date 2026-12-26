@@ -22,7 +22,10 @@
   buttons need `force: true`, or Playwright waits forever for them to stand still.
 - Trento (`src/client/games/trento/`): moves are shown first and points change when the hit lands (`busy`, `points` in `Board.tsx`).
   A player who goes out gets the 3D exit scene (`src/client/three/exit/exit.ts`, character made in `buildFigure`); `view.endWait` holds the winners' show until
-  it is over, and `botMs` makes the robots wait for it. Live check: `scripts/check-trento.mjs` (ONLY=pc|tablet|small|exit).
+  it is over, and `botMs` makes the robots wait for it. Live check: `scripts/check-trento.mjs` (ONLY=pc|rounds|gifts|tablet|small|exit).
+  Points are also won (Martin, 2026-12-26: `GAIN` in `logic.ts`), and each new kind of dice before gold brings a surprise gift (points, second throw, ice). Hits count double from
+  round 6 and triple from round 10 (`FURY`) so that games still end. After a change of numbers: `node --import tsx scripts/sim-trento.mjs` (length, fairness, 2 to 10 players).
+  Whatever the table shows after a move must be counted in `SHOW_MS`, or the robots play over it.
 - Winners' show (`src/client/three/podium/`, `src/client/ui/Podium.tsx`): 3D podium at the end of every game. A new game needs its cup
   (`STYLES` + `TOPPERS` in `trophy.ts`), its words (`trophy.<id>`, `cheer.<id>` in `src/client/i18n/podium.ts`) and points the ranking can
   read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`). Robot = X Bot (mixamo.com, via the three.js examples), as in GPS OS.
