@@ -1,7 +1,7 @@
 import { cleanName } from '../net/host';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RoomSnapshot } from '../shared/types';
-import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink } from '../net/peer';
+import type { ClientMsg, RoomSnapshot } from '../shared/types';
+import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink, type VoiceMsg } from '../net/peer';
 import { soloRoom } from '../net/solo';
 import { clientGame } from './games/registry';
 import { useI18n } from './i18n';
@@ -11,6 +11,9 @@ import { Lobby } from './screens/Lobby';
 import { GameScreen } from './screens/GameScreen';
 import { Toasts, useToasts } from './ui/Toasts';
 import { Chat, FloatingReactions } from './ui/Chat';
+import { SpeakingNow, type VoiceKit } from './ui/Voice';
+import { LiveVoice } from './voice/live';
+import { ClipPlayer } from './voice/clips';
 
 export function App() {
   const { t } = useI18n();
@@ -28,13 +31,30 @@ export function App() {
     setTimeout(() => setFloats((xs) => xs.filter((x) => x.id !== id)), 2600);
   }, []);
 
+  // Voice belongs to one table: a new one for each link.
+  const [voice, setVoice] = useState<VoiceKit | null>(null);
+  const [voiceErr, setVoiceErr] = useState<string | null>(null);
+  const voiceRef = useRef<VoiceKit | null>(null);
+  const endVoice = useCallback((tell: boolean) => {
+    voiceRef.current?.live.leave(tell);
+    voiceRef.current?.clips.close();
+    voiceRef.current = null;
+    setVoice(null);
+    setVoiceErr(null);
+  }, []);
+
   const events = useCallback(
     () => ({
-      onSnapshot: (s: RoomSnapshot) => setSnap(s),
+      onSnapshot: (s: RoomSnapshot) => {
+        setSnap(s);
+        voiceRef.current?.live.update(s);
+      },
+      onVoice: (m: VoiceMsg) => (m.t === 'rtc' ? voiceRef.current?.live.signal(m.from, m.data) : voiceRef.current?.clips.take(m)),
       onReact,
       onError: (key: string) => push(key),
       onStatus: (s: LinkStatus) => setStatus(s),
       onClosed: (reason: string) => {
+        endVoice(false);
         linkRef.current = null;
         setLink(null);
         setSnap(null);
@@ -46,11 +66,15 @@ export function App() {
         if (location.search !== `?t=${code}`) history.replaceState(null, '', url);
       },
     }),
-    [push, onReact],
+    [push, onReact, endVoice],
   );
 
   const open = (l: RoomLink) => {
     linkRef.current = l;
+    endVoice(false);
+    const send = (m: ClientMsg) => l.send(m);
+    voiceRef.current = { live: new LiveVoice(send, setVoiceErr), clips: new ClipPlayer(send) };
+    setVoice(voiceRef.current);
     setLink(l);
     setNotice(null);
   };
@@ -72,6 +96,7 @@ export function App() {
   };
   const leave = () => {
     setAskLeave(false);
+    endVoice(true);
     linkRef.current?.close();
     linkRef.current = null;
     setLink(null);
@@ -187,7 +212,8 @@ export function App() {
       {screen}
       {link && snap && !clientGame(snap.gameId)?.solo && (
         <>
-          <Chat snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} />
+          <Chat snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} voice={voice} voiceErr={voiceErr} setVoiceErr={setVoiceErr} />
+          {voice && !chatOpen && <SpeakingNow live={voice.live} snap={snap} />}
           <FloatingReactions items={floats} name={(id) => snap.players.find((p) => p.id === id)?.name ?? ''} />
         </>
       )}

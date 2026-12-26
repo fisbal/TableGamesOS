@@ -28,3 +28,7 @@
   read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`). Robot = X Bot (mixamo.com, via the three.js examples), as in GPS OS.
   Preview page: `npx vite build -c demo/vite.config.ts` (dist-demo/podium.html). Live check: `scripts/check-podium.mjs`; the other
   checks call `skipShow(ctx)` and look for `[data-over]` to know that a game has ended.
+- Voice (`src/client/voice/`, `src/client/ui/Voice.tsx`): live talking uses direct links only, never the TURN relay (500 MB a month, needed for
+  joining); players out of reach use voice messages, which go through the host and are only downloaded on play. A message to a guest must stay
+  under 16 KB (`src/net/fit.ts`), or PeerJS drops it. Test switch: localStorage `tgos.voice` = "blocked". Live check: `scripts/check-voice.mjs`.
+  The Android app needs `android.microphone` in the hub's `apps.json`.
