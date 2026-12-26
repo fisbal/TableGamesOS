@@ -79,6 +79,7 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/lettra node --import tsx scripts/check-lettra.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en WORDS=en SHOTS=screens/lettra-en node --import tsx scripts/check-lettra.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr PC_TURNS=16 SHOTS=screens/surpass timeout 420 node scripts/check-surpass.mjs
+          APP_URL=http://127.0.0.1:4173/ SHOTS=screens/line timeout 240 node --import tsx scripts/check-line.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
