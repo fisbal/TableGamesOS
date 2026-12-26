@@ -1,6 +1,6 @@
 /** Sculpted hair: a smooth cap with a clean hairline, and thick locks laid over it. Same units as the head. */
 import * as THREE from 'three';
-import { clamp, mix, smooth } from '../podium/kit';
+import { canvas, clamp, mix, smooth, texture } from '../podium/kit';
 import type { FilmHead } from './head';
 import type { V3 } from './solid';
 
@@ -15,9 +15,26 @@ const along = (l: Line, a: number) => {
   return mix(l[i]![1], l[i + 1]![1], smooth(clamp((a - l[i]![0]) / (l[i + 1]![0] - l[i]![0]))));
 };
 
+let lines: THREE.Texture | null = null;
+/** Fine strands along every lock: light and dark lines of many widths. */
+function strands() {
+  if (lines) return lines;
+  const [cv, g] = canvas(512, 128);
+  g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, 512, 128);
+  for (let i = 0; i < 420; i++) {
+    const x = (i * 197.3) % 512, w = 1 + ((i * 7) % 5), v = (i * 53) % 100 < 50 ? 150 : 255;
+    g.strokeStyle = `rgba(${v},${v},${v},${0.1 + ((i * 31) % 17) / 90})`; g.lineWidth = w;
+    for (const o of [-512, 0, 512]) { g.beginPath(); g.moveTo(x + o, 0); g.bezierCurveTo(x + o + 3, 40, x + o - 3, 88, x + o, 128); g.stroke(); }
+  }
+  lines = texture(cv);
+  lines.wrapS = lines.wrapT = THREE.RepeatWrapping; lines.repeat.set(1.6, 1); lines.anisotropy = 8;
+  return lines;
+}
+
 export class Hair {
   private pos: number[] = [];
   private col: number[] = [];
+  private uv: number[] = [];
   private idx: number[] = [];
   private base: THREE.Color;
   constructor(private head: FilmHead, color: string) { this.base = new THREE.Color(color); }
@@ -36,6 +53,7 @@ export class Hair {
       seen.push(y > along(line, Math.abs(a)) - 0.12);
       const t = r + mix(-0.05, high(a, y), k);
       this.pos.push(O[0] + d[0] * t, O[1] + d[1] * t, O[2] + d[2] * t);
+      this.uv.push(a * 0.8, j / M);
       c.copy(this.base).multiplyScalar(shade(a, y));
       this.col.push(c.r, c.g, c.b);
       const q = j * (N + 1) + i, o = at + q - N - 2;
@@ -57,6 +75,7 @@ export class Hair {
         const q = (j / A) * Math.PI * 2, up = Math.max(0, Math.sin(q)), g = 1 - 0.11 * up * (0.5 + 0.5 * Math.cos(q * 7 + seed)) - 0.05 * up * Math.cos(q * 3 + seed * 2);
         const x = Math.cos(q) * w * g, y = Math.sin(q) * w * thick * g;
         this.pos.push(p.x + s.x * x + n.x * y, p.y + s.y * x + n.y * y, p.z + s.z * x + n.z * y);
+        this.uv.push(Math.cos(q) * wide * 1.1 + seed * 0.37, k * 0.7);
         c.copy(this.base).multiplyScalar(tone * mix(0.62, 1.06, smooth(clamp(Math.sin(q) * 0.75 + 0.45))) * mix(0.88, 1.1, k));
         this.col.push(c.r, c.g, c.b);
         if (i < N) { const a = at + i * A + j, b = at + i * A + ((j + 1) % A); this.idx.push(a, b, a + A, b, b + A, a + A); }
@@ -67,9 +86,10 @@ export class Hair {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setIndex(this.idx);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.46, sheen: 0.4, sheenRoughness: 0.5, sheenColor: this.base.clone().lerp(new THREE.Color('#ffd0a0'), 0.4), side: THREE.DoubleSide, envMapIntensity: 0.6 }));
+    const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ name: 'hair', vertexColors: true, map: strands(), bumpMap: strands(), bumpScale: 1.6, roughness: 0.5, sheen: 0.4, sheenRoughness: 0.5, sheenColor: this.base.clone().lerp(new THREE.Color('#ffd0a0'), 0.4), side: THREE.DoubleSide, envMapIntensity: 0.6 }));
     m.castShadow = m.receiveShadow = true;
     return m;
   }
@@ -112,10 +132,15 @@ export const STYLES: Record<string, Style> = {
       const front = Math.abs(u) ** 3;
       h.lock([h.on(a * 0.98, 1.2, 0.12), h.on(a, 0.75, 0.2), [s * out, 0.05, c * out - 0.08], [s * (out + 0.03) + w, -0.65, c * (out - 0.02) - 0.1 + front * 0.12], [s * (out - 0.1) - w, -1.25, c * (out - 0.2) - 0.1 + front * 0.35], [s * (out - 0.02) + w, -1.8 - 0.12 * wob(j, 2), c * (out - 0.2) - 0.08 + front * 0.55], [s * (out - 0.22), -2.12 - 0.15 * wob(j, 2), c * (out - 0.32) + front * 0.6]], 0.27, 0.5, (r ? 0.8 : 0.97) + 0.05 * wob(j), 0.7, j);
     }
-    // big sweeps from the parting, over both sides of the forehead, down to the chest
-    for (const side of [1, -1]) for (let i = 3; i >= 0; i--) {
-      const k = i / 3, a0 = part + side * 0.05, e0 = 0.93 + 0.36 * k, far = side > 0 ? 0 : 0.12, wave = 0.1 + 0.02 * wob(i);
-      h.lock([h.on(a0, e0, 0.02), h.on(a0 + side * (0.42 - far), e0 - 0.02, 0.2), h.on(side * (0.98 + 0.42 * k), 0.6 + 0.1 * k, 0.24), [side * (1.13 + 0.03 * k), 0.12, mix(0.44, -0.18, k)], [side * (1.08 + wave), -0.45, mix(0.4, -0.12, k)], [side * (1.1 - wave), -1.02, mix(0.52, 0.02, k)], [side * (1.1 + wave), -1.6, mix(0.66, 0.16, k)], [side * (0.98 - wave), -2.1, mix(0.8, 0.3, k)], [side * 0.86, -2.42 + 0.14 * k, mix(0.8, 0.34, k)]], 0.31, 0.46, [1.12, 0.98, 1.08, 0.94][i]!, 0.8, i * 2 + side, 0.42);
+    // sweeps from the parting, over both sides of the forehead, down to the chest
+    for (const side of [1, -1]) for (let i = 5; i >= 0; i--) {
+      const k = i / 5, a0 = part + side * 0.05, e0 = 0.9 + 0.4 * k, far = side > 0 ? 0 : 0.12, wave = 0.1 + 0.025 * wob(i), len = 0.22 * wob(i * 3 + side);
+      h.lock([h.on(a0, e0, 0.02), h.on(a0 + side * (0.42 - far), e0 - 0.03, 0.2), h.on(side * (0.96 + 0.46 * k), 0.58 + 0.12 * k, 0.24), [side * (1.12 + 0.03 * k), 0.1, mix(0.46, -0.24, k)], [side * (1.07 + wave), -0.45, mix(0.42, -0.2, k)], [side * (1.09 - wave), -1.02, mix(0.54, -0.04, k)], [side * (1.09 + wave), -1.6, mix(0.68, 0.1, k)], [side * (0.98 - wave), -2.1, mix(0.8, 0.26, k)], [side * (0.98 + 0.5 * wave), -2.5 + len, mix(0.84, 0.32, k)]], 0.25, 0.5, [1.12, 0.96, 1.08, 0.94, 1.04, 0.92][i]!, 1.15, i * 2 + side, 0.42);
+    }
+    // the fringe: from the parting across the forehead, tucked behind the temple
+    for (let i = 2; i >= 0; i--) {
+      const k = i / 2;
+      h.lock([h.on(part - 0.02, 0.98 + 0.14 * k, 0.02), h.on(part + 0.3, 0.9 + 0.12 * k, 0.17), h.on(0.42, 0.62 + 0.16 * k, 0.13), h.on(0.86, 0.36 + 0.17 * k, 0.12), h.on(1.16, 0.08 + 0.2 * k, 0.14), h.on(1.3, -0.2 + 0.2 * k, 0.12)], 0.2, 0.45, [1.14, 1.0, 1.08][i]!, 1.2, i + 3, 0.4);
     }
   },
 };

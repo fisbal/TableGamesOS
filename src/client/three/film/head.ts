@@ -20,6 +20,8 @@ export interface Shape {
   lips: number;
   /** width of the mouth, 1 = wide */
   mouth: number;
+  /** height of the mouth, -0.8 = usual */
+  my: number;
   ear: number;
 }
 export interface Tones {
@@ -104,12 +106,12 @@ export class FilmHead {
   field(x: number, y: number, z: number, lids = true) {
     const s = this.s, ax = Math.abs(x), chinY = -s.long;
     let d = egg(x, y, z, 0, 0.27, -0.14, s.skull, 0.98, 1.08);
-    d = smin(d, egg(ax, y, z, s.cheek - 0.42, -0.4, 0.42, 0.42, 0.42, 0.46), 0.5);
+    d = smin(d, egg(ax, y, z, s.cheek - 0.42, mix(-0.4, s.my + 0.42, 0.5), 0.42, 0.42, 0.4, 0.46), 0.5);
     d = smin(d, egg(x, y, z, 0, mix(-0.4, chinY, 0.42), 0.2, s.jaw, 0.62, 0.68), 0.55);
     d = smin(d, egg(x, y, z, 0, chinY + 0.25, 0.52, s.chin, 0.25, 0.34), 0.4);
     // muzzle: the lips sit on a soft cushion
-    d = smin(d, egg(x, y, z, 0, -0.76, 0.66, 0.42, 0.3, 0.34), 0.3);
-    if (lids) { const e = this.eye; d = smin(d, Math.hypot(ax - e.c[0], y - e.c[1], z - e.c[2]) - e.r - LID, 0.22); }
+    d = smin(d, egg(x, y, z, 0, s.my + 0.04, 0.66, 0.42, 0.3, 0.34), 0.3);
+    if (lids) { const e = this.eye; d = smin(d, Math.hypot(ax - e.c[0], y - e.c[1], z - e.c[2]) - e.r - LID - (y > e.c[1] ? 0.02 : 0), 0.2); }
     const n = s.nose, ny = n.y;
     d = smin(d, seg(x, y, z, [0, 0.12, 0.82], [0, ny + 0.04, 0.98 + n.out * 0.6], 0.07 * n.w, 0.12 * n.w), 0.18);
     d = smin(d, egg(x, y, z, 0, ny, 1.0 + n.out, 0.185 * n.w, 0.185 * n.h, 0.2), 0.09);
@@ -146,11 +148,11 @@ export class FilmHead {
     const c = Math.cos(a), k = Math.sin(a);
     if (f < 2) {
       const side = f ? -1 : 1, shut = side > 0 ? p.shutL : p.shutR, e = this.s.eye, w = 0.235 * e, slant = this.s.slant * c * side;
-      const up = mix(0.17 * (1 - 0.18 * p.squint), -0.07, shut) * e, lo = mix(-0.165 * (1 - 0.42 * p.squint), -0.078, shut) * e, round = Math.abs(k) ** 0.92;
-      return [side * this.s.apart + c * w, 0.07 + (k > 0 ? up : lo) * round + slant * w * 0.5];
+      const arc = 0.075 * shut * (1 - c * c) - 0.03 * shut, up = mix(0.138 * (1 - 0.14 * p.squint), 0, shut) * e, lo = mix(-0.142 * (1 - 0.42 * p.squint), -0.006, shut) * e, round = Math.abs(k) ** 0.86;
+      return [side * this.s.apart + c * w, 0.07 + (k > 0 ? up : lo) * round - 0.05 * shut * e + arc * e + slant * w * 0.5];
     }
     const x = Math.sign(c) * Math.abs(c) ** 0.92, m = 1 - Math.abs(x) ** 2.3;
-    return [x * p.w * this.s.mouth, -0.8 + p.cy + (k >= 0 ? p.u : p.l) * m * (k >= 0 ? 1 : Math.abs(k) ** 0.25)];
+    return [x * p.w * this.s.mouth, this.s.my + p.cy + (k >= 0 ? p.u : p.l) * m * (k >= 0 ? 1 : Math.abs(k) ** 0.25)];
   }
 
   private pose(p: Pose, base?: { dirs: Float32Array; t: Float32Array }) {
@@ -218,7 +220,7 @@ export class FilmHead {
       i0 += F.n * F.rings; r0 += F.n * (f < 2 ? 1 : 4);
     });
     const n = full[0]!.length / 3, col = new Float32Array(n * 3), skin = new THREE.Color(this.t.skin), c = new THREE.Color();
-    const hot = skin.clone().lerp(new THREE.Color('#e2402e'), 0.5), lipC = skin.clone().lerp(new THREE.Color('#c4473f'), 0.32).lerp(new THREE.Color(this.t.lips), this.t.lipstick), cave = new THREE.Color('#4d1214'), edge = skin.clone().multiply(new THREE.Color('#8a5046'));
+    const hot = skin.clone().lerp(new THREE.Color('#e2402e'), 0.5), lipC = skin.clone().lerp(new THREE.Color('#c4473f'), 0.22).lerp(new THREE.Color(this.t.lips), this.t.lipstick), cave = new THREE.Color('#4d1214'), edge = skin.clone().multiply(new THREE.Color('#8a5046'));
     const shade = this.t.shadow ? new THREE.Color(this.t.shadow) : null, ny = this.s.nose.y;
     for (let i = 0; i < n; i++) {
       const [x, y, z] = [full[0]![i * 3]!, full[0]![i * 3 + 1]!, full[0]![i * 3 + 2]!];
@@ -232,8 +234,9 @@ export class FilmHead {
         const up = Math.sin((N.tag[i * 3 + 1]! / 52) * Math.PI * 2);
         if (shade && up > 0) c.lerp(shade, 0.55 * (1 - smooth(clamp(j / 7))));
         c.lerp(edge, j === 0 ? 0.35 : j === 1 ? 0.12 : 0);
+        if (up > 0) c.lerp(edge, 0.3 * up ** 0.5 * Math.exp(-(((j - 4.2) / 0.8) ** 2)));
       }
-      if (f === 2) c.lerp(lipC, [1, 1, 1, 0.75, 0.2][j] ?? 0);
+      if (f === 2) c.lerp(lipC, [1, 1, 0.9, 0.55, 0.2, 0.05][j] ?? 0);
       if (i >= N.n) {
         const m = i - N.n;
         if (m < 104) c.lerp(edge, 0.6);
@@ -305,7 +308,7 @@ export class FilmHead {
     // seen from the front: white, a wide iris, a wide pupil
     g.fillStyle = '#fbf8f4';
     g.fillRect(0, 0, 512, 512);
-    const R = 98, q = g.createRadialGradient(256, 256, R * 0.3, 256, 256, R);
+    const R = 112, q = g.createRadialGradient(256, 256, R * 0.3, 256, 256, R);
     q.addColorStop(0, css(iris.clone().multiplyScalar(0.7))); q.addColorStop(0.7, css(iris)); q.addColorStop(0.9, css(iris.clone().multiplyScalar(0.5))); q.addColorStop(1, css(iris.clone().multiplyScalar(0.2)));
     g.fillStyle = q; g.beginPath(); g.arc(256, 256, R, 0, 7); g.fill();
     const lit = g.createRadialGradient(256, 340, 4, 256, 320, 100);
@@ -339,7 +342,7 @@ export class FilmHead {
       const out: number[] = [];
       for (let i = 0; i <= 28; i++) for (let j = 0; j <= 5; j++) {
         const k = (i / 28) * 2 - 1, a = Math.acos(clamp(k, -1, 1)), [x, y0] = this.edge(2, top ? a : -a, p), v = j / 5, y = top ? y0 + 0.05 - 0.17 * v * (1 - 0.35 * k * k) : y0 - 0.05 + 0.1 * v;
-        const z = this.front(x * 0.97, clamp(y0, -1.1, -0.5))[2] - 0.075 - 0.1 * k * k - 0.03 * (Math.abs(v - 0.45) * 2) ** 2;
+        const z = this.front(x * 0.97, clamp(y0, this.s.my - 0.3, this.s.my + 0.3))[2] - 0.075 - 0.1 * k * k - 0.03 * (Math.abs(v - 0.45) * 2) ** 2;
         out.push(x * 0.97, y, z);
       }
       return Float32Array.from(out);
@@ -369,7 +372,7 @@ export class FilmHead {
       for (const side of [1, -1]) {
         const up = side > 0 ? p.browL : p.browR, pts: V3[] = [];
         for (let i = 0; i < N; i++) {
-          const k = i / (N - 1), x = this.s.apart + mix(-0.25, 0.3, k), y = 0.07 + 0.3 * this.s.eye + 0.13 + T.browArch * (Math.sin(Math.PI * k ** 0.85) - 0.42 * k) - 0.06 * (1 - k) ** 2 + 0.1 * up + p.worry * mix(0.13, -0.07, k);
+          const k = i / (N - 1), x = this.s.apart + mix(-0.25, 0.3, k) * (0.5 + 0.5 * this.s.eye), y = 0.07 + 0.16 * this.s.eye + 0.27 + T.browArch * (Math.sin(Math.PI * k ** 0.85) - 0.42 * k) - 0.045 * (1 - k) ** 2 + 0.1 * up + p.worry * mix(0.13, -0.07, k);
           pts.push(this.front(side * x, y, 0.95, false));
         }
         this.rope(pts, (k) => T.browThick * 0.075 * Math.sqrt(Math.max(0.01, 1 - Math.max(0, 1 - k / 0.13) ** 2)) * Math.min(1, 0.06 + (1 - k) * 2.4) ** 0.6, 0.55, out);

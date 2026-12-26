@@ -9,14 +9,14 @@ import type { Mood } from '../avatars/face';
 interface Film { shape: Shape; tones: Tones; hair: [style: string, color: string]; glasses?: string; build: Build; wear: Outfit }
 export const FILM: Record<string, Film> = {
   him: {
-    shape: { skull: 0.93, cheek: 0.9, jaw: 0.77, chin: 0.36, long: 1.48, nose: { w: 1.05, h: 1, out: 0.1, y: -0.35 }, eye: 1.08, apart: 0.44, slant: 0, lips: 0.55, mouth: 1, ear: 1.12 },
-    tones: { skin: '#f3c3a2', blush: 0.95, lips: '#c4473f', lipstick: 0, iris: '#6a5040', brow: '#4a2a1c', browThick: 1.05, browArch: 0.08, lashes: 0 },
-    hair: ['quiff', '#7a4a33'], glasses: '#17171b', build: { chest: 0.16, waist: 0.142, hip: 0.146, neck: 0.056, bust: 0, arm: 0.047, leg: 0.076, hand: 1.08 }, wear: { top: 'sweater', color: '#1d5a45', shirt: '#f3ead9', legs: '#3a3f55', shoes: '#7a4a2a', suit: 'spade' },
+    shape: { skull: 0.93, cheek: 0.9, jaw: 0.77, chin: 0.36, long: 1.4, nose: { w: 0.95, h: 0.95, out: 0.09, y: -0.32 }, eye: 1.16, apart: 0.42, slant: 0.05, lips: 0.4, mouth: 0.95, my: -0.77, ear: 1.12 },
+    tones: { skin: '#f3bda2', blush: 0.9, lips: '#c4473f', lipstick: 0, iris: '#6a5040', brow: '#4a2a1c', browThick: 0.92, browArch: 0.12, lashes: 0.3 },
+    hair: ['quiff', '#7a4a33'], glasses: '#17171b', build: { chest: 0.152, waist: 0.138, hip: 0.146, neck: 0.056, bust: 0, arm: 0.043, leg: 0.076, hand: 1.08 }, wear: { top: 'sweater', color: '#1d5a45', shirt: '#f3ead9', legs: '#3a3f55', shoes: '#7a4a2a', suit: 'spade' },
   },
   her: {
-    shape: { skull: 0.94, cheek: 0.91, jaw: 0.72, chin: 0.27, long: 1.4, nose: { w: 0.74, h: 0.78, out: 0.03, y: -0.33 }, eye: 1.13, apart: 0.43, slant: 0.2, lips: 1.15, mouth: 0.86, ear: 0.82 },
-    tones: { skin: '#f3c5a5', blush: 0.85, lips: '#d8505e', lipstick: 0.75, iris: '#3f8f7a', brow: '#5a2f1c', browThick: 0.7, browArch: 0.1, lashes: 0.85, shadow: '#c98066' },
-    hair: ['waves', '#7a3b24'], build: { chest: 0.13, waist: 0.108, hip: 0.146, neck: 0.042, bust: 1, arm: 0.038, leg: 0.074, hand: 0.92 }, wear: { top: 'rollneck', color: '#efe0c6', legs: '#5a2438', shoes: '#c98a1e', suit: 'heart' },
+    shape: { skull: 0.95, cheek: 0.87, jaw: 0.64, chin: 0.25, long: 1.2, nose: { w: 0.5, h: 0.56, out: -0.01, y: -0.26 }, eye: 1.2, apart: 0.425, slant: 0.2, lips: 0.85, mouth: 0.76, my: -0.67, ear: 0.82 },
+    tones: { skin: '#f5c4ab', blush: 0.9, lips: '#d8757a', lipstick: 0.55, iris: '#3f8f7a', brow: '#5a2f1c', browThick: 0.55, browArch: 0.12, lashes: 0.7, shadow: '#c98066' },
+    hair: ['waves', '#7a3b24'], build: { chest: 0.13, waist: 0.108, hip: 0.146, neck: 0.042, bust: 1, arm: 0.034, leg: 0.074, hand: 0.92 }, wear: { top: 'rollneck', color: '#93304f', legs: '#39405a', shoes: '#c98a1e', suit: 'heart' },
   },
 };
 const SIZE = 0.118;

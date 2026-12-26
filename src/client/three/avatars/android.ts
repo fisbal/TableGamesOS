@@ -53,7 +53,15 @@ export class Android extends Robot {
       // our own body, clothes and hands instead of the robot's
       const sk = shell.skeleton, body = meshes.find((m) => m.name === shell.name)!;
       for (const m of meshes) m.visible = false;
-      for (const m of tie(human.body(), body, new THREE.Matrix4().multiplyMatrices(sk.bones[0]!.matrixWorld, sk.boneInverses[0]!).invert())) { this.own.push(m); }
+      for (const m of tie(human.body(), body, new THREE.Matrix4().multiplyMatrices(sk.bones[0]!.matrixWorld, sk.boneInverses[0]!).invert())) this.own.push(m);
+      // relaxed shoulders: the arms start a little lower
+      for (const s of ['Left', 'Right']) {
+        const arm = this.bone(s + 'Arm');
+        arm.parent!.updateWorldMatrix(true, false);
+        const p = arm.getWorldPosition(new THREE.Vector3());
+        p.y -= 0.028;
+        arm.position.copy(arm.parent!.worldToLocal(p));
+      }
     }
     widen((n) => this.bone(n), l.build);
 
