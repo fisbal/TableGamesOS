@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import { trento, trentoBot, bestKeep, HITS, type TState } from './logic';
+import { seeded } from '../../shared/rng';
+import { ranking } from '../../client/ui/ranking';
+
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i }));
+/** An rng that gives these dice, in order. */
+const dice = (...d: number[]) => {
+  let i = 0;
+  return () => {
+    if (i >= d.length) throw new Error('no dice left');
+    return (d[i++]! - 0.5) / 6;
+  };
+};
+const start = (n: number, o = {}): TState => ({ ...trento.setup(people(n), o, () => 0) });
+const act = (s: TState, a: any, rng = dice()) => {
+  const r = trento.apply(s, s.players[s.turn]!.id, a, rng);
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+};
+/** The player to move rolls these six and keeps them all. */
+const all = (s: TState, ...d: number[]) => act(act(s, { t: 'roll' }, dice(...d)), { t: 'roll', keep: [0, 1, 2, 3, 4, 5] });
+
+describe('Trento: building a total', () => {
+  it('keeps at least one die and rolls the rest', () => {
+    let s = act(start(2), { t: 'roll' }, dice(6, 1, 2, 5, 3, 3));
+    expect(trento.apply(s, 'p0', { t: 'roll', keep: [] }, dice())).toEqual({ ok: false, error: 'trento.err.pick' });
+    expect(trento.apply(s, 'p0', { t: 'roll', keep: [6] }, dice()).ok).toBe(false);
+    expect(trento.apply(s, 'p1', { t: 'roll' }, dice())).toEqual({ ok: false, error: 'err.notYourTurn' });
+    s = act(s, { t: 'roll', keep: [0, 3] }, dice(4, 4, 6, 1));
+    expect(s.kept).toEqual([6, 5]);
+    expect(s.roll).toEqual([4, 4, 6, 1]);
+  });
+  it('under 30 costs the difference', () => {
+    const s = all(start(3), 6, 6, 6, 4, 3, 1); // 26
+    expect(s.players.map((p) => p.points)).toEqual([26, 30, 30]);
+    expect(s.players[s.turn]!.id).toBe('p1');
+  });
+  it('exactly 30 costs nobody anything', () => {
+    const s = all(start(2), 5, 5, 5, 5, 5, 5);
+    expect(s.players.map((p) => p.points)).toEqual([30, 30]);
+    expect(s.turn).toBe(1);
+  });
+  it('the last die is kept by itself', () => {
+    const s = act(act(start(2), { t: 'roll' }, dice(6, 6, 6, 5, 5, 1)), { t: 'roll', keep: [0, 1, 2, 3, 4] }, dice(2));
+    expect(s.turn).toBe(1);
+    expect(s.shown).toEqual({ by: 'p0', dice: [6, 6, 6, 5, 5, 2], kind: 'sum', face: 0 });
+  });
+});
+
+describe('Trento: attacks', () => {
+  it('34 attacks with 4s for as long as they come', () => {
+    let s = all(start(3), 6, 6, 6, 6, 5, 5);
+    expect(s.attack).toMatchObject({ face: 4, who: null, dice: 6 });
+    expect(trento.apply(s, 'p0', { t: 'strike' }, dice())).toEqual({ ok: false, error: 'trento.err.aim' });
+    expect(trento.apply(s, 'p0', { t: 'strike', who: 'p0' }, dice()).ok).toBe(false);
+    expect(trento.apply(s, 'p0', { t: 'roll' }, dice()).ok).toBe(false);
+    s = act(s, { t: 'strike', who: 'p2' }, dice(4, 1, 4, 2, 3, 6));
+    expect(s.players[2]!.points).toBe(22);
+    expect(trento.view(s, null).targets).toEqual(['p2']);
+    s = act(s, { t: 'strike' }, dice(1, 4, 1, 1));
+    expect(s.players[2]!.points).toBe(18);
+    s = act(s, { t: 'strike' }, dice(1, 1, 1));
+    expect(s.players.map((p) => p.points)).toEqual([30, 30, 18]);
+    expect(s.turn).toBe(1);
+  });
+  it('six hits: all the dice come back', () => {
+    let s = all(start(2), 6, 6, 6, 5, 5, 3); // 31
+    s = act(s, { t: 'strike' }, dice(1, 1, 1, 1, 1, 1));
+    expect(s.attack!.dice).toBe(6);
+    expect(s.players[1]!.points).toBe(24);
+  });
+  it('can be set to hit the next player only', () => {
+    const s = all(start(4, { aim: 'next' }), 6, 6, 6, 6, 6, 6);
+    expect(s.attack!.who).toBe('p1');
+    expect(trento.apply(s, 'p0', { t: 'strike', who: 'p2' }, dice(6, 6, 6, 6, 6, 6))).toMatchObject({ ok: true, state: { players: [{}, { out: 1 }, { points: 30 }, {}] } });
+  });
+});
+
+describe('Trento: the end', () => {
+  it('ranks players who are out by how long they lasted', () => {
+    let s = start(3);
+    s.players[1]!.points = 6;
+    s.players[2]!.points = 6;
+    s = act(all(s, 6, 6, 6, 6, 6, 6), { t: 'strike', who: 'p2' }, dice(6, 1, 1, 1, 1, 1));
+    expect(s.players[2]).toMatchObject({ points: 0, out: 1 });
+    expect(s.players[s.turn]!.id).toBe('p1');
+    s = act(s, { t: 'roll' }, dice(1, 1, 1, 1, 1, 1));
+    s = act(s, { t: 'roll', keep: [0, 1, 2, 3, 4, 5] });
+    expect(s.winner).toEqual(['p0']);
+    const r = ranking({ view: trento.view(s, null), winners: s.winner, players: people(3) as any });
+    expect(r.map((x) => [x.id, x.place, x.score])).toEqual([['p0', 1, 30], ['p1', 2, 0], ['p2', 3, 0]]);
+  });
+  it('after the last round, most points wins', () => {
+    let s = start(2, { rounds: 5 });
+    for (let i = 0; i < 5; i++) {
+      expect([s.round, s.winner]).toEqual([i + 1, null]);
+      s = all(s, 5, 5, 5, 5, 5, 5);
+      s = all(s, 5, 5, 5, 5, 5, 4);
+    }
+    expect(s.winner).toEqual(['p0']);
+    expect(s.players.map((p) => p.points)).toEqual([30, 25]);
+  });
+  it('goes on when somebody leaves, whatever they were doing', () => {
+    let s = all(start(4), 6, 6, 6, 6, 5, 5);
+    s = act(s, { t: 'strike', who: 'p2' }, dice(4, 1, 1, 1, 1, 1));
+    const target = trento.onPlayerLeave!(s, 'p2', dice());
+    expect(trento.view(target, null).targets).toEqual(['p1', 'p3']);
+    const attacker = trento.onPlayerLeave!(s, 'p0', dice());
+    expect([attacker.phase, attacker.turn]).toEqual(['start', 1]);
+    let t = attacker;
+    for (const id of ['p1', 'p2']) t = trento.onPlayerLeave!(t, id, dice());
+    expect(t.winner).toEqual(['p3']);
+    expect(trento.view(t, null).standings!.map((x) => x.id)).toEqual(['p3']);
+  });
+});
+
+describe('Trento: robots', () => {
+  it('knows the odds', () => {
+    expect(HITS).toBeGreaterThan(1);
+    expect(HITS).toBeLessThan(2.2);
+    expect(bestKeep([6, 6, 6, 6, 6, 6], [], 30)).toBe(6);
+    expect(bestKeep([6, 1, 1, 1, 1, 1], [], 30)).toBe(1);
+  });
+  it.each([2, 3, 4, 5, 6, 7, 8, 9, 10])('%i players finish, in every rule set', (n) => {
+    for (const o of [{}, { rounds: 5 }, { rounds: 10, start: 20 }, { aim: 'next' }, { start: 50 }] as Record<string, string | number>[])
+      for (let g = 0; g < 6; g++) {
+        const rng = seeded(n * 100 + g);
+        let s = trento.setup(people(n), { ...o, level: (g % 3) + 1 }, rng);
+        let moves = 0;
+        while (!s.winner) {
+          const id = s.players[s.turn]!.id;
+          expect(s.players[s.turn]!.out).toBe(0);
+          const before = JSON.stringify(s);
+          const r = trento.apply(s, id, trentoBot(s, id, rng)!, rng);
+          expect(JSON.stringify(s)).toBe(before);
+          if (!r.ok) throw new Error(r.error);
+          s = r.state;
+          expect(++moves).toBeLessThan(6000);
+        }
+      }
+  });
+});

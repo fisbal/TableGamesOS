@@ -14,8 +14,8 @@ import { NAME_MAX } from '../src/net/host';
 import { LangSwitch } from '../src/client/ui/LangSwitch';
 
 const PICS = import.meta.glob<string>('./trophies/*.webp', { eager: true, import: 'default', query: '?inline' });
-const GAMES = ['surpass', 'jokero', 'finalo', 'cascade', 'greedy', 'lettra', 'chess', 'checkers', 'klondike', 'mahjong', 'spider', 'sudoku', 'blocks'];
-const most = (g: string) => (GAMES.indexOf(g) > 7 ? 1 : g === 'chess' || g === 'checkers' ? 2 : 3);
+const GAMES = ['surpass', 'jokero', 'finalo', 'trento', 'cascade', 'greedy', 'lettra', 'chess', 'checkers', 'klondike', 'mahjong', 'spider', 'sudoku', 'blocks'];
+const most = (g: string) => (GAMES.indexOf(g) > 8 ? 1 : g === 'chess' || g === 'checkers' ? 2 : 3);
 
 function Demo() {
   const { t, lang } = useI18n();

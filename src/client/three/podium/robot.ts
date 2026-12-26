@@ -42,11 +42,15 @@ const a = V(), b = V(), c = V(), t = V(), d = V(), p = V(), e = V(), u = V(), v 
 const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), wq = new THREE.Quaternion();
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 
+const BENT = ['Spine', 'Spine1', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
+
 export class Robot {
   root = new THREE.Group();
   arms: Record<Side, ArmPose>;
   /** head turn: up/down and left/right, on top of the idle */
   look = { x: 0, y: 0 };
+  /** bones bent forwards (+) or backwards, in radians, on top of the idle: legs, feet and spine */
+  bend: Record<string, number> = {};
   chest: THREE.Object3D;
   neck: THREE.Object3D;
   private mixer: THREE.AnimationMixer;
@@ -79,6 +83,7 @@ export class Robot {
     });
     for (const s of ['Left', 'Right']) for (const n of ['Shoulder', 'Arm', 'ForeArm', 'Hand']) this.posed.push(this.bone(s + n));
     for (const [n, o] of this.bones) if (/Hand(Index|Middle|Ring|Pinky|Thumb)[123]$/.test(n)) this.posed.push(o);
+    for (const n of BENT) this.posed.push(this.bone(n));
     this.posed.push(this.bone('Neck'), this.bone('Head'));
     this.chest = this.bone('Spine2');
     this.neck = this.bone('Neck');
@@ -103,6 +108,12 @@ export class Robot {
     this.mixer.update(dt);
     for (const o of this.posed) this.rest.get(o)!.copy(o.quaternion);
     this.root.updateMatrixWorld(true);
+    // a leg is bent from the hip down, the back from the bottom up
+    for (const n of BENT)
+      if (this.bend[n]) {
+        this.root.getWorldQuaternion(wq);
+        this.turnWorld(this.bone(n), q.setFromAxisAngle(u.copy(X).applyQuaternion(wq), this.bend[n]!), 1);
+      }
     if (this.look.x || this.look.y)
       for (const n of ['Neck', 'Head']) {
         const o = this.bone(n);

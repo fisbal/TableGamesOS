@@ -10,9 +10,10 @@ Family games online: up to **10 players** around one table, from any phone, tabl
 2. **Cascade** — race to empty your stock by building four shared ladders from 1 to 12. Star cards are wild. 2–10 players.
 3. **Jokero** — rummy with secret missions; Jokers and 2s are wild. First to 3, 5 or 7 missions. 2–10 players.
 4. **Finalo** — match the colour or the symbol, doubt a Prism +4, call “Finalo!” before your last card; house rules as options. 2–10 players.
-5. **Greedy** — push-your-luck dice: Classic 10,000, Modern Farkle or 5-dice Greed. 1–10 players.
-6. **Lettra** — crossword tiles in French or English. 1–4 players.
-7. **Chess 3D** and 8. **Checkers 3D** — on a wooden club set. 2 players, or against a robot.
+5. **Trento** — six dice and the number 30: fall short and you lose points, go over and you attack; last shield standing. 2–10 players.
+6. **Greedy** — push-your-luck dice: Classic 10,000, Modern Farkle or 5-dice Greed. 1–10 players.
+7. **Lettra** — crossword tiles in French or English. 1–4 players.
+8. **Chess 3D** and 9. **Checkers 3D** — on a wooden club set. 2 players, or against a robot.
 
 **One player** (start at once, no table code, saved on the device)
 1. **Solitaire** — Klondike, 1 or 3 cards; each deal is checked to be winnable unless you choose pure luck.
@@ -54,7 +55,7 @@ Family games online: up to **10 players** around one table, from any phone, tabl
   and run `node scripts/check-play.mjs` (screenshots in `screens/`).
 - Every push to `main` runs all checks and publishes to GitHub Pages (`gh-pages`), see `.github/workflows/build.yml`.
 
-Cascade, Jokero and Finalo have their own names, art and rule text. They are not affiliated with any other card game or its publisher.
+Cascade, Jokero, Finalo and Trento have their own names, art and rule text. They are not affiliated with any other card game or its publisher.
 
 By MartinB.
 
