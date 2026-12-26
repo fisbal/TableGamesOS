@@ -19,7 +19,7 @@ export interface LinkEvents {
   onClosed(reason: string): void;
   onWelcome?(playerId: string, token: string, code: string): void;
   onReact?(from: string, emoji: string, id: number): void;
-  /** a player's android shows off */
+  /** a player shows off */
   onBrag?(from: string, id: number): void;
   /** Voice: call set-up from another player, or the sound of a voice message. */
   onVoice?(msg: VoiceMsg): void;

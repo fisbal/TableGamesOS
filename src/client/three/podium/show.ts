@@ -7,11 +7,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clamp, disposeTree, mix, outBack, outCubic, smooth, span } from './kit';
-import { loadRobot, Robot } from './robot';
-import { Android } from '../avatars/android';
-import type { Human } from '../humans/human';
-import { humanFor } from '../humans/load';
-import { avatarDef } from '../../../shared/avatars';
+import { Bust, BUST, loadPerson } from '../painted/bust';
 import { Beam, buildCurtain, buildFloor, buildRays, buildStep, buildWreath, Confetti, Sparks, STEP_H, STEP_X, Streamers } from './stage';
 import { buildMedal, buildTrophy, type Trophy } from './trophy';
 
@@ -19,9 +15,8 @@ export interface PodiumPlayer {
   name: string;
   /** 1, 2 or 3; equal places are allowed */
   place: number;
-  /** colour of the robot's joints */
   color: string;
-  /** the player's android; without one, the plain robot */
+  /** the player's painted person */
   avatar?: string;
 }
 
@@ -39,6 +34,8 @@ export interface ShowOptions {
 
 export type Beat = { k: 'intro' } | { k: 'medal'; i: number } | { k: 'cup' } | { k: 'raise' } | { k: 'results' };
 
+/** a medal hangs from the rim of the badge, on the outer side: never over the face */
+const MEDAL = { x: 0.45, y: 0.5 };
 const CUP = 1.18; // the cup is a little larger than life
 const RIBBONS: Record<number, [string, string]> = { 1: ['#0f6b4a', '#f2d98a'], 2: ['#1c4fa0', '#ffffff'], 3: ['#9c2230', '#ffffff'] };
 
@@ -54,7 +51,7 @@ interface Shot {
 
 interface Figure {
   p: PodiumPlayer;
-  bot: Robot;
+  bot: Bust;
   x: number;
   top: number;
   medal?: THREE.Group;
@@ -64,12 +61,6 @@ interface Figure {
 }
 
 const V = () => new THREE.Vector3();
-
-/** Palm directions, in the robot's own space: it looks towards +z, its left hand is on the +x side. */
-const FRONT = new THREE.Vector3(0, 0, 1), TO_LEFT = new THREE.Vector3(1, 0, 0), TO_RIGHT = new THREE.Vector3(-1, 0, 0);
-
-/** Reads the robot ahead of time. */
-export const warmUp = () => loadRobot();
 
 export class Show {
   /** seconds until the results come in */
@@ -107,15 +98,14 @@ export class Show {
   private tmp2 = V();
 
   static async create(host: HTMLElement, o: ShowOptions) {
-    const [gltf, humans] = await Promise.all([
-      loadRobot(),
-      Promise.all(o.players.map((p) => humanFor(p.avatar))),
+    const [people] = await Promise.all([
+      Promise.all(o.players.map((p) => loadPerson(p.avatar))),
       document.fonts?.load(`700 60px Cinzel`, o.players.map((p) => p.name).join('') + 'A').catch(() => null),
     ]);
-    return new Show(host, o, gltf, humans);
+    return new Show(host, o, people);
   }
 
-  private constructor(private host: HTMLElement, private o: ShowOptions, gltf: Awaited<ReturnType<typeof loadRobot>>, humans: (Human | undefined)[]) {
+  private constructor(private host: HTMLElement, private o: ShowOptions, people: Awaited<ReturnType<typeof loadPerson>>[]) {
     const small = Math.min(innerWidth, innerHeight) < 600;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
@@ -161,16 +151,7 @@ export class Show {
       const step = buildStep(p.place);
       step.position.x = x;
       s.add(step);
-      const def = avatarDef(p.avatar);
-      const bot = def ? new Android(gltf, def, humans[i]) : new Robot(gltf, p.color, i * 1.37);
-      // the stage lamps are strong: pale skin would turn plain white
-      if (humans[i]) {
-        const seen = new Set<THREE.Material>();
-        bot.root.traverse((o) => {
-          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-          if (m?.isMeshStandardMaterial && m.metalness < 0.5 && !seen.has(m)) seen.add(m), m.color.multiplyScalar(0.68);
-        });
-      }
+      const bot = new Bust(people[i]!, p.avatar, i);
       bot.root.position.set(x, top, 0);
       bot.root.rotation.y = i === 1 ? 0.12 : i === 2 ? -0.12 : 0;
       s.add(bot.root);
@@ -240,7 +221,7 @@ export class Show {
     for (const { i } of order) {
       const f = this.figs[i]!;
       if (f.p.place === 1) continue;
-      this.shots.push({ t: f.t + 0.7, at: [f.x * 0.94, f.top + 1.22, 0], w: 1.25, h: 1.65, yaw: f.x > 0 ? 0.2 : -0.2, pitch: 0.02 }, { t: f.t + 2.3, at: [f.x * 0.94, f.top + 1.22, 0], w: 1.2, h: 1.6, yaw: f.x > 0 ? 0.08 : -0.08, pitch: 0.02 });
+      this.shots.push({ t: f.t + 0.7, at: [f.x * 0.94, f.top + 0.7, 0], w: 1.45, h: 1.75, yaw: f.x > 0 ? 0.2 : -0.2, pitch: 0.02 }, { t: f.t + 2.3, at: [f.x * 0.94, f.top + 0.7, 0], w: 1.4, h: 1.7, yaw: f.x > 0 ? 0.08 : -0.08, pitch: 0.02 });
       this.beats.push({ t: f.t + 0.35, b: { k: 'medal', i } });
     }
     const w0 = this.figs[clamp(o.focus ?? 0, 0, n - 1)]!;
@@ -251,7 +232,7 @@ export class Show {
       { t: T.cup + 1.0, at: [win.x, cy + 0.04, 0.55], w: 0.86, h: 1.35, yaw: -0.24, pitch: 0.05 },
       { t: T.write + 0.1, at: [win.x, cy, 0.55], w: 0.64, h: 1.14, yaw: -0.14, pitch: 0.04 },
       { t: T.written + 0.35, at: [win.x, cy, 0.55], w: 0.62, h: 1.12, yaw: 0.16, pitch: 0.04 },
-      { t: T.take + 0.9, at: [win.x, win.top + 1.15, 0], w: 1.7, h: 2.5, yaw: 0.1, pitch: -0.02 },
+      { t: T.take + 0.9, at: [win.x, win.top + 0.85, 0], w: 1.7, h: 2.3, yaw: 0.1, pitch: -0.02 },
       { t: T.raise + 0.9, at: [win.x * 0.4, win.top + 1.3, 0], w: n === 1 ? 2.2 : 2.9, h: 3.7, yaw: 0, pitch: -0.07 },
       { t: T.raise + 3.2, at: [n === 2 ? -STEP_X / 2 : 0, 1.93, 0], w: W, h: 4.15, yaw: -0.05, pitch: 0.03 },
     );
@@ -370,12 +351,14 @@ export class Show {
     for (const f of this.figs) if (!f.cup) focus = Math.max(focus, smooth(span(t, f.t - 0.2, f.t + 0.4)) * (1 - smooth(span(t, f.t + 2.5, f.t + 2.9))));
     focus = Math.max(focus, smooth(span(t, T.cup - 0.1, T.cup + 0.6)) * (1 - party));
     this.lamps[0]!.intensity = up * mix(1.9, 0.75, focus) + party * 0.7;
+    const room = up * mix(0.92, 0.42, focus);
     this.amb.intensity = 0.06 + up * mix(0.3, 0.12, focus) + party * 0.2;
     this.scene.environmentIntensity = 0.05 + up * mix(0.42, 0.3, focus) + party * 0.12;
     this.figs.forEach((f, i) => {
       const end = f.cup ? 1e9 : f.t + 2.8;
       const on = smooth(span(t, f.t - 0.1, f.t + 0.35)) * (1 - 0.75 * smooth(span(t, end - 0.4, end)));
       this.lamps[i + 1]!.intensity = on * (f.cup ? 1.7 : 2);
+      f.bot.lit = clamp(Math.max(room, on) + party * 0.1);
     });
     this.beams.forEach((b, i) => {
       const s = i < 3 ? -1 : 1;
@@ -401,41 +384,22 @@ export class Show {
 
   private act(f: Figure, t: number, dt: number, party: number) {
     const { bot } = f;
-    const { Left: L, Right: R } = bot.arms;
     const { T } = this;
-    L.w = R.w = L.grip = R.grip = 0;
-    bot.palm.Left = bot.palm.Right = null;
-    bot.look.x = bot.look.y = 0;
+    bot.lean.x = bot.lean.y = bot.lean.z = 0;
     let hop = 0;
 
     if (f.medal) {
-      // bows the head as the medal comes down, then waves to the room
+      // bows as the medal comes down, thanks the room with a wink, then rocks for the winner
       const got = f.t + 1.35;
-      const nod = smooth(span(t, f.t + 0.6, f.t + 1.1)) * (1 - smooth(span(t, got, got + 0.45)));
-      bot.look.x = nod * 0.55;
-      const wave = smooth(span(t, got + 0.2, got + 0.6)) * (1 - smooth(span(t, got + 1.5, got + 2)));
-      const s = f.x > 0 ? -1 : 1; // the arm on the winner's side stays free of the neighbour
-      const out = s > 0 ? R : L;
-      const os = s > 0 ? -1 : 1;
-      if (wave > 0) {
-        out.w = wave;
-        out.to.set(os * (0.42 + Math.sin(t * 9) * 0.09), 1.78, 0.16);
-        out.elbow.set(os, -0.5, 0);
-        out.fingers.set(os * (0.1 + Math.sin(t * 9) * 0.35), 1, 0.05);
-        bot.palm[s > 0 ? 'Right' : 'Left'] = FRONT;
-      }
+      bot.lean.x = smooth(span(t, f.t + 0.6, f.t + 1.1)) * (1 - smooth(span(t, got, got + 0.45))) * 0.16;
+      const glad = span(t, got + 0.15, got + 1.25);
+      hop = Math.abs(Math.sin(glad * Math.PI * 2)) * 0.07 * (1 - glad);
+      bot.lean.z = Math.sin(glad * Math.PI * 4) * 0.07 * (1 - glad);
+      bot.face(t < f.t + 0.5 || party > 0 ? 'smile' : t < got ? 'blink' : t > got + 0.45 && t < got + 1.15 ? 'wink' : 'smile');
       if (party > 0) {
-        // applause for the winner
-        const k = party, c = Math.abs(Math.sin(t * 7.5 + f.x));
-        for (const [h, q] of [[L, 1], [R, -1]] as const) {
-          h.w = Math.max(h.w * (1 - k), k);
-          h.to.set(q * (0.035 + c * 0.13), 1.3 + q * 0.012, 0.4);
-          h.elbow.set(q, -0.75, -0.1);
-          h.fingers.set(q * -0.1, 0.85, 0.5);
-          bot.palm[q > 0 ? 'Left' : 'Right'] = q > 0 ? TO_RIGHT : TO_LEFT;
-        }
-        bot.look.y = party * (f.x > 0 ? -0.5 : 0.5);
-        hop = party * Math.max(0, Math.sin(t * 4.2 + f.x)) * 0.02;
+        bot.lean.z += Math.sin(t * 5.2 + f.x) * 0.055 * party;
+        bot.lean.y = party * (f.x > 0 ? -0.22 : 0.22);
+        hop += party * Math.abs(Math.sin(t * 5.2 + f.x)) * 0.035;
       }
     }
 
@@ -446,11 +410,11 @@ export class Show {
       const lift = outBack(span(t, T.raise, T.raise + 0.75), 1.2);
       g.visible = t >= T.cup;
       hop = Math.max(0, Math.sin(span(t, T.raise + 0.1, T.raise + 0.75) * Math.PI)) * 0.2 + (t > T.raise + 1.1 ? Math.max(0, Math.sin((t - T.raise - 1.1) * 5.2)) * 0.09 * (1 - span(t, T.raise + 3, T.raise + 4)) : 0);
-      // it hangs in the light, comes to the hands, then goes up
+      // it hangs in the light, sinks in front of the winner, then rises over their head
       const fy = this.floatY();
       const x = Math.sin(t * 1.1) * 0.035 * lift;
-      const y = mix(mix(fy + 1.9 * (1 - come), 0.98, take), 1.87, lift) + hop + Math.sin(t * 1.8) * 0.006 * come * (1 - take);
-      const z = mix(mix(0.55, 0.36, take), 0.1, lift);
+      const y = mix(mix(fy + 1.9 * (1 - come), 0.9, take), BUST.top + 0.06, lift) + hop + Math.sin(t * 1.8) * 0.006 * come * (1 - take);
+      const z = mix(mix(0.55, 0.5, take), 0.06, lift);
       this.tmp.set(x, y, z);
       g.position.set(f.x + this.tmp.x, f.top + this.tmp.y, this.tmp.z);
       g.rotation.set(mix(0, 0.1, lift), (1 - come) * 5.2 + Math.sin(t * 1.1) * 0.1 * lift, Math.sin(t * 2.3) * 0.045 * lift);
@@ -464,33 +428,14 @@ export class Show {
         (f as any).hot = heat > 0;
       }
 
-      if (take > 0) {
-        g.updateMatrixWorld(true);
-        bot.root.position.y = f.top + hop;
-        bot.root.updateMatrixWorld(true);
-        const up = clamp(lift);
-        for (const [h, grip, q] of [[L, c.grips.left, 1], [R, c.grips.right, -1]] as const) {
-          h.w = take;
-          h.grip = mix(take, 0.35, clamp(lift));
-          // carried by the handles, then held up by its base
-          this.tmp2.set(q * mix(Math.abs(grip.x), c.grips.under.x, up), mix(grip.y, c.grips.under.y, up), 0);
-          h.to.copy(bot.root.worldToLocal(g.localToWorld(this.tmp2)));
-          h.to.y -= mix(0.05, 0.085, up);
-          h.to.x += q * mix(0.035, 0.012, up);
-          // the palms face each other, with the cup between them
-          bot.palm[q > 0 ? 'Left' : 'Right'] = q > 0 ? TO_RIGHT : TO_LEFT;
-          h.elbow.set(q, mix(-0.8, -0.1, lift), mix(-0.2, 0.35, lift));
-          h.fingers.set(q * mix(-0.35, 0.02, lift), mix(0.75, 1, lift), mix(0.55, 0.15, lift));
-        }
-      }
       const watch = smooth(span(t, T.cup + 0.3, T.cup + 1)) * (1 - take);
-      bot.look.x = watch * 0.25 - lift * 0.22;
+      bot.lean.x = watch * -0.06;
+      // over the moon: a kiss to the room, then a wink from time to time
+      const after = t - T.raise;
+      bot.lean.z = Math.sin(t * 5.2) * 0.06 * smooth(span(after, 0.3, 0.9));
+      bot.face(after < -0.6 ? 'smile' : after < 0.25 ? 'blink' : after > 1.1 && after < 2.1 ? 'kiss' : after > 2.1 && (after - 2.1) % 5 < 0.6 ? 'wink' : 'smile');
     }
     bot.root.position.y = f.top + hop;
-    if (bot instanceof Android) {
-      const proud = f.cup ? t > T.take : t > f.t + 1.35;
-      bot.mood(proud ? 'grin' : 'smile');
-    }
     bot.update(dt);
 
     if (f.medal) {
@@ -498,9 +443,8 @@ export class Show {
       const come = span(t, f.t + 0.55, f.t + 1.35);
       m.visible = come > 0;
       if (m.visible) {
-        bot.neck.getWorldPosition(this.tmp);
         const k = outCubic(come);
-        m.position.set(this.tmp.x, this.tmp.y - 0.035 + (1 - k) * 0.95, this.tmp.z + 0.075 + Math.sin(k * Math.PI) * 0.16);
+        m.position.set(f.x + Math.sign(f.x) * MEDAL.x, f.top + hop + MEDAL.y + (1 - k) * 1.1, 0.1 + Math.sin(k * Math.PI) * 0.2);
         const swing = t > f.t + 1.2 ? Math.exp(-(t - f.t - 1.2) * 1.8) : 0;
         m.rotation.set(Math.sin((t - f.t) * 9) * 0.12 * swing, bot.root.rotation.y + (1 - k) * 1.2, Math.sin((t - f.t) * 7) * 0.12 * swing);
       }

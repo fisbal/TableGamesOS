@@ -21,7 +21,7 @@
 - Finalo effects live in `src/client/games/finalo/fx.ts` (one particle canvas, waves, signs, shake). In `scripts/check-*.mjs`, clicks on pulsing
   buttons need `force: true`, or Playwright waits forever for them to stand still.
 - Trento (`src/client/games/trento/`): moves are shown first and points change when the hit lands (`busy`, `points` in `Board.tsx`).
-  A player who goes out gets the 3D exit scene (`src/client/three/exit/exit.ts`, character made in `buildFigure`); `view.endWait` holds the winners' show until
+  A player who goes out gets the 3D exit scene (`src/client/three/exit/exit.ts`, `Bust`); `view.endWait` holds the winners' show until
   it is over, and `botMs` makes the robots wait for it. Live check: `scripts/check-trento.mjs` (ONLY=pc|rounds|gifts|tablet|small|exit).
   Points are also won (Martin, 2026-12-26: `GAIN` in `logic.ts`), and each new kind of dice before gold brings a surprise gift (points, second throw, ice). Hits count double from
   round 6 and triple from round 10 (`FURY`) so that games still end. After a change of numbers: `node --import tsx scripts/sim-trento.mjs` (length, fairness, 2 to 10 players).
@@ -32,14 +32,16 @@
   which the robots wait for. The board alone on the dev server: `/demo/race.html?n=10&h=2`. Live check: `scripts/check-chevaux.mjs` (ONLY=pc|phone|small|tablet).
 - Winners' show (`src/client/three/podium/`, `src/client/ui/Podium.tsx`): 3D podium at the end of every game. A new game needs its cup
   (`STYLES` + `TOPPERS` in `trophy.ts`), its words (`trophy.<id>`, `cheer.<id>` in `src/client/i18n/podium.ts`) and points the ranking can
-  read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`). Robot = X Bot (mixamo.com, via the three.js examples), as in GPS OS.
+  read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`).
   Preview page: `npx vite build -c demo/vite.config.ts` (dist-demo/podium.html). Live check: `scripts/check-podium.mjs`; the other
   checks call `skipShow(ctx)` and look for `[data-over]` to know that a game has ended.
-- Androids (`src/shared/avatars.ts`, `src/client/three/avatars/`): twenty to choose from, on the home page and in the lobby. Portraits are drawn
-  from the 3D figures by `scripts/make-portraits.mjs`: run it again after changing a look. `<Avatar>` finds the face from the seat colour.
-  After a very good move the player's android shows off (`src/client/ui/Brag.tsx`): a new game needs its rule in `src/games/brag.ts`, using only
-  what the whole table sees. The same figure stands on the podium and leaves the table in Trento. The host spaces the shows out (`BRAG_GAP_MS`). Preview page: `PAGE=avatars npx vite build -c demo/vite.config.ts`;
-  `demo/film.html` and `demo/stand.html` show the brag and the podium picture by picture. Live check: `scripts/check-avatars.mjs`.
+- Painted people (Martin chose them on 2026-12-26 after refusing our 3D heads: never go back to those): twenty to choose from (`src/shared/avatars.ts`), on the home page and in
+  the lobby. `<Avatar>` finds the face from the seat colour. Pictures in `src/client/ui/people`: `<id>.webp` (cut-out portrait), `.small`, and `.blink .wink .kiss .sad` = only the
+  eyes and the mouth, laid over the portrait (`PATCH`, `BADGE` in `src/client/ui/portraits.ts`). In the page: `<Painted>`; in 3D scenes (podium, Trento exit): `Bust` (`src/client/three/painted/bust.ts`).
+  They are made in `scripts/paint/` (README there), originals in `art/painted`. An old choice such as `stella-5` still means `stella`; never rename an id.
+  After a very good move the player's person shows off (`src/client/ui/Brag.tsx`, plain CSS): a new game needs its rule in `src/games/brag.ts`, using only what the whole table
+  sees. The host spaces the shows out (`BRAG_GAP_MS`). Preview page: `PAGE=avatars npx vite build -c demo/vite.config.ts`; the 3D scenes on the demo server: `/stand.html?a=rex,luna,gusto`,
+  `/leave.html?a=coco`. Live check: `scripts/check-avatars.mjs`.
 - Voice (`src/client/voice/`, `src/client/ui/Voice.tsx`): live talking uses direct links only, never the TURN relay (500 MB a month, needed for
   joining); players out of reach use voice messages, which go through the host and are only downloaded on play. A message to a guest must stay
   under 16 KB (`src/net/fit.ts`), or PeerJS drops it. Test switch: localStorage `tgos.voice` = "blocked". Live check: `scripts/check-voice.mjs`.
@@ -48,11 +50,6 @@
   change of look). They change during a game when a player plays well (`src/shared/dice.ts`): white, coloured, ice, fire, light, gold. Every game
   starts at white, so nobody has a head start. Gold can bring one more die (both games) or a block (Trento, when two players have gold): play then waits in phase `block` for its holder to answer.
   Pace and fairness: `node --import tsx scripts/sim-dice.mjs`. All looks side by side: `/demo/dice.html` on the dev server.
-- Human faces of the androids (`src/client/three/humans/`): one recipe per person in `people.ts`, sculpted in `human.ts` (`sculpt`), painted in `paint.ts`, loaded with
-  `humanFor(word)` (`load.ts`; the robot face stays as the fallback). Martin wants realistic, softly sculpted faces and chose them on 2026-12-26; he wants to refine them later.
-  A choice travels as one word: `stella`, or `stella-5` with another of the eight skin colours (`src/shared/avatars.ts`); compare ids with `avatarDef(word)?.id`.
-  After changing a face: `make-portraits.mjs` (160 pictures, IDS= for some). A new shape name must be added to `scripts/head-targets.txt` and `heads.bin` rebuilt with `build-heads.py`.
-  Contact sheets on the dev server: `/heads.html?ids=stella,rex-5&mood=grin`, `/film.html?id=maya`, `/stand.html?a=rex,luna-5`, `/leave.html?a=coco`.
 - Lobby: chat and microphone sit in the sticky top bar (`#chat-slot`), never floating over the page. With too few players there is no grey button: the screen
   says what is missing and adds a robot right there. Never leave a big disabled button as the only thing to tap. A host's last options are remembered per game
   (`myOptions` in `src/client/ui/mine.ts`). Live check: `scripts/check-lobby.mjs`.

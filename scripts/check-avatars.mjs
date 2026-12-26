@@ -1,4 +1,4 @@
-// Live check of the androids: choosing one, seeing it at the table, and the show after a very good move (Greedy: 8,000 points in one turn).
+// Live check of the painted people: choosing one, seeing it at the table, and the show after a very good move (Greedy: 8,000 points in one turn).
 // ONLY=duo: PC host in English and phone guest in French. ONLY=tablet: one player and a robot, without movement. Run like check-greedy.mjs. SHOTS.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -23,6 +23,7 @@ async function open(label, viewport, mobile, lang, reducedMotion = 'no-preferenc
   p.setDefaultTimeout(30000);
   p.on('pageerror', (e) => problems.push(`${label}: ${e.message}`));
   p.label = label;
+  p.moves = reducedMotion !== 'reduce';
   await p.goto(URL);
   await p.evaluate((l) => localStorage.setItem('tgos.lang', l), lang);
   await p.reload();
@@ -31,23 +32,19 @@ async function open(label, viewport, mobile, lang, reducedMotion = 'no-preferenc
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${p.label}-${n}.png` });
 const wide = async (p, what) => must(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${p.label}: ${what} is wider than the screen`);
 
-async function choose(p, id, name, skin) {
+async function choose(p, id, name) {
   await p.fill('[data-testid=name]', name);
   await shot(p, '1-home');
   await wide(p, 'home');
   await p.click('[data-testid=avatar-open]');
-  must((await p.locator('.ava-card').count()) === 20, `${p.label}: twenty androids to choose from`);
+  must((await p.locator('.ava-card').count()) === 20, `${p.label}: twenty people to choose from`);
   await p.click('[data-testid=ava-her]');
   must((await p.locator('.ava-card').count()) === 10, `${p.label}: ten of them are women`);
   await p.click('[data-testid=ava-all]');
   await p.click(`[data-testid=avatar-${id}]`);
-  if (skin !== undefined) {
-    await p.click(`[data-testid=skin-${skin}]`);
-    must((await p.locator('.ava-skin').count()) === 8, `${p.label}: eight skin colours`);
-    must((await p.evaluate(() => localStorage.getItem('tgos.avatar'))) === `${id}-${skin}`, `${p.label}: the skin colour is kept`);
-    const pics = await p.evaluate(() => Promise.all([...document.querySelectorAll('.ava-card img')].map((i) => (i.scrollIntoView(), i.decode().then(() => 1, () => 0)))).then((x) => x.reduce((a, b) => a + b)));
-    must(pics === 20, `${p.label}: ${pics} of 20 portraits in this colour`);
-  }
+  must((await p.evaluate(() => localStorage.getItem('tgos.avatar'))) === id, `${p.label}: the choice is kept`);
+  const pics = await p.evaluate(() => Promise.all([...document.querySelectorAll('.ava-card img')].map((i) => (i.scrollIntoView(), i.decode().then(() => 1, () => 0)))).then((x) => x.reduce((a, b) => a + b)));
+  must(pics === 20, `${p.label}: ${pics} of 20 portraits`);
   await p.locator(`[data-testid=avatar-${id}]`).scrollIntoViewIfNeeded();
   await p.waitForTimeout(400);
   await shot(p, '2-chooser');
@@ -74,9 +71,15 @@ async function seesShow(p, id, says) {
   const show = p.locator(`[data-testid=brag][data-avatar=${id}]`);
   await show.waitFor({ timeout: 30000 });
   await p.waitForSelector('.brag-bubble.is-on', { timeout: 60000 });
-  await p.waitForTimeout(500);
+  await p.waitForTimeout(400);
   must((await p.locator('.brag-bubble').innerText()).includes(says), `${p.label}: "${says}"`);
   await shot(p, '5-show');
+  if (p.moves) {
+    await p.waitForSelector('.brag.at-kiss .who-face.is-on', { timeout: 20000 });
+    await p.waitForTimeout(500);
+    await shot(p, '6-kiss');
+    await p.waitForSelector('.brag.at-party', { timeout: 20000 });
+  }
   await show.waitFor({ state: 'detached', timeout: 90000 });
 }
 const start = (p) => p.evaluate(() => (window.dice = 0)).then(() => p.click('[data-testid=start]')).then(() => p.waitForSelector('.greedy')).then(() => p.evaluate(() => (window.dice = null)));
@@ -87,11 +90,10 @@ async function duo() {
   await choose(pc, 'rex', 'Martin');
   await pc.click('[data-testid=create-greedy]');
   const code = (await pc.locator('[data-testid=room-code]').innerText()).replace(/\s/g, '');
-  await choose(phone, 'luna', 'Lucie', 5);
+  await choose(phone, 'luna', 'Lucie');
   await phone.fill('[data-testid=code]', code);
   await phone.click('[data-testid=join]');
   await pc.waitForSelector('.seat [data-face=luna]');
-  must(await pc.evaluate(() => /luna-5|data:image/.test(document.querySelector('.seat [data-face=luna] img').src)), 'pc: sees the skin colour of the phone');
   // a change of mind in the lobby reaches everyone
   await phone.click('.seat [data-testid=avatar-open]');
   await phone.click('[data-testid=avatar-nova]');
@@ -112,7 +114,7 @@ async function duo() {
 
 async function tablet() {
   const p = await open('tablet', { width: 820, height: 1180 }, true, 'fr', 'reduce');
-  await choose(p, 'regina', 'Lucie', 2);
+  await choose(p, 'regina', 'Lucie');
   await p.click('[data-testid=create-greedy]');
   await p.click('[data-testid=add-bot]');
   await shot(p, '3-lobby');
