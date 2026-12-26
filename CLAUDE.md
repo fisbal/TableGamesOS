@@ -64,3 +64,8 @@
   A drawing is a list of orders (`ink.ts`), painted on a sheet of fixed size (`painter.ts`) so that filling gives the same picture on every device. Robots draw people's drawings from
   Google's "Quick, Draw!" (CC BY 4.0, credited in the rules) and recognise drawings with a small network: `public/ink/`, rebuilt with `scripts/gribouille/` after adding a word with a Quick, Draw! category.
   The network never sees the answer; keep it so. Live check: `scripts/check-gribouille.mjs` (ONLY=trio|robots|small).
+- Loto (`src/games/loto/`, `src/client/games/loto/`): traditional 90-number game, no money or bets. Everybody plays at once: the host's device draws at the pace chosen
+  (`useCaller` in `Board.tsx`; the first player in `setup` is the host), and waits until the robots have looked at their cards. `activePlayers` lists those who still have to look, then the one
+  who draws. Players who shout on the same number share the prize; the next `draw` closes it. Robots differ by how often they miss a number (`EYES`). Bag, barrels and tokens are ray traced by
+  `scripts/render-loto.py`; the 90 calls are in `calls.ts`. Length: `node --import tsx scripts/sim-loto.mjs`. Live check: `scripts/check-loto.mjs` (test switch: localStorage `tgos.lotoms`).
+  Playable preview against robots: `PAGE=loto npx vite build -c demo/vite.config.ts`.

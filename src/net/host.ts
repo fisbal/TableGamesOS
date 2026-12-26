@@ -718,6 +718,6 @@ export class RoomHost {
       this.checkResult();
       this.brag(bot.id, before);
       this.changed();
-    }, (this.game.botMs?.(r.state) ?? this.botDelay) + Math.max(0, this.bragLast + BRAG_WAIT_MS - this.now()));
+    }, (this.game.botMs?.(r.state, bot.id) ?? this.botDelay) + Math.max(0, this.bragLast + BRAG_WAIT_MS - this.now()));
   }
 }
