@@ -737,7 +737,7 @@ function popIn(b: Board3D, m: THREE.Object3D) {
   b.tween(380, (k) => m.scale.setScalar(Math.max(0.01, 1 + Math.sin(Math.PI * k) * 0.25 * (1 - k) - (1 - ease(k)))));
 }
 
-function woodGrain(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, strength: number, seed: number, vertical = false) {
+export function woodGrain(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, strength: number, seed: number, vertical = false) {
   g.save();
   if (vertical) {
     // grain running the other way (parquet look): draw rotated about the square's centre
