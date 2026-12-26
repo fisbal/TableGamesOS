@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import type { Ev, TAction, TView } from '../../../games/trento/logic';
-import { DICE, GOAL, sum } from '../../../games/trento/logic';
+import { DICE, GOAL, STEPS, sum } from '../../../games/trento/logic';
 import { useI18n } from '../../i18n';
 import { AVATAR_COLORS } from '../../ui/Avatar';
 import { flyLabel } from '../../ui/fly';
 import { GOLD, boxOf, burst, fountain, jolt, rays, shake, slam, wave } from '../finalo/fx';
-import { Cube } from './Cube';
+import { tierOf } from '../../../shared/dice';
+import { Die, TIER_SPARKS, TierDie, useDicePictures } from '../../ui/Die';
 import { ExitScene, preloadExit } from './ExitScene';
 import { FIRE, ICE, fireball, flash } from './fx';
 import { Shield } from './Shield';
@@ -18,7 +19,7 @@ export function TrentoCover() {
     <div className="cover-trento" aria-hidden>
       {[6, 5, 6].map((v, i) => (
         <span key={i} style={{ ['--i' as any]: i }}>
-          <Cube value={v} seed={i + 3} red={i === 1} />
+          <Die className="tr-die" value={v} seed={i + 3} skin={(['ice', 'gold', 'fire'] as const)[i]} />
         </span>
       ))}
       <b>30</b>
@@ -60,6 +61,7 @@ function Gauge({ kept, picked, left }: { kept: number; picked: number; left: num
 
 export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: BoardProps) {
   const { t, lang } = useI18n();
+  useDicePictures();
   const v = snap.view as TView;
   const you = snap.you;
   const name = (id: string) => fullName(id).replace(/^🤖\s*/, '');
@@ -73,6 +75,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const [busy, setBusy] = useState(false);
   const [rolling, setRolling] = useState(false);
   const [points, setPoints] = useState(() => new Map(v.players.map((p) => [p.id, p.points])));
+  const [tiers, setTiers] = useState(() => new Map(v.players.map((p) => [p.id, tierOf(p.stars, STEPS)])));
   const [say, setSay] = useState<{ key: number; text: string; tone: string } | null>(null);
   const [exits, setExits] = useState<{ id: string; place: number; face: number }[]>([]);
   const [coach, setCoach] = useState(() => {
@@ -96,6 +99,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     const old = seen.current;
     seen.current = { seq: v.seq, rollId: v.rollId };
     const settleNow = () => setPoints(new Map(v.players.map((p) => [p.id, p.points])));
+    const newDice = () => setTiers(new Map(v.players.map((p) => [p.id, tierOf(p.stars, STEPS)])));
     const el = root.current;
     if (old.seq === v.seq) return;
     timers.current.forEach(clearTimeout);
@@ -104,6 +108,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       setBusy(false);
       setRolling(false);
       settleNow();
+      newDice();
       return;
     }
     const later = (ms: number, f: () => void) => timers.current.push(setTimeout(f, ms));
@@ -148,6 +153,36 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           flash('war', 180);
           tell(t('trento.say.charge', { name: name(e.by), n: e.face }), 'war');
         });
+      if (e.k === 'charge' && e.extra) {
+        end += 1000;
+        later(end, () => {
+          fountain(boxOf(tray), TIER_SPARKS[5]!, 60);
+          tell(t('trento.say.extra'), 'gold');
+        });
+        end += 700;
+      }
+      if (e.k === 'guard' || e.k === 'block') {
+        end += e.k === 'guard' || e.die ? 1000 : 150;
+        later(end, () => {
+          wave(boxOf(seat(e.who)), '#ffd75a', 2, 0);
+          burst(boxOf(seat(e.who)), TIER_SPARKS[5]!, 50, 1.4);
+          tell(t('trento.say.' + e.k + (e.k === 'block' && e.die ? 'Die' : ''), { name: name(e.who) }), 'gold');
+        });
+        end += 700;
+      }
+      // better dice: they change under everybody's eyes
+      if (e.k === 'dice') {
+        end += 900;
+        later(end, () => {
+          const b = boxOf(e.who === you || others.length < 9 ? tray : seat(e.who));
+          rays(b);
+          wave(b, TIER_SPARKS[e.tier]![1]!, 2.2);
+          burst(b, TIER_SPARKS[e.tier]!, 90, 1.8);
+          newDice();
+          tell(t(`dice.${e.who === you ? 'you' : 'they'}.${e.tier}`, { name: name(e.who) }), 'gold');
+        });
+        end += 800;
+      }
       if (e.k === 'strike') {
         if (!e.hits) later(at, () => (jolt(tray), tell(t('trento.say.miss', { n: e.face }))));
         else {
@@ -160,9 +195,9 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           end = at + 520 + (e.hits - 1) * gap;
           later(end, () => {
             settleNow();
-            flyLabel(`−${e.dealt}`, seat(e.who), el.querySelector(`[data-seat="${e.who}"] .tr-name`), 'fly-label bad');
+            if (e.dealt) flyLabel(`−${e.dealt}`, seat(e.who), el.querySelector(`[data-seat="${e.who}"] .tr-name`), 'fly-label bad');
             shake(el, Math.min(2, 0.5 + e.hits * 0.4));
-            if (e.who === you) flash('hurt');
+            if (e.who === you && e.dealt) flash('hurt');
           });
           end += 250;
         }
@@ -250,6 +285,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         data-seat={p.id}
       >
         <Shield points={points.get(p.id) ?? p.points} max={v.rules.start} color={color(p.id)} out={gone} />
+        {!gone && <TierDie tier={tiers.get(p.id) ?? 0} label={t('dice.' + (tiers.get(p.id) ?? 0))} />}
+        {!gone && p.block && <span className="tr-block" title={t('trento.block')} role="img" aria-label={t('trento.block')}>🛡️</span>}
         <span className="tr-name">{name(p.id)}</span>
         {gone && <small>{t(p.left ? 'trento.gone' : 'trento.out')}</small>}
       </Tag>
@@ -275,11 +312,13 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
               // the last die of a total is thrown alone: the others were already on the table
               const fresh = v.shown?.kind !== 'sum' || i === table.length - 1;
               return (
-                <Cube
+                <Die
+                  className="tr-die"
                   key={i}
                   value={d}
                   seed={v.rollId * 10 + i}
-                  red={!!strike && v.phase !== 'pick'}
+                  index={i}
+                  tier={tiers.get(v.phase === 'pick' ? v.turnId : (v.shown?.by ?? v.turnId))}
                   rolling={rolling && fresh}
                   state={rolling ? '' : v.phase === 'pick' ? (picked.includes(i) ? 'picked' : '') : strike ? (hit ? 'hit' : 'dim') : ''}
                   onClick={mine && v.phase === 'pick' ? () => toggle(i) : undefined}
@@ -304,7 +343,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             {v.kept.length > 0 && (
               <div className="tr-kept" aria-label={t('trento.kept')}>
                 {v.kept.map((d, i) => (
-                  <Cube key={i} value={d} seed={i} />
+                  <Die className="tr-die" key={i} value={d} seed={i} index={i} tier={tiers.get(v.turnId)} />
                 ))}
               </div>
             )}
@@ -359,9 +398,9 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           <div className="modal sp-coach" data-testid="coach">
             <div className="sp-coach-step">{coach + 1} / 3</div>
             <div className="tr-peek">
-              {coach === 0 && [6, 5, 6].map((d, i) => <Cube key={i} value={d} seed={i} state={i === 1 ? '' : 'picked'} />)}
+              {coach === 0 && [6, 5, 6].map((d, i) => <Die className="tr-die" key={i} value={d} seed={i} state={i === 1 ? '' : 'picked'} />)}
               {coach === 1 && <Shield points={26} max={30} color={color(you)} />}
-              {coach === 2 && [4, 4, 1].map((d, i) => <Cube key={i} value={d} seed={i} red state={d === 4 ? 'hit' : 'dim'} />)}
+              {coach === 2 && [4, 4, 1].map((d, i) => <Die className="tr-die" key={i} value={d} seed={i} state={d === 4 ? 'hit' : 'dim'} />)}
             </div>
             <p className="sp-coach-text">{t('trento.coach.' + (coach + 1))}</p>
             <button

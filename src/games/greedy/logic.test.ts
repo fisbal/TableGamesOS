@@ -107,3 +107,19 @@ describe('greedy turns', () => {
     }
   });
 });
+
+describe('Greedy: dice that change', () => {
+  it('good turns earn stars, and golden dice sometimes bring one more', () => {
+    const base = greedy.setup([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], { entry: 0 }, () => 0);
+    const bank = (luck: number) => {
+      const s = { ...structuredClone(base), phase: 'kept' as const, turnScore: 750, diceLeft: 3 };
+      s.players[1]!.stars = 99;
+      const r = greedy.apply(s, 'a', { type: 'bank' }, () => luck);
+      if (!r.ok) throw new Error(r.error);
+      return r.state;
+    };
+    expect(bank(0).players[0]!.stars).toBe(2);
+    expect(bank(0).diceLeft).toBe(7);
+    expect(bank(0.9).diceLeft).toBe(6);
+  });
+});

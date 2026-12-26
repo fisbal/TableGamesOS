@@ -8,9 +8,14 @@
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
 import { botLevel, robotLevel } from '../../shared/level';
+import { GOLD_TIER, tierOf } from '../../shared/dice';
 
 export const GOAL = 30;
 export const DICE = 6;
+/** Stars that bring better dice (src/shared/dice.ts): 1 for reaching 30, 1 for each hit, 3 for knocking somebody out. */
+export const STEPS = [2, 5, 9, 14, 20] as const;
+/** How often golden dice bring a surprise with an attack: one more die, or a block once two players have gold. */
+export const LUCK = 0.5;
 
 export interface Rules {
   /** who gets hit: the attacker's choice, or always the next player */
@@ -23,6 +28,10 @@ export interface Rules {
 export interface TPlayer {
   id: string;
   points: number;
+  /** good moves so far (missing in tables saved by older versions) */
+  stars?: number;
+  /** a block in hand: it stops the next attack that hits, or somebody else's extra die, whichever comes first */
+  block?: boolean;
   /** 0 = still playing; otherwise 1 for the first one out, 2 for the second… */
   out: number;
   /** left the table for good */
@@ -32,8 +41,11 @@ export type Ev =
   | { k: 'roll'; by: string }
   | { k: 'under'; by: string; total: number; lost: number }
   | { k: 'even'; by: string }
-  | { k: 'charge'; by: string; total: number; face: number }
+  | { k: 'charge'; by: string; total: number; face: number; extra?: boolean }
   | { k: 'strike'; by: string; who: string; face: number; hits: number; dealt: number }
+  | { k: 'guard'; who: string }
+  | { k: 'block'; who: string; by: string; die?: boolean }
+  | { k: 'dice'; who: string; tier: number }
   | { k: 'out'; who: string; by: string | null };
 
 export interface TState {
@@ -115,6 +127,14 @@ function knockOut(s: TState, p: TPlayer, by: string | null) {
   s.ev.push({ k: 'out', who: p.id, by });
 }
 
+/** Good moves bring better dice. */
+function earn(s: TState, p: TPlayer, stars: number) {
+  const old = tierOf(p.stars, STEPS);
+  p.stars = (p.stars ?? 0) + stars;
+  const tier = tierOf(p.stars, STEPS);
+  if (tier > old) s.ev.push({ k: 'dice', who: p.id, tier });
+}
+
 function lastOne(s: TState): boolean {
   const left = alive(s);
   if (left.length > 1) return false;
@@ -144,7 +164,7 @@ function nextTurn(s: TState) {
 }
 
 /** All six dice are kept: lose points, stay safe, or attack. */
-function settle(s: TState) {
+function settle(s: TState, rng: Rng) {
   const me = s.players[s.turn]!;
   const total = sum(s.kept);
   s.shown = { by: me.id, dice: s.kept.slice(), kind: 'sum', face: 0 };
@@ -152,12 +172,30 @@ function settle(s: TState) {
     const face = total - GOAL;
     s.phase = 'attack';
     s.roll = [];
-    s.attack = { face, who: null, dice: DICE, dealt: 0, hits: 0 };
+    // golden dice: one more, when luck wants it
+    const golden = (p: TPlayer) => tierOf(p.stars, STEPS) === GOLD_TIER;
+    const lucky = golden(me) && rng() < LUCK;
+    const guard = lucky && !me.block && alive(s).filter(golden).length > 1 && rng() < 0.5;
+    const stopper = lucky && !guard ? alive(s).find((p) => p !== me && p.block) : undefined;
+    const extra = lucky && !guard && !stopper;
+    s.attack = { face, who: null, dice: DICE + +extra, dealt: 0, hits: 0 };
     autoAim(s);
-    s.ev.push({ k: 'charge', by: me.id, total, face });
+    s.ev.push({ k: 'charge', by: me.id, total, face, ...(extra && { extra }) });
+    if (stopper) {
+      stopper.block = false;
+      s.ev.push({ k: 'block', who: stopper.id, by: me.id, die: true });
+    }
+    if (guard) {
+      me.block = true;
+      s.ev.push({ k: 'guard', who: me.id });
+    }
+    earn(s, me, 1);
     return;
   }
-  if (total === GOAL) s.ev.push({ k: 'even', by: me.id });
+  if (total === GOAL) {
+    s.ev.push({ k: 'even', by: me.id });
+    earn(s, me, 1);
+  }
   else {
     const lost = Math.min(me.points, GOAL - total);
     me.points -= lost;
@@ -172,7 +210,7 @@ export const trento: GameModule<TState, TAction, TView> = {
   minPlayers: 2,
   maxPlayers: 10,
   // time to see the dice land and the hits arrive, and a player go
-  botMs: (s) => 1500 + (leaving(s) ? EXIT_MS : s.phase === 'pick' ? 0 : 500),
+  botMs: (s) => 1500 + (leaving(s) ? EXIT_MS : s.phase === 'pick' ? 0 : 500) + (s.ev.some((e) => ['dice', 'guard', 'block'].includes(e.k)) ? 1300 : 0),
   options: [
     robotLevel,
     {
@@ -212,7 +250,7 @@ export const trento: GameModule<TState, TAction, TView> = {
     return {
       level: botLevel(options),
       rules,
-      players: players.map((p) => ({ id: p.id, points: rules.start, out: 0 })),
+      players: players.map((p) => ({ id: p.id, points: rules.start, stars: 0, out: 0 })),
       turn: first,
       first,
       round: 1,
@@ -243,7 +281,7 @@ export const trento: GameModule<TState, TAction, TView> = {
         s.kept.push(...keep.map((i) => s.roll[i]!));
         s.roll = [];
         if (s.kept.length === DICE) {
-          settle(s);
+          settle(s, rng);
           return { ok: true, state: s };
         }
       }
@@ -255,7 +293,7 @@ export const trento: GameModule<TState, TAction, TView> = {
       // the last die leaves no choice
       if (s.roll.length === 1) {
         s.kept.push(s.roll[0]!);
-        settle(s);
+        settle(s, rng);
       }
       return { ok: true, state: s };
     }
@@ -269,15 +307,23 @@ export const trento: GameModule<TState, TAction, TView> = {
       const foe = s.players.find((p) => p.id === who)!;
       const dice = throwDice(a.dice, rng);
       const hits = dice.filter((d) => d === a.face).length;
-      const dealt = Math.min(foe.points, hits * a.face);
+      const blocked = !!hits && !!foe.block;
+      const dealt = blocked ? 0 : Math.min(foe.points, hits * a.face);
       s.rollId++;
       s.shown = { by: me.id, dice, kind: 'strike', face: a.face };
+      if (blocked) {
+        foe.block = false;
+        s.ev.push({ k: 'strike', by: me.id, who, face: a.face, hits, dealt }, { k: 'block', who, by: me.id });
+        nextTurn(s);
+        return { ok: true, state: s };
+      }
       foe.points -= dealt;
       a.dealt += dealt;
       a.hits += hits;
       a.dice -= hits;
       if (a.dice === 0) a.dice = DICE;
       s.ev.push({ k: 'strike', by: me.id, who, face: a.face, hits, dealt });
+      earn(s, me, hits + (foe.points ? 0 : 3));
       if (!foe.points) knockOut(s, foe, me.id);
       if (!hits || !foe.points) nextTurn(s);
       return { ok: true, state: s };

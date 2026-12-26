@@ -7,6 +7,12 @@
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
 import { robotLevel, botLevel } from '../../shared/level';
+import { GOLD_TIER, tierOf } from '../../shared/dice';
+
+/** Stars that bring better dice (src/shared/dice.ts). */
+export const stepsFor = (target: number) => (target >= 10000 ? [2, 6, 11, 17, 25] : target >= 5000 ? [2, 4, 7, 10, 14] : [1, 3, 5, 7, 10]);
+/** How often golden dice start a turn with one more die. */
+export const LUCK = 0.25;
 
 export type Variant = 'classic' | 'modern' | 'five';
 
@@ -21,6 +27,8 @@ export interface Rules {
 export interface GPlayer {
   id: string;
   score: number;
+  /** good moves so far (missing in tables saved by older versions) */
+  stars?: number;
   onBoard: boolean;
 }
 
@@ -153,12 +161,19 @@ function clone(s: GState): GState {
   return { ...s, players: s.players.map((p) => ({ ...p })), roll: s.roll.slice(), kept: s.kept.map((k) => k.slice()) };
 }
 
-function nextTurn(s: GState) {
+/** Good moves bring better dice: 1 star for 300 points kept in a turn, 2 for 700, 3 for 1,500; 1 for hot dice. */
+function earn(p: GPlayer, stars: number) {
+  p.stars = (p.stars ?? 0) + stars;
+}
+const starsFor = (points: number) => (points >= 1500 ? 3 : points >= 700 ? 2 : points >= 300 ? 1 : 0);
+
+function nextTurn(s: GState, rng?: Rng) {
   s.turn = (s.turn + 1) % s.players.length;
   s.roll = [];
   s.kept = [];
   s.turnScore = 0;
-  s.diceLeft = s.rules.dice;
+  // golden dice: one more, when luck wants it
+  s.diceLeft = s.rules.dice + +(!!rng && tierOf(s.players[s.turn]!.stars, stepsFor(s.rules.target)) === GOLD_TIER && rng() < LUCK);
   s.phase = 'start';
   if (s.finalFrom !== null && s.turn === s.finalFrom) {
     const top = Math.max(...s.players.map((p) => p.score));
@@ -182,6 +197,7 @@ function keep(s: GState, idx: number[] | undefined): string | null {
   if (s.diceLeft === 0 && s.rules.hotDice) {
     s.diceLeft = s.rules.dice;
     s.lastEvent = { kind: 'hot', playerId: s.players[s.turn].id };
+    earn(s.players[s.turn]!, 1);
   }
   return null;
 }
@@ -241,7 +257,7 @@ export const greedy: GameModule<GState, GAction, GView> = {
     return {
       rules,
       level: botLevel(options),
-      players: players.map((p) => ({ id: p.id, score: 0, onBoard: rules.entry === 0 })),
+      players: players.map((p) => ({ id: p.id, score: 0, stars: 0, onBoard: rules.entry === 0 })),
       turn: Math.floor(rng() * players.length),
       roll: [],
       kept: [],
@@ -272,7 +288,7 @@ export const greedy: GameModule<GState, GAction, GView> = {
       s.rollId++;
       if (!hasScore(s.roll, s.rules.variant)) {
         s.lastEvent = { kind: 'bust', playerId, roll: s.roll.slice(), lost: s.turnScore };
-        nextTurn(s);
+        nextTurn(s, rng);
         return { ok: true, state: s };
       }
       s.phase = 'choose';
@@ -289,11 +305,12 @@ export const greedy: GameModule<GState, GAction, GView> = {
         if (s.diceLeft > 0) return { ok: false, error: 'greedy.err.entry' };
         // every die used, hot dice off, still under the opening score: the turn ends empty
         s.lastEvent = { kind: 'bust', playerId, roll: [], lost: s.turnScore };
-        nextTurn(s);
+        nextTurn(s, rng);
         return { ok: true, state: s };
       }
       p.onBoard = true;
       p.score += s.turnScore;
+      earn(p, starsFor(s.turnScore));
       s.lastEvent = { kind: 'bank', playerId, points: s.turnScore, total: p.score };
       if (s.finalFrom === null && p.score >= s.rules.target) {
         s.finalFrom = s.turn;
@@ -303,7 +320,7 @@ export const greedy: GameModule<GState, GAction, GView> = {
           return { ok: true, state: s };
         }
       }
-      nextTurn(s);
+      nextTurn(s, rng);
       return { ok: true, state: s };
     }
     return { ok: false, error: 'err.badMove' };
