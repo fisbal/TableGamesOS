@@ -146,5 +146,24 @@ export const AVATARS: AvatarDef[] = [
 ];
 
 const BY_ID = new Map(AVATARS.map((a) => [a.id, a]));
-export const isAvatar = (id: unknown): id is string => typeof id === 'string' && BY_ID.has(id);
-export const avatarDef = (id: string | undefined): AvatarDef | undefined => (id ? BY_ID.get(id) : undefined);
+
+/** Skin colours to choose from, light to dark. */
+export const SKINS = ['#f7d9c4', '#f0c4a4', '#e3b48c', '#cf9a6e', '#b57b50', '#965c3a', '#734428', '#4f2c1a'];
+/** Everyone's own skin colour. */
+const NATURAL: Record<string, number> = {
+  stella: 1, rex: 2, luna: 0, ace: 1, ruby: 0, duke: 3, kira: 1, ziggy: 6, maya: 5, turbo: 1,
+  coco: 2, kenzo: 2, jade: 3, bolt: 7, nova: 1, milo: 4, regina: 6, marin: 2, pixel: 3, gusto: 2,
+};
+/** A choice travels as one word: "stella", or "stella-5" with another skin colour. */
+const read = (word: unknown): [AvatarDef, number] | null => {
+  const m = typeof word === 'string' ? /^([a-z]+)(?:-([0-7]))?$/.exec(word) : null, def = m && BY_ID.get(m[1]!);
+  return def ? [def, m[2] ? +m[2] : NATURAL[def.id]!] : null;
+};
+export const isAvatar = (word: unknown): word is string => !!read(word);
+export const avatarDef = (word: string | undefined): AvatarDef | undefined => read(word)?.[0];
+export const skinOf = (word: string | undefined): number => read(word)?.[1] ?? 1;
+/** the shortest word for this choice */
+export const avatarWord = (word: string, skin = skinOf(word)): string => {
+  const id = read(word)?.[0].id ?? word;
+  return NATURAL[id] === skin ? id : `${id}-${skin}`;
+};

@@ -41,3 +41,8 @@
   change of look). They change during a game when a player plays well (`src/shared/dice.ts`): white, coloured, ice, fire, light, gold. Every game
   starts at white, so nobody has a head start. Gold can bring one more die (both games) or a block (Trento, when two players have gold): play then waits in phase `block` for its holder to answer.
   Pace and fairness: `node --import tsx scripts/sim-dice.mjs`. All looks side by side: `/demo/dice.html` on the dev server.
+- Human faces of the androids (`src/client/three/humans/`): one recipe per person in `people.ts`, sculpted in `human.ts` (`sculpt`), painted in `paint.ts`, loaded with
+  `humanFor(word)` (`load.ts`; the robot face stays as the fallback). Martin wants realistic, softly sculpted faces and chose them on 2026-12-26; he wants to refine them later.
+  A choice travels as one word: `stella`, or `stella-5` with another of the eight skin colours (`src/shared/avatars.ts`); compare ids with `avatarDef(word)?.id`.
+  After changing a face: `make-portraits.mjs` (160 pictures, IDS= for some). A new shape name must be added to `scripts/head-targets.txt` and `heads.bin` rebuilt with `build-heads.py`.
+  Contact sheets on the dev server: `/heads.html?ids=stella,rex-5&mood=grin`, `/film.html?id=maya`, `/stand.html?a=rex,luna-5`, `/leave.html?a=coco`.

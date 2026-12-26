@@ -31,7 +31,7 @@ async function open(label, viewport, mobile, lang, reducedMotion = 'no-preferenc
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${p.label}-${n}.png` });
 const wide = async (p, what) => must(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${p.label}: ${what} is wider than the screen`);
 
-async function choose(p, id, name) {
+async function choose(p, id, name, skin) {
   await p.fill('[data-testid=name]', name);
   await shot(p, '1-home');
   await wide(p, 'home');
@@ -41,6 +41,14 @@ async function choose(p, id, name) {
   must((await p.locator('.ava-card').count()) === 10, `${p.label}: ten of them are women`);
   await p.click('[data-testid=ava-all]');
   await p.click(`[data-testid=avatar-${id}]`);
+  if (skin !== undefined) {
+    await p.click(`[data-testid=skin-${skin}]`);
+    must((await p.locator('.ava-skin').count()) === 8, `${p.label}: eight skin colours`);
+    must((await p.evaluate(() => localStorage.getItem('tgos.avatar'))) === `${id}-${skin}`, `${p.label}: the skin colour is kept`);
+    const pics = await p.evaluate(() => Promise.all([...document.querySelectorAll('.ava-card img')].map((i) => (i.scrollIntoView(), i.decode().then(() => 1, () => 0)))).then((x) => x.reduce((a, b) => a + b)));
+    must(pics === 20, `${p.label}: ${pics} of 20 portraits in this colour`);
+  }
+  await p.locator(`[data-testid=avatar-${id}]`).scrollIntoViewIfNeeded();
   await p.waitForTimeout(400);
   await shot(p, '2-chooser');
   const out = await p.evaluate(() => {
@@ -79,10 +87,11 @@ async function duo() {
   await choose(pc, 'rex', 'Martin');
   await pc.click('[data-testid=create-greedy]');
   const code = (await pc.locator('[data-testid=room-code]').innerText()).replace(/\s/g, '');
-  await choose(phone, 'luna', 'Lucie');
+  await choose(phone, 'luna', 'Lucie', 5);
   await phone.fill('[data-testid=code]', code);
   await phone.click('[data-testid=join]');
   await pc.waitForSelector('.seat [data-face=luna]');
+  must(await pc.evaluate(() => /luna-5|data:image/.test(document.querySelector('.seat [data-face=luna] img').src)), 'pc: sees the skin colour of the phone');
   // a change of mind in the lobby reaches everyone
   await phone.click('.seat [data-testid=avatar-open]');
   await phone.click('[data-testid=avatar-nova]');
@@ -103,7 +112,7 @@ async function duo() {
 
 async function tablet() {
   const p = await open('tablet', { width: 820, height: 1180 }, true, 'fr', 'reduce');
-  await choose(p, 'regina', 'Lucie');
+  await choose(p, 'regina', 'Lucie', 2);
   await p.click('[data-testid=create-greedy]');
   await p.click('[data-testid=add-bot]');
   await shot(p, '3-lobby');

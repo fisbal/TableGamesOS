@@ -62,3 +62,4 @@ By MartinB.
 ## Credits
 
 - Robot of the winners’ show and of the twenty androids: "X Bot" from mixamo.com, as shipped with the three.js examples (lighter version: idle, walk and run animations).
+- Human faces, skins, eyebrows, irises and ready-made haircuts: [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), CC0; reshaped and packed by `scripts/build-heads.py`.

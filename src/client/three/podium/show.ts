@@ -9,6 +9,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clamp, disposeTree, mix, outBack, outCubic, smooth, span } from './kit';
 import { loadRobot, Robot } from './robot';
 import { Android } from '../avatars/android';
+import type { Human } from '../humans/human';
+import { humanFor } from '../humans/load';
 import { avatarDef } from '../../../shared/avatars';
 import { Beam, buildCurtain, buildFloor, buildRays, buildStep, buildWreath, Confetti, Sparks, STEP_H, STEP_X, Streamers } from './stage';
 import { buildMedal, buildTrophy, type Trophy } from './trophy';
@@ -105,14 +107,15 @@ export class Show {
   private tmp2 = V();
 
   static async create(host: HTMLElement, o: ShowOptions) {
-    const [gltf] = await Promise.all([
+    const [gltf, humans] = await Promise.all([
       loadRobot(),
+      Promise.all(o.players.map((p) => humanFor(p.avatar))),
       document.fonts?.load(`700 60px Cinzel`, o.players.map((p) => p.name).join('') + 'A').catch(() => null),
     ]);
-    return new Show(host, o, gltf);
+    return new Show(host, o, gltf, humans);
   }
 
-  private constructor(private host: HTMLElement, private o: ShowOptions, gltf: Awaited<ReturnType<typeof loadRobot>>) {
+  private constructor(private host: HTMLElement, private o: ShowOptions, gltf: Awaited<ReturnType<typeof loadRobot>>, humans: (Human | undefined)[]) {
     const small = Math.min(innerWidth, innerHeight) < 600;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
@@ -159,7 +162,15 @@ export class Show {
       step.position.x = x;
       s.add(step);
       const def = avatarDef(p.avatar);
-      const bot = def ? new Android(gltf, def) : new Robot(gltf, p.color, i * 1.37);
+      const bot = def ? new Android(gltf, def, humans[i]) : new Robot(gltf, p.color, i * 1.37);
+      // the stage lamps are strong: pale skin would turn plain white
+      if (humans[i]) {
+        const seen = new Set<THREE.Material>();
+        bot.root.traverse((o) => {
+          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if (m?.isMeshStandardMaterial && m.metalness < 0.5 && !seen.has(m)) seen.add(m), m.color.multiplyScalar(0.68);
+        });
+      }
       bot.root.position.set(x, top, 0);
       bot.root.rotation.y = i === 1 ? 0.12 : i === 2 ? -0.12 : 0;
       s.add(bot.root);

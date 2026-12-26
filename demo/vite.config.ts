@@ -26,6 +26,6 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   publicDir: false,
   plugins: [react(), oneFile()],
-  assetsInclude: ['**/*.glb'],
+  assetsInclude: ['**/*.glb', '**/*.bin'],
   build: { outDir: '../dist-demo', emptyOutDir: true, assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 5000, rollupOptions: { input: fileURLToPath(new URL(`./${process.env.PAGE ?? 'podium'}.html`, import.meta.url)), output: { codeSplitting: false } } },
 });

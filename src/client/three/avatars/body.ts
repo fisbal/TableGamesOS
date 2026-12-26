@@ -96,7 +96,7 @@ const PATTERNS: Pattern[] = ['plain', 'sequins', 'stripes', 'dots', 'zigzag', 'c
 const NONE = '#000000';
 
 /** One material for the shell, one for the joints; both wear the same outfit. */
-export function outfit(l: Look, part: 'shell' | 'joints') {
+export function outfit(l: Look, part: 'shell' | 'joints', headless = false) {
   const c = (x: string | undefined) => new THREE.Color(x ?? NONE);
   const m = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
@@ -113,6 +113,7 @@ export function outfit(l: Look, part: 'shell' | 'joints') {
     uHas: { value: new THREE.Vector3(l.gloves ? 1 : 0, l.belt ? 1 : 0, l.shirt ? 1 : 0) },
     // where the sleeve, trouser leg and boot end, metres
     uEnds: { value: new THREE.Vector3(0.17 + l.sleeve * 0.545, 0.84 - l.legLength * 0.74, 0.075 + l.bootHeight * 0.36) },
+    uHeadless: { value: headless ? 1 : 0 },
     uHide: { value: l.extras?.includes('gown') ? 1 : 0 },
     uPat: { value: PATTERNS.indexOf(l.pattern ?? 'plain') },
   };
@@ -123,7 +124,7 @@ export function outfit(l: Look, part: 'shell' | 'joints') {
       .replace('#include <common>', `#include <common>
 varying vec3 vBp;
 uniform vec3 uShell, uTop, uLegs, uBoots, uGloves, uBelt, uTrim, uShirt, uAccent, uHas, uEnds;
-uniform float uJoint, uPat, uHide;
+uniform float uJoint, uPat, uHide, uHeadless;
 float glint = 0.0, cloth = 0.0, lit = 0.0;
 float edge(float d) { float w = max(fwidth(d), 1e-5); return clamp(0.5 - d / w, 0.0, 1.0); }
 float line(float d, float w) { return edge(abs(d) - w); }
@@ -151,6 +152,7 @@ vec3 dress() {
   vec3 p = vBp; float ax = abs(p.x);
   vec3 col = uShell;
   float armZone = step(1.3, p.y) * smoothstep(0.0, 0.001, ax - 0.17);
+  if (uHeadless > 0.5 && (p.y > 1.515 && ax < 0.13 || uJoint > 0.5 && p.y > 1.45 && ax < 0.075)) discard;
   if (p.y > 1.505 && (ax < 0.085 || p.y > 1.532)) return col;
   if (uHide > 0.5 && p.y > 0.41 && p.y < 0.98 && ax < 0.24) discard; // under a long dress
   vec3 cl = col; cloth = 0.0;

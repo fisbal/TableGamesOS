@@ -47,7 +47,7 @@ export function BragShow({ item, onDone, canHide }: { item: BragItem; onDone(): 
     load()
       .then((m) =>
         m.Brag.create(host.current!, {
-          avatar: def,
+          avatar: item.avatar,
           from: item.from,
           onBeat: (b) => {
             if (off) return;
@@ -97,7 +97,7 @@ export function BragShow({ item, onDone, canHide }: { item: BragItem; onDone(): 
   return (
     <div className={'brag' + (flat ? ' is-flat' : '')} data-testid="brag" data-avatar={def.id}>
       <div className="brag-stage" ref={host} aria-hidden />
-      {flat && <img className="brag-pic" src={portrait(def.id)} alt="" style={{ ['--c' as any]: def.color }} />}
+      {flat && <img className="brag-pic" src={portrait(item.avatar)} alt="" style={{ ['--c' as any]: def.color }} />}
       <div className={'brag-bubble' + (says ? ' is-on' : '')} ref={bubble} role="status" style={{ ['--c' as any]: def.color }}>
         <small>{item.name}</small>
         <b>{line}</b>
