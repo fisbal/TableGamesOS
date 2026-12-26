@@ -62,7 +62,7 @@ export interface PublicPlayer {
   connected: boolean;
   isHost: boolean;
   color: number; // avatar palette index
-  /** the android chosen (src/shared/avatars.ts); missing when the host or the guest runs an older version */
+  /** the painted person chosen (src/shared/avatars.ts); missing when the host or the guest runs an older version */
   avatar?: string;
   bot?: boolean;
   /** In the live voice chat: talking, microphone off, or only listening. */
@@ -175,7 +175,7 @@ export type HostMsg =
   | { t: 'snapshot'; snap: RoomSnapshot }
   | { t: 'error'; key: string }
   | { t: 'react'; from: string; emoji: string; id: number }
-  /** a very good move: this player's android walks in and shows off */
+  /** a very good move: this player's painted person comes in and shows off */
   | { t: 'brag'; from: string; id: number }
   | { t: 'rtc'; from: string; data: RtcSignal }
   | { t: 'clipData'; id: string; i: number; n: number; data: string }

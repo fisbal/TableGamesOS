@@ -49,7 +49,7 @@ describe('very good moves', () => {
   });
 });
 
-describe('androids at the table', () => {
+describe('people at the table', () => {
   const table = () => {
     const inbox: Record<string, HostMsg[]> = {};
     const h = new RoomHost({ code: 'ABCDE', gameId: 'chess', hostName: 'Martin', avatar: 'rex' }, (id, m) => (inbox[id] ??= []).push(m), seeded(3));

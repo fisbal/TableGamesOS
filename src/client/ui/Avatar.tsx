@@ -5,7 +5,7 @@ import { portrait } from './portraits';
 
 export const AVATAR_COLORS = ['#e8b64a', '#4fb3e8', '#5ccf8f', '#e86f6f', '#b48cff', '#ff9f5a', '#4fd1c5', '#f06fb4', '#9fb34f', '#8a9bff'];
 
-/** Which android sits behind each seat colour (colours are unique at a table). */
+/** Who sits behind each seat colour (colours are unique at a table). */
 const Faces = createContext<ReadonlyMap<number, string>>(new Map());
 export function FacesProvider({ players, children }: { players: PublicPlayer[]; children: ReactNode }) {
   // former players first: a seat taken since then wins

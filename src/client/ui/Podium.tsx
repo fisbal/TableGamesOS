@@ -5,14 +5,14 @@ import '../podium.css';
 
 const load = () => import('../three/podium/show');
 /** Fetches the show during the game, so that it starts at once at the end. */
-export const preloadPodium = () => void load().then((m) => m.warmUp()).catch(() => {});
+export const preloadPodium = () => void load().catch(() => {});
 
 export interface PodiumEntry {
   id: string;
   name: string;
   place: number;
   color: string;
-  /** the player's android */
+  /** the player's painted person */
   avatar?: string;
 }
 

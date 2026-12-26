@@ -1,0 +1,11 @@
+# How the twenty painted people were made
+
+Everything runs on a plain computer (4 processors, 16 GB), without a paid service. Run from this folder; the work goes to `f/` (not kept in the repository).
+
+1. `paint.py jobs.txt` paints pictures: SDXL base 1.0 with the 8-step SDXL-Lightning network (CreativeML Open RAIL++-M licence) in `m/sdxl`.
+   One line per picture: `start picture|result|strength|seed|size|steps|words`. The words of the twenty portraits: `art/painted/jobs.txt`; the start pictures were our own 3D heads (`guide.py`, git history).
+   The portraits Martin chose are in `art/painted/01.webp` to `20.webp`.
+2. `cut.py` cuts them out of the grey background (BiRefNet, MIT licence: `mat/b.onnx`, from the releases of danielgatis/rembg).
+3. `faces.py guides` closes the eyes and draws puckered lips over each portrait; `sad.py` does the sad faces. The places of the eyes and the mouth are in `faces.py`.
+   Then `paint.py` again with `jobs-faces.txt` and `jobs-sad.txt` (strength 0.4) makes the mouths look painted. Closed eyes are good without it.
+4. `pack.py` writes the pictures of the app in `src/client/ui/people` and a sheet to look at, `k.png`.

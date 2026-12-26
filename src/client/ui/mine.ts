@@ -1,4 +1,4 @@
-/** The android this person plays with, remembered on this device. A first visit starts with one picked at random. */
+/** The painted person this player chose, remembered on this device. A first visit starts with one picked at random. */
 import { AVATARS, isAvatar } from '../../shared/avatars';
 
 const KEY = 'tgos.avatar';
