@@ -2,6 +2,7 @@
  * What counts as a very good move in each game: the player's avatar then walks in and shows off.
  * Each rule only uses what the whole table sees, so a show never gives a hidden card away.
  * `memo` is empty at the start of a game and kept between moves, for feats that take several of them.
+ * A rule answers true for the player who moved, or the id of another player whose feat it was.
  * A new game needs its rule here (src/games/brag.test.ts plays them and counts the shows).
  */
 import { attacked, type CState as Chess } from './chess/logic';
@@ -14,12 +15,13 @@ import { missionById } from './jokero/logic';
 import type { OState as Finalo } from './finalo/logic';
 import type { SState as Surpass } from './surpass/logic';
 import type { TState as Trento } from './trento/logic';
+import type { GState as Gribouille } from './gribouille/logic';
 import type { KState as Klondike } from './klondike/logic';
 import type { SState as Spider } from './spider/logic';
 import type { BState as Blocks } from './blocks/logic';
 
 export type Memo = Record<string, number>;
-type Rule<S = any> = (now: S, before: S, by: string, memo: Memo) => boolean;
+type Rule<S = any> = (now: S, before: S, by: string, memo: Memo) => boolean | string;
 const rule = <S>(r: Rule<S>): Rule => r;
 
 const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 99 };
@@ -75,6 +77,8 @@ export const BRAGS: Record<string, Rule> = {
       (by === s.players[s.turn]?.id && (s.attack?.dealt ?? 0) >= 10 && (b.attack?.dealt ?? 0) < 10) ||
       (s.seq !== b.seq && s.ev.some((e) => e.k === 'gain' && e.who === by && (e.why === 'six' || e.why === 'straight'))),
   ),
+  /** a drawing everybody recognised before a single letter was shown: the artist takes a bow */
+  gribouille: rule<Gribouille>((s, b) => b.phase === 'draw' && s.phase === 'show' && s.why === 'all' && b.stage === 0 && s.players.length > 2 && s.artist),
 
   /* one-player games */
   klondike: rule<Klondike>((s, b, _by, memo) => suitDone(s.core.found.filter((f) => f.length === 13).length, b.core.found.filter((f) => f.length === 13).length, memo)),

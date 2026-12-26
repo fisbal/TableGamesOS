@@ -24,6 +24,7 @@ const STYLES: Record<string, Style> = {
   jokero: { bowl: URN, handle: 'ear', accent: '#b3274a' },
   finalo: { bowl: CLASSIC, handle: 'wing', accent: '#6b4fd6' },
   trento: { bowl: URN, handle: 'wing', accent: '#b3261a' },
+  gribouille: { bowl: CLASSIC, handle: 'scroll', accent: '#1f7fb8' },
   cascade: { bowl: TALL, handle: 'wing', accent: '#17946a' },
   greedy: { bowl: WIDE, handle: 'ring', accent: '#c0402c' },
   lettra: { bowl: CLASSIC, handle: 'ear', accent: '#7a4a20' },
@@ -231,6 +232,31 @@ const TOPPERS: Record<string, Topper> = {
     }
     g.add(at(s, 0, 0.15, 0));
     g.add(lathe([[0.02, 0], [0.05, 0], [0.052, 0.012], [0.026, 0.028], [0.02, 0.045], [0, 0.045]], gold));
+    return g;
+  },
+  // a golden pencil that has just drawn a loop of colours
+  gribouille(gold) {
+    const g = new THREE.Group();
+    const p = new THREE.Group();
+    const wood = enamel('#e8c08a', { roughness: 0.55, clearcoat: 0.2 });
+    const part = (geo: THREE.BufferGeometry, m: THREE.Material, y: number) => p.add(at(mesh(geo, m), 0, y, 0));
+    part(new THREE.CylinderGeometry(0.0055, 0, 0.018, 12), enamel('#1f7fb8'), 0.009);
+    part(new THREE.CylinderGeometry(0.023, 0.0055, 0.045, 6), wood, 0.04);
+    part(new THREE.CylinderGeometry(0.023, 0.023, 0.125, 6), gold, 0.125);
+    part(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 24), metal('silver', { roughness: 0.2 }), 0.197);
+    part(new THREE.CylinderGeometry(0.02, 0.022, 0.024, 24), enamel('#e2607e', { roughness: 0.6 }), 0.219);
+    p.rotation.z = -0.42;
+    p.position.set(-0.035, 0.045, 0);
+    g.add(p);
+    // the loop it drew
+    const cols = ['#e23b34', '#f9cf2b', '#1f9e57', '#2f86d6'];
+    const pts = Array.from({ length: 41 }, (_, i) => {
+      const a = (i / 40) * Math.PI * 4 - 0.6;
+      const r = 0.1 - i * 0.0012;
+      return new THREE.Vector3(Math.cos(a) * r, 0.05 + Math.sin(a * 0.5) * 0.018 + i * 0.0006, Math.sin(a) * r);
+    });
+    for (let k = 0; k < 4; k++) g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.slice(k * 10, k * 10 + 11)), 40, 0.0055, 10), enamel(cols[k]!, { roughness: 0.15 })));
+    g.add(lathe([[0.02, 0], [0.055, 0], [0.057, 0.012], [0.03, 0.026], [0.02, 0.045], [0, 0.047]], gold));
     return g;
   },
   // cards going up in order

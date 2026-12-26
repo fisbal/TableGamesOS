@@ -26,6 +26,8 @@ export interface SavedRoom {
   chat?: ChatMsg[];
   /** Voted out of the game in progress: names for the boards, tokens to refuse their old seat. */
   former?: HostPlayer[];
+  /** Live games: the countdown in progress, and when it started. */
+  clock?: { key: string; start: number };
 }
 
 interface Vote {
@@ -46,6 +48,9 @@ export const STALL_MS = 90_000;
 export const PHRASES = ['gg', 'wellPlayed', 'yourTurn', 'hurry', 'oops', 'thanks', 'again', 'hello'];
 export const REACTIONS = ['👏', '😂', '😮', '😅', '❤️', '🎉', '😡', '🤞'];
 const CHAT_KEEP = 80;
+/** Live games: how often the host lets time pass, and how often a drawing in progress is saved. */
+export const BEAT_MS = 150;
+const LIVE_SAVE_MS = 2_000;
 /** Voice messages stay in the host's memory only, the newest ones. */
 export const CLIPS_KEEP = 20;
 const VOICE_NEWS_MS = 120_000;
@@ -215,14 +220,21 @@ export class RoomHost {
     switch (msg?.t) {
       case 'action': {
         if (r.status !== 'playing') return err('err.notPlaying');
+        const relay = this.game.live?.relay(r.state, msg.action) ?? null;
         const res = this.game.apply(r.state, playerId, msg.action, this.rng);
-        if (!res.ok) return err(res.error);
+        if (!res.ok) return relay ? undefined : err(res.error);
         const before = r.state;
         r.state = res.state;
+        if (relay) return this.relay([relay], playerId);
         this.waitingSince.delete(playerId);
         this.checkResult();
         this.brag(playerId, before);
         return this.changed();
+      }
+      case 'sync': {
+        if (!r.state || !this.game.live) return;
+        for (const data of this.game.live.sync(r.state, msg.what)) this.send(playerId, { t: 'live', data });
+        return;
       }
       case 'start': {
         if (!isHost) return err('err.hostOnly');
@@ -246,6 +258,7 @@ export class RoomHost {
         r.status = 'playing';
         r.winners = null;
         r.former = [];
+        delete r.clock;
         this.waitingSince.clear();
         this.voteCooldown.clear();
         this.bragMemo = {};
@@ -433,12 +446,16 @@ export class RoomHost {
   private brag(playerId: string, before: unknown) {
     const r = this.room;
     const good = BRAGS[r.gameId]?.(r.state, before, playerId, this.bragMemo);
+    // some feats belong to somebody else than the one who moved (a drawing everybody guessed)
+    if (typeof good === 'string') playerId = good;
     // the end of the game has its own show
     if (!good || r.status !== 'playing') return;
     const t = this.now();
     if (t - this.bragLast < BRAG_GAP_MS || t - (this.bragTimes.get(playerId) ?? -Infinity) < BRAG_AGAIN_MS) return;
     this.bragLast = t;
     this.bragTimes.set(playerId, t);
+    // the countdown waits for the show
+    if (this.tick() && r.clock) r.clock.start += BRAG_WAIT_MS;
     const id = ++this.bragSeq;
     for (const p of r.players) if (p.connected && !p.bot) this.send(p.id, { t: 'brag', from: playerId, id });
   }
@@ -505,6 +522,58 @@ export class RoomHost {
       mine: v.ballots.get(playerId) ?? null,
       canVote: playerId !== v.target,
     };
+  }
+
+  /* ------------------------------------------------- games against the clock */
+
+  private beatTimer: ReturnType<typeof setInterval> | null = null;
+  private savedAt = 0;
+
+  /** The countdown running now; a new one starts when the game has moved on. */
+  private tick() {
+    const r = this.room;
+    const c = r.status === 'playing' ? this.game.live?.clock(r.state) : null;
+    if (!c) return null;
+    if (r.clock?.key !== c.key) r.clock = { key: c.key, start: this.now() };
+    return { at: this.now() - r.clock.start, ms: c.ms };
+  }
+
+  /** Small, frequent news (a line being drawn): straight to the others, without a new picture of the table. */
+  private relay(list: unknown[], from?: string) {
+    for (const p of this.room.players) if (p.connected && !p.bot && p.id !== from) for (const data of list) this.send(p.id, { t: 'live', data });
+    if (this.now() - this.savedAt < LIVE_SAVE_MS) return;
+    this.savedAt = this.now();
+    this.onChange?.(this.room);
+  }
+
+  /** Lets time pass in a live game: the countdown ends, robots draw and guess. */
+  beat() {
+    const r = this.room;
+    const live = this.game.live;
+    const t = this.tick();
+    if (!live || !t) return;
+    if (this.game.ready && !this.game.ready(r.options)) return;
+    const before = r.state;
+    const b = live.beat(before, t.at, r.players.filter((p) => p.bot).map((p) => p.id), this.rng);
+    if (!b) return;
+    r.state = b.state;
+    if (b.relay?.length) this.relay(b.relay);
+    if (!b.changed) return;
+    this.checkResult();
+    if (b.by) this.brag(b.by, before);
+    this.changed();
+  }
+
+  private runClock() {
+    const on = this.room.status === 'playing' && !!this.game.live;
+    if (on && !this.beatTimer) this.beatTimer = setInterval(() => this.beat(), BEAT_MS);
+    if (!on) this.stop();
+  }
+
+  /** The table is closed on this device: time stops. */
+  stop() {
+    if (this.beatTimer) clearInterval(this.beatTimer);
+    this.beatTimer = null;
   }
 
   private trackWaiting() {
@@ -578,6 +647,7 @@ export class RoomHost {
   snapshotFor(playerId: string): RoomSnapshot {
     const r = this.room;
     const running = r.status !== 'lobby' && r.state;
+    const clock = this.tick();
     return {
       code: r.code,
       gameId: r.gameId,
@@ -593,6 +663,7 @@ export class RoomHost {
       vote: this.voteFor(playerId),
       waited: Object.fromEntries([...this.waitingSince].map(([id, since]) => [id, this.now() - since])),
       stallMs: this.stallMs,
+      clock: clock && { left: Math.max(0, clock.ms - clock.at), of: clock.ms },
       voice: !this.game.solo,
       former: running ? (r.former ?? []).map(({ token, ...p }) => p) : [],
     };
@@ -625,6 +696,8 @@ export class RoomHost {
   /** If a robot is due to play, let it make one move after a short, human-like pause. */
   driveBots() {
     const r = this.room;
+    this.runClock();
+    if (this.game.live) return; // its robots move with the clock
     if (this.botPending || r.status !== 'playing' || !this.game.bot) return;
     const bot = this.game.activePlayers(r.state).map((id) => r.players.find((p) => p.id === id)).find((p) => p?.bot);
     if (!bot) return;
