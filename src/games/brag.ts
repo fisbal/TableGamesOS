@@ -13,6 +13,7 @@ import type { MState as Jokero } from './jokero/logic';
 import { missionById } from './jokero/logic';
 import type { OState as Finalo } from './finalo/logic';
 import type { SState as Surpass } from './surpass/logic';
+import type { TState as Trento } from './trento/logic';
 import type { KState as Klondike } from './klondike/logic';
 import type { SState as Spider } from './spider/logic';
 import type { BState as Blocks } from './blocks/logic';
@@ -68,6 +69,8 @@ export const BRAGS: Record<string, Rule> = {
     const m = s.history.at(-1);
     return !!m && s.history.length > b.history.length && (m.taken.length >= 3 || m.crowned);
   }),
+  /** ten points or more taken in a single attack (somebody knocked out has a scene of their own) */
+  trento: rule<Trento>((s, b) => (s.attack?.dealt ?? 0) >= 10 && (b.attack?.dealt ?? 0) < 10),
 
   /* one-player games */
   klondike: rule<Klondike>((s, b, _by, memo) => suitDone(s.core.found.filter((f) => f.length === 13).length, b.core.found.filter((f) => f.length === 13).length, memo)),

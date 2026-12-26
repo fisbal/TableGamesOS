@@ -28,7 +28,7 @@ function play(id: string, players: number, seed: number) {
 describe('very good moves', () => {
   it('every game has its rule', () => expect(Object.keys(BRAGS).sort()).toEqual(Object.keys(GAMES).sort()));
 
-  it.each([['surpass', 4], ['jokero', 3], ['finalo', 4], ['cascade', 4], ['greedy', 4], ['checkers', 2]])('%s: they happen, and stay rare', (id, n) => {
+  it.each([['surpass', 4], ['jokero', 3], ['finalo', 4], ['cascade', 4], ['greedy', 4], ['checkers', 2], ['trento', 5]])('%s: they happen, and stay rare', (id, n) => {
     let shows = 0, moves = 0;
     for (let k = 1; k <= 4; k++) {
       const r = play(id, n, k);

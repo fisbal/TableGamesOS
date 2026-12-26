@@ -23,6 +23,7 @@ const STYLES: Record<string, Style> = {
   surpass: { bowl: TALL, handle: 'scroll', accent: '#1f3f9e' },
   jokero: { bowl: URN, handle: 'ear', accent: '#b3274a' },
   finalo: { bowl: CLASSIC, handle: 'wing', accent: '#6b4fd6' },
+  trento: { bowl: URN, handle: 'wing', accent: '#b3261a' },
   cascade: { bowl: TALL, handle: 'wing', accent: '#17946a' },
   greedy: { bowl: WIDE, handle: 'ring', accent: '#c0402c' },
   lettra: { bowl: CLASSIC, handle: 'ear', accent: '#7a4a20' },
@@ -195,6 +196,41 @@ const TOPPERS: Record<string, Topper> = {
     g.add(at(p, 0, 0.135, 0));
     g.add(lathe([[0.02, 0], [0.04, 0], [0.042, 0.012], [0.02, 0.028], [0.024, 0.045], [0.034, 0.055], [0, 0.055]], gold));
     g.userData.spin = p;
+    return g;
+  },
+  // a gold shield marked 30 over two crossed swords
+  trento(gold) {
+    const g = new THREE.Group();
+    const q = new THREE.Shape();
+    q.moveTo(0, 0.1);
+    q.quadraticCurveTo(0.04, 0.084, 0.084, 0.08);
+    q.lineTo(0.084, 0.01);
+    q.quadraticCurveTo(0.076, -0.068, 0, -0.11);
+    q.quadraticCurveTo(-0.076, -0.068, -0.084, 0.01);
+    q.lineTo(-0.084, 0.08);
+    q.quadraticCurveTo(-0.04, 0.084, 0, 0.1);
+    const plate = (d: number, m: THREE.Material) => mesh(new THREE.ExtrudeGeometry(q, { depth: d, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 4, curveSegments: 20 }).translate(0, 0, -d / 2), m);
+    const rim = plate(0.02, gold);
+    const field = plate(0.022, enamel('#b3261a'));
+    field.scale.set(0.84, 0.84, 1.25);
+    const s = new THREE.Group();
+    s.add(rim, field);
+    for (const z of [1, -1]) {
+      const n = decal(0.12, 0.075, (x) => letter(x, '30', 150, '#ffe9b0'));
+      if (z < 0) n.rotation.y = Math.PI;
+      s.add(at(n, 0, 0.012, z * 0.0235));
+    }
+    const steel = metal('silver', { roughness: 0.18 });
+    for (const r of [-1, 1]) {
+      const w = new THREE.Group();
+      w.add(at(mesh(box(0.016, 0.25, 0.006, 0.0028), steel), 0, 0.05, 0), at(mesh(new THREE.ConeGeometry(0.0095, 0.028, 4), steel), 0, 0.188, 0));
+      w.add(at(mesh(box(0.062, 0.012, 0.015, 0.004), gold), 0, -0.078, 0), at(mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.04, 12), enamel('#3a1a10')), 0, -0.102, 0), at(mesh(new THREE.SphereGeometry(0.011, 14, 10), gold), 0, -0.126, 0));
+      w.rotation.z = r * 0.82;
+      w.position.set(0, 0, -0.024 - (r > 0 ? 0.008 : 0));
+      s.add(w);
+    }
+    g.add(at(s, 0, 0.15, 0));
+    g.add(lathe([[0.02, 0], [0.05, 0], [0.052, 0.012], [0.026, 0.028], [0.02, 0.045], [0, 0.045]], gold));
     return g;
   },
   // cards going up in order

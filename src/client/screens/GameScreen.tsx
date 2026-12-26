@@ -90,7 +90,7 @@ export function GameScreen({ snap, link, onLeave }: { snap: RoomSnapshot; link: 
         (cg.solo ? (
           <SoloEnd snap={snap} live={live} send={(m) => link.send(m)} onPeek={onPeek} />
         ) : (
-          <EndStage live={live} data={{ gameId: snap.gameId, you: snap.you, entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
+          <EndStage live={live} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: snap.you, entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
             <div className="modal end" role="dialog" aria-modal data-testid="end">
               {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
               <h2 className="end-title">{winners.length === 0 ? t('end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>

@@ -31,14 +31,14 @@ const plain = (s: string) => s.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, 
  * The end of a game. With winners: the 3D show, then `children` (the results) beside the podium.
  * Without winners, or when 3D is not available: the results on their own.
  */
-export function EndStage({ data, live, children }: { data: PodiumData | null; live: boolean; children: ReactNode }) {
+export function EndStage({ data, live, wait = 1100, children }: { data: PodiumData | null; live: boolean; wait?: number; children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
   const [open, setOpen] = useState(!live);
   // leaves a moment to see the last move
   useEffect(() => {
     if (open) return;
-    const id = setTimeout(() => setOpen(true), 1100);
+    const id = setTimeout(() => setOpen(true), wait);
     return () => clearTimeout(id);
   }, [open]);
   if (!open) return null;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { canvas } from '../podium/kit';
 import type { Look } from '../../../shared/avatars';
 
-export type Mood = 'smile' | 'grin' | 'kiss' | 'wink' | 'talk';
+export type Mood = 'smile' | 'sad' | 'grin' | 'kiss' | 'wink' | 'talk';
 const W = 320, H = 384;
 /** the part of the head the screen covers, metres on the resting figure */
 const X0 = -0.082, X1 = 0.082, Y0 = 1.578, Y1 = 1.772;
@@ -271,8 +271,9 @@ export class Face {
     g.strokeStyle = '#' + new THREE.Color(l.hairColor).multiplyScalar(0.62).getHexString();
     g.lineWidth = this.she ? 7 : 12;
     g.beginPath();
-    g.moveTo(-s * 26, -50 + up + (this.she ? 1 : 5));
-    g.quadraticCurveTo(s * 8, -65 + up, s * 40, -49 + up);
+    const sad = mood === 'sad' ? 1 : 0;
+    g.moveTo(-s * 26, -50 + up + (this.she ? 1 : 5) - sad * 22);
+    g.quadraticCurveTo(s * 8, -65 + up, s * 40, -49 + up + sad * 9);
     g.stroke();
   }
 
@@ -332,8 +333,9 @@ export class Face {
       g.lineWidth = 12;
       const up = mood === 'grin' || mood === 'talk' ? (s > 0 ? -12 : 2) : 0;
       g.beginPath();
-      g.moveTo(-s * 30, -50 + up + 5);
-      g.quadraticCurveTo(s * 4, -64 + up, s * 36, -48 + up);
+      const sad = mood === 'sad' ? 1 : 0;
+      g.moveTo(-s * 30, -50 + up + 5 - sad * 20);
+      g.quadraticCurveTo(s * 4, -64 + up, s * 36, -48 + up + sad * 9);
       g.stroke();
     }
   }
@@ -351,6 +353,12 @@ export class Face {
       g.beginPath();
       g.ellipse(cx, y, 8, 4, 0, 0, 7);
       g.fill();
+    } else if (mood === 'sad') {
+      g.lineWidth = l.lips ? 15 : 11;
+      g.beginPath();
+      g.moveTo(cx - 40, y + 14);
+      g.quadraticCurveTo(cx, y - 22, cx + 40, y + 14);
+      g.stroke();
     } else {
       const w = mood === 'grin' ? 66 : l.lips ? 46 : 54, open = mood === 'talk' ? 8 + talk * 40 : mood === 'grin' ? 42 : 0;
       g.beginPath();
