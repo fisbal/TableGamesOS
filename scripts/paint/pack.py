@@ -3,7 +3,7 @@ from faces import *
 import os
 OUT='../../src/client/ui/people/'; os.makedirs(OUT,exist_ok=True)
 IDS={1:'luna',2:'coco',3:'ruby',4:'maya',5:'kira',6:'jade',7:'nova',8:'regina',9:'stella',10:'pixel',11:'rex',12:'ace',13:'milo',14:'ziggy',15:'kenzo',16:'gusto',17:'duke',18:'marin',19:'turbo',20:'bolt'}
-PLAIN={(4,'kiss'),(6,'kiss'),(15,'kiss'),(19,'kiss')}  # (n, face) where the guide is better than what was painted over it
+PLAIN={(4,'kiss'),(6,'kiss'),(15,'kiss'),(19,'kiss'),(18,'kiss'),(18,'sad')}  # (n, face) where the guide is better than what was painted over it
 def load(n,k):
     p=f'f/{n:02d}-{k}p.png'; g=f'f/{n:02d}-{k}{"" if k=="shut" else "g"}.png'
     return np.asarray(Image.open(g if (n,k) in PLAIN or not os.path.exists(p) else p).convert('RGB').resize((W,W),Image.LANCZOS)).astype(float)
@@ -17,7 +17,7 @@ if __name__=='__main__':
         for p in (e1,e2,mo): x,y,a,b=px(p); m=Image.new('L',(896,896),0); ImageDraw.Draw(m).ellipse([A[0]+x-a,A[1]+y-b,A[0]+x+a,A[1]+y+b],fill=255); k=np.maximum(k,np.asarray(m.filter(ImageFilter.GaussianBlur(3)))/255.)
         k=k[...,None]; cut[...,:3]=cut[...,:3]*(1-k)+np.asarray(full)*k; cut[...,3:]=np.maximum(cut[...,3:],k*255)
         C=Image.fromarray(cut.astype('uint8'),'RGBA'); C.resize((640,640),Image.LANCZOS).save(OUT+IDS[n]+'.webp',quality=86,method=6); C.resize((224,224),Image.LANCZOS).save(OUT+IDS[n]+'.small.webp',quality=84,method=6)
-        ge=1.0 if n in(11,12,13) else 1.08
+        ge=1.0 if n in(2,11,12,13) else 1.08
         def face(parts):
             rgb=base.copy(); al=np.zeros((W,W))
             for src,p,g in parts:
