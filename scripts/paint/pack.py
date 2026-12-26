@@ -3,7 +3,7 @@ from faces import *
 import os
 OUT='../../src/client/ui/people/'; os.makedirs(OUT,exist_ok=True)
 IDS={1:'luna',2:'coco',3:'ruby',4:'maya',5:'kira',6:'jade',7:'nova',8:'regina',9:'stella',10:'pixel',11:'rex',12:'ace',13:'milo',14:'ziggy',15:'kenzo',16:'gusto',17:'duke',18:'marin',19:'turbo',20:'bolt'}
-PLAIN=set()  # (n, face) where the guide is better than what was painted over it
+PLAIN={(4,'kiss'),(6,'kiss'),(15,'kiss'),(19,'kiss')}  # (n, face) where the guide is better than what was painted over it
 def load(n,k):
     p=f'f/{n:02d}-{k}p.png'; g=f'f/{n:02d}-{k}{"" if k=="shut" else "g"}.png'
     return np.asarray(Image.open(g if (n,k) in PLAIN or not os.path.exists(p) else p).convert('RGB').resize((W,W),Image.LANCZOS)).astype(float)
