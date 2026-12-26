@@ -58,7 +58,8 @@ async function step(p) {
     return { over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('ch-roll'), moves: [...document.querySelectorAll('[data-testid^=ch-move-]')].map((x) => +x.dataset.testid.slice(8)), say: document.querySelector('[data-testid=ch-say]')?.className.match(/is-(\w+)/)?.[1] };
   });
   const did = (k) => ((p.count[k] = (p.count[k] ?? 0) + 1), k);
-  const tap = (sel) => p.click(sel, { force: true, timeout: 1500 });
+  // the board moves all the time while you choose: without a graphics card one click can take several seconds
+  const tap = (sel) => p.click(sel, { force: true, timeout: 8000 });
   if (s.over) return 'end';
   if (s.coach) return await shot(p, 'coach'), await tap('[data-testid=coach-next]'), did('ui');
   if (s.say && s.say !== 'plain') await shot(p, 'say-' + s.say, 200);
