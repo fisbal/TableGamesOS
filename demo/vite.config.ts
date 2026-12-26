@@ -27,5 +27,5 @@ export default defineConfig({
   publicDir: false,
   plugins: [react(), oneFile()],
   assetsInclude: ['**/*.glb'],
-  build: { outDir: '../dist-demo', emptyOutDir: true, assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 5000, rollupOptions: { input: fileURLToPath(new URL('./podium.html', import.meta.url)), output: { codeSplitting: false } } },
+  build: { outDir: '../dist-demo', emptyOutDir: true, assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 5000, rollupOptions: { input: fileURLToPath(new URL(`./${process.env.PAGE ?? 'podium'}.html`, import.meta.url)), output: { codeSplitting: false } } },
 });

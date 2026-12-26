@@ -58,4 +58,4 @@ By MartinB.
 
 ## Credits
 
-- Robot of the winners’ show: "X Bot" from mixamo.com, as shipped with the three.js examples (lighter version, idle animation only).
+- Robot of the winners’ show and of the twenty androids: "X Bot" from mixamo.com, as shipped with the three.js examples (lighter version: idle, walk and run animations).

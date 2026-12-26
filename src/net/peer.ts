@@ -18,6 +18,8 @@ export interface LinkEvents {
   onClosed(reason: string): void;
   onWelcome?(playerId: string, token: string, code: string): void;
   onReact?(from: string, emoji: string, id: number): void;
+  /** a player's android shows off */
+  onBrag?(from: string, id: number): void;
 }
 
 export interface RoomLink {
@@ -128,7 +130,7 @@ export const lastSession = () => store.get<{ code: string; role: 'host' | 'guest
 /* ------------------------------------------------------------------ host */
 
 export function hostRoom(
-  opts: { gameId: string; name: string; restore?: SavedRoom },
+  opts: { gameId: string; name: string; avatar?: string; restore?: SavedRoom },
   ev: LinkEvents,
 ): RoomLink {
   let code = opts.restore?.code ?? newRoomCode();
@@ -144,6 +146,7 @@ export function hostRoom(
         if (msg.t === 'snapshot') ev.onSnapshot(msg.snap);
         else if (msg.t === 'error') ev.onError(msg.key);
         else if (msg.t === 'react') ev.onReact?.(msg.from, msg.emoji, msg.id);
+        else if (msg.t === 'brag') ev.onBrag?.(msg.from, msg.id);
       });
       return;
     }
@@ -151,7 +154,8 @@ export function hostRoom(
     if (c?.open) c.send(msg);
   };
 
-  const host = new RoomHost(opts.restore ?? { code, gameId: opts.gameId, hostName: opts.name }, deliver);
+  const host = new RoomHost(opts.restore ?? { code, gameId: opts.gameId, hostName: opts.name, avatar: opts.avatar }, deliver);
+  if (opts.restore && opts.avatar) host.handle(host.hostId, { t: 'avatar', avatar: opts.avatar });
   host.prepareGame().catch(() => {});
   host.onChange = (room) => store.set('tgos.host.' + room.code, room);
   store.set('tgos.last', { code, role: 'host' });
@@ -175,7 +179,7 @@ export function hostRoom(
         const msg = raw as ClientMsg;
         if (!playerId) {
           if (msg?.t !== 'hello') return;
-          const res = host.hello(msg.name, msg.token);
+          const res = host.hello(msg.name, msg.token, msg.avatar);
           if (!res.ok) {
             // Voted out while offline: tell the device to stop reconnecting.
             const out: HostMsg = res.error.startsWith('closed.') ? { t: 'closed', reason: res.error } : { t: 'error', key: res.error };
@@ -264,7 +268,7 @@ export function hostRoom(
 
 /* ----------------------------------------------------------------- guest */
 
-export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): RoomLink {
+export function joinRoom(opts: { code: string; name: string; avatar?: string }, ev: LinkEvents): RoomLink {
   const code = opts.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
   let peer: Peer | null = null;
   let conn: DataConnection | null = null;
@@ -313,7 +317,7 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
     }, 15000);
     c.on('open', () => {
       clearTimeout(openTimer);
-      c.send({ t: 'hello', name: opts.name, token: guestToken(code) } satisfies ClientMsg);
+      c.send({ t: 'hello', name: opts.name, token: guestToken(code), avatar: opts.avatar } satisfies ClientMsg);
     });
     c.on('data', (raw) => {
       const msg = raw as HostMsg;
@@ -331,6 +335,9 @@ export function joinRoom(opts: { code: string; name: string }, ev: LinkEvents): 
           break;
         case 'react':
           ev.onReact?.(msg.from, msg.emoji, msg.id);
+          break;
+        case 'brag':
+          ev.onBrag?.(msg.from, msg.id);
           break;
         case 'error':
           if (!everOpen) finish(msg.key);

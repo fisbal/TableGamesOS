@@ -12,6 +12,8 @@ export interface PodiumEntry {
   name: string;
   place: number;
   color: string;
+  /** the player's android */
+  avatar?: string;
 }
 
 export interface PodiumData {
@@ -87,7 +89,7 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
           ? null
           : m.Show.create(host.current!, {
               gameId: data.gameId,
-              players: top.map((e) => ({ name: plain(e.name), place: Math.min(3, e.place), color: e.color })),
+              players: top.map((e) => ({ name: plain(e.name), place: Math.min(3, e.place), color: e.color, avatar: e.avatar })),
               focus: Math.max(0, mine),
               words: {
                 over: t('pod.engraved'),

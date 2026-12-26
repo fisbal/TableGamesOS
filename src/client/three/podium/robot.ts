@@ -49,11 +49,11 @@ export class Robot {
   look = { x: 0, y: 0 };
   chest: THREE.Object3D;
   neck: THREE.Object3D;
-  private mixer: THREE.AnimationMixer;
-  private bones = new Map<string, THREE.Object3D>();
-  private rest = new Map<THREE.Object3D, THREE.Quaternion>();
-  private posed: THREE.Object3D[] = [];
-  private mats: THREE.Material[] = [];
+  protected mixer: THREE.AnimationMixer;
+  protected bones = new Map<string, THREE.Object3D>();
+  protected rest = new Map<THREE.Object3D, THREE.Quaternion>();
+  protected posed: THREE.Object3D[] = [];
+  protected mats: THREE.Material[] = [];
 
   constructor(gltf: GLTF, joints: THREE.ColorRepresentation, phase: number) {
     const body = cloneSkinned(gltf.scene);
@@ -124,7 +124,7 @@ export class Robot {
     o.updateMatrixWorld(true);
   }
 
-  private solve(side: Side, s: number) {
+  protected solve(side: Side, s: number) {
     const pose = this.arms[side];
     if (pose.w <= 0.001) return;
     const arm = this.bone(side + 'Arm'), fore = this.bone(side + 'ForeArm'), hand = this.bone(side + 'Hand');

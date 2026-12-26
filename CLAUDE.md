@@ -25,3 +25,8 @@
   read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`). Robot = X Bot (mixamo.com, via the three.js examples), as in GPS OS.
   Preview page: `npx vite build -c demo/vite.config.ts` (dist-demo/podium.html). Live check: `scripts/check-podium.mjs`; the other
   checks call `skipShow(ctx)` and look for `[data-over]` to know that a game has ended.
+- Androids (`src/shared/avatars.ts`, `src/client/three/avatars/`): twenty to choose from, on the home page and in the lobby. Portraits are drawn
+  from the 3D figures by `scripts/make-portraits.mjs`: run it again after changing a look. `<Avatar>` finds the face from the seat colour.
+  After a very good move the player's android shows off (`src/client/ui/Brag.tsx`): a new game needs its rule in `src/games/brag.ts`, using only
+  what the whole table sees. The host spaces the shows out (`BRAG_GAP_MS`). Preview page: `PAGE=avatars npx vite build -c demo/vite.config.ts`;
+  `demo/film.html` and `demo/stand.html` show the brag and the podium picture by picture. Live check: `scripts/check-avatars.mjs`.

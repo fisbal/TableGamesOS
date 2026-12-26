@@ -60,6 +60,8 @@ export interface PublicPlayer {
   connected: boolean;
   isHost: boolean;
   color: number; // avatar palette index
+  /** the android chosen (src/shared/avatars.ts); missing when the host or the guest runs an older version */
+  avatar?: string;
   bot?: boolean;
 }
 
@@ -118,7 +120,8 @@ export interface ChatMsg {
 
 /** Guest -> host */
 export type ClientMsg =
-  | { t: 'hello'; name: string; token?: string }
+  | { t: 'hello'; name: string; token?: string; avatar?: string }
+  | { t: 'avatar'; avatar: string }
   | { t: 'action'; action: unknown }
   | { t: 'start' }
   /** solo games: start over at once, with these options */
@@ -141,6 +144,8 @@ export type HostMsg =
   | { t: 'snapshot'; snap: RoomSnapshot }
   | { t: 'error'; key: string }
   | { t: 'react'; from: string; emoji: string; id: number }
+  /** a very good move: this player's android walks in and shows off */
+  | { t: 'brag'; from: string; id: number }
   | { t: 'closed'; reason: string };
 
 export const MAX_PLAYERS = 10;

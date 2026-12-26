@@ -6,6 +6,8 @@
 import type { ChatMsg, ClientMsg, HostMsg, PublicPlayer, RoomSnapshot, RoomStatus, Rng, VoteView } from '../shared/types';
 import { MAX_PLAYERS } from '../shared/types';
 import { GAMES } from '../games/registry';
+import { BRAGS, type Memo } from '../games/brag';
+import { AVATARS, isAvatar } from '../shared/avatars';
 
 export interface HostPlayer extends PublicPlayer {
   token: string;
@@ -46,6 +48,12 @@ export const REACTIONS = ['👏', '😂', '😮', '😅', '❤️', '🎉', '�
 const CHAT_KEEP = 80;
 export const BOT_NAMES = ['Ada', 'Max', 'Lili', 'Hugo', 'Zoé', 'Léo', 'Nina', 'Oscar', 'Mia'];
 export const BOT_PREFIX = '🤖 ';
+
+/** The androids show off now and then, not at every turn: the least time between two shows, and between two of the same player. */
+export const BRAG_GAP_MS = 45_000;
+export const BRAG_AGAIN_MS = 120_000;
+/** Robots let the show play before they go on. */
+export const BRAG_WAIT_MS = 5_500;
 
 const rid = (n = 10) => {
   const a = new Uint8Array(n);
@@ -91,8 +99,13 @@ export class RoomHost {
   /** Since when each active player has been expected to play. */
   private waitingSince = new Map<string, number>();
 
+  private bragSeq = 0;
+  private bragMemo: Memo = {};
+  private bragTimes = new Map<string, number>();
+  private bragLast = -Infinity;
+
   constructor(
-    init: SavedRoom | { code: string; gameId: string; hostName: string },
+    init: SavedRoom | { code: string; gameId: string; hostName: string; avatar?: string },
     send: (playerId: string, msg: HostMsg) => void,
     rng: Rng = Math.random,
   ) {
@@ -100,7 +113,10 @@ export class RoomHost {
     this.rng = rng;
     if ('players' in init) {
       this.room = init;
-      for (const p of this.room.players) p.connected = p.id === this.room.hostId || !!p.bot;
+      for (const p of this.room.players) {
+        p.connected = p.id === this.room.hostId || !!p.bot;
+        p.avatar ??= this.freeAvatar(this.room.players); // saved by an older version
+      }
     } else {
       const game = GAMES[init.gameId];
       if (!game) throw new Error('unknown game');
@@ -111,6 +127,7 @@ export class RoomHost {
         connected: true,
         isHost: true,
         color: 0,
+        avatar: isAvatar(init.avatar) ? init.avatar : this.freeAvatar([]),
       };
       this.room = {
         code: init.code,
@@ -135,13 +152,14 @@ export class RoomHost {
   }
 
   /** A connection said hello. Returns the player id it now speaks for. */
-  hello(name: string, token?: string): { ok: true; playerId: string; token: string } | { ok: false; error: string } {
+  hello(name: string, token?: string, avatar?: string): { ok: true; playerId: string; token: string } | { ok: false; error: string } {
     const r = this.room;
     const known = token ? r.players.find((p) => p.token === token) : undefined;
     if (known) {
       known.connected = true;
       const n = cleanName(name);
       if (n) known.name = n;
+      if (isAvatar(avatar)) known.avatar = avatar;
       this.changed();
       return { ok: true, playerId: known.id, token: known.token };
     }
@@ -152,6 +170,7 @@ export class RoomHost {
       const seat = r.players.find((p) => !p.bot && !p.isHost && !p.connected && cleanName(p.name).toLowerCase() === n);
       if (!seat) return { ok: false, error: 'err.inProgress' };
       seat.connected = true;
+      if (isAvatar(avatar)) seat.avatar = avatar;
       this.sys('chat.back', { name: seat.name });
       this.changed();
       return { ok: true, playerId: seat.id, token: seat.token };
@@ -163,7 +182,7 @@ export class RoomHost {
     const used = new Set(r.players.map((p) => p.color));
     let color = 0;
     while (used.has(color)) color++;
-    const p: HostPlayer = { id: 'p_' + rid(6), token: rid(16), name: n, connected: true, isHost: false, color };
+    const p: HostPlayer = { id: 'p_' + rid(6), token: rid(16), name: n, connected: true, isHost: false, color, avatar: isAvatar(avatar) ? avatar : this.freeAvatar(r.players) };
     r.players.push(p);
     this.sys('chat.joined', { name: p.name });
     this.changed();
@@ -190,9 +209,11 @@ export class RoomHost {
         if (r.status !== 'playing') return err('err.notPlaying');
         const res = this.game.apply(r.state, playerId, msg.action, this.rng);
         if (!res.ok) return err(res.error);
+        const before = r.state;
         r.state = res.state;
         this.waitingSince.delete(playerId);
         this.checkResult();
+        this.brag(playerId, before);
         return this.changed();
       }
       case 'start': {
@@ -219,6 +240,7 @@ export class RoomHost {
         r.former = [];
         this.waitingSince.clear();
         this.voteCooldown.clear();
+        this.bragMemo = {};
         return this.changed();
       }
       case 'newDeal': {
@@ -229,6 +251,11 @@ export class RoomHost {
         }
         r.status = 'lobby';
         return this.handle(playerId, { t: 'start' });
+      }
+      case 'avatar': {
+        if (!isAvatar(msg.avatar) || me.avatar === msg.avatar) return;
+        me.avatar = msg.avatar;
+        return this.changed();
       }
       case 'options': {
         if (!isHost || r.status === 'playing') return;
@@ -267,7 +294,7 @@ export class RoomHost {
         const colors = new Set(r.players.map((p) => p.color));
         let color = 0;
         while (colors.has(color)) color++;
-        r.players.push({ id: 'b_' + rid(6), token: rid(16), name, connected: true, isHost: false, color, bot: true });
+        r.players.push({ id: 'b_' + rid(6), token: rid(16), name, connected: true, isHost: false, color, avatar: this.freeAvatar(r.players), bot: true });
         this.sys('chat.joined', { name });
         return this.changed();
       }
@@ -356,6 +383,28 @@ export class RoomHost {
     if (!result) return;
     r.status = 'ended';
     r.winners = result.winners;
+  }
+
+  /** An android nobody has yet, for robots and for guests who did not choose. */
+  private freeAvatar(players: PublicPlayer[]): string {
+    const used = new Set(players.map((p) => p.avatar));
+    const free = AVATARS.filter((a) => !used.has(a.id));
+    // not drawn from the game's own rng, which only deals cards
+    return free[Math.floor(Math.random() * free.length)]!.id;
+  }
+
+  /** After a move: was it good enough for the player's android to come and show off? */
+  private brag(playerId: string, before: unknown) {
+    const r = this.room;
+    const good = BRAGS[r.gameId]?.(r.state, before, playerId, this.bragMemo);
+    // the end of the game has its own show
+    if (!good || r.status !== 'playing') return;
+    const t = this.now();
+    if (t - this.bragLast < BRAG_GAP_MS || t - (this.bragTimes.get(playerId) ?? -Infinity) < BRAG_AGAIN_MS) return;
+    this.bragLast = t;
+    this.bragTimes.set(playerId, t);
+    const id = ++this.bragSeq;
+    for (const p of r.players) if (p.connected && !p.bot) this.send(p.id, { t: 'brag', from: playerId, id });
   }
 
   /* ------------------------------------------------- vote to remove a player */
@@ -521,9 +570,11 @@ export class RoomHost {
         console.warn('robot move refused', res.error, action);
         return;
       }
+      const before = r.state;
       r.state = res.state;
       this.checkResult();
+      this.brag(bot.id, before);
       this.changed();
-    }, this.botDelay);
+    }, this.botDelay + Math.max(0, this.bragLast + BRAG_WAIT_MS - this.now()));
   }
 }
