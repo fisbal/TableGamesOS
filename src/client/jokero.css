@@ -33,7 +33,7 @@ button.jk-card { cursor: pointer; }
 .jk-melds p { margin: 0; color: #cfe3d9; opacity: .75; font-size: .9rem; text-align: center; }
 .jk-owner h3 { margin: 0 0 5px; display: flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 700; color: #d8eadf; }
 .jk-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.jk-meld { all: unset; display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: rgba(0,0,0,.2); }
+.jk-meld { all: unset; box-sizing: border-box; display: flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 3px; border-radius: 8px; background: rgba(0,0,0,.2); }
 .jk-meld.is-hot { cursor: pointer; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 18px rgba(255,220,120,.7); animation: jk-pulse 1.2s ease-in-out infinite; }
 @keyframes jk-pulse { 50% { box-shadow: 0 0 0 3px #fff3c4, 0 0 24px rgba(255,220,120,.95); } }
 .jk-mini { position: relative; flex: none; width: var(--mw); height: calc(var(--mw) * 1.38); border-radius: 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #1d2535; background: linear-gradient(165deg, #fffefa, #f4ead4); box-shadow: 0 0 0 1px rgba(40,28,8,.35), 0 1px 3px rgba(0,0,0,.3); }
