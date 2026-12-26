@@ -187,6 +187,40 @@ jobs:
           path: screens/
           if-no-files-found: ignore
 
+  chevaux:
+    name: Petits Chevaux (PC, phone and robots; 10 players on a tablet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --outDir dist-check
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: 'false'
+      - name: Play Petits Chevaux in a browser
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/peer-server.mjs &
+          npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
+          npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/chevaux timeout 480 node scripts/check-chevaux.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=phone SHOTS=screens/chevaux timeout 240 node scripts/check-chevaux.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/chevaux timeout 300 node scripts/check-chevaux.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-chevaux
+          path: screens/
+          if-no-files-found: ignore
+
   trento:
     name: Trento (${{ matrix.part }})
     runs-on: ubuntu-latest

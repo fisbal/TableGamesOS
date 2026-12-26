@@ -1,0 +1,77 @@
+/* Petits Chevaux: the 3D race board, the die and the players */
+.ch { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; max-width: 1280px; margin: 0 auto; align-items: stretch; }
+.ch > * { min-width: 0; }
+.ch-board { height: calc(100dvh - 104px); min-height: 380px; }
+.ch-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ch-tag { position: absolute; left: 0; top: 0; max-width: 104px; padding: 2px 9px; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; font-weight: 750; color: #fff8e6; background: rgba(16,10,5,.8); box-shadow: 0 0 0 1.5px var(--c); }
+.ch-tag.is-active { color: #221503; background: var(--gold-grad); }
+.ch-tag.is-left { opacity: .45; text-decoration: line-through; }
+.ch-say { position: absolute; left: 50%; bottom: 10px; z-index: 4; width: max-content; max-width: 88%; padding: 10px 20px; border-radius: 14px; text-align: center; font: 700 1.2rem/1.25 var(--f-display); color: #fff3cf; background: #15110c; box-shadow: 0 0 0 1.5px var(--gold), 0 14px 34px rgba(0,0,0,.55); pointer-events: none; animation: ch-say 1.9s ease both; }
+.ch-say.is-gold { color: #241703; background: var(--gold-grad); }
+.ch-say.is-bad { color: #ffd9d2; box-shadow: 0 0 0 1.5px #ff8d7d, 0 14px 34px rgba(0,0,0,.55); }
+@keyframes ch-say { 0% { opacity: 0; transform: translate(-50%, 40%) scale(.7); } 14% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 22%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -30%); } }
+
+.ch-side { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 18px; background: rgba(6,20,15,.5); border: 1px solid rgba(242,217,138,.14); transition: border-color .3s, box-shadow .3s; }
+.ch-side.is-mine { border-color: rgba(242,217,138,.6); box-shadow: 0 0 28px rgba(242,217,138,.16); }
+.ch-play { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.ch-tray { height: 168px; display: grid; place-items: center; border-radius: 24px; background: radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.09), transparent 62%), #0f3a2d; box-shadow: inset 0 0 0 2px #1d1208, inset 0 0 0 8px #6b4420, inset 0 0 0 9px #e2b95a, inset 0 0 0 11px #1d1208, inset 0 14px 28px rgba(0,0,0,.55); overflow: hidden; }
+.ch-tray .die { --s: 84px; }
+.ch-ghost { width: 72px; height: 72px; border-radius: 16%; border: 2px dashed rgba(242,217,138,.3); }
+.ch-act { display: flex; flex-direction: column; gap: 10px; min-height: 104px; }
+.ch-status { text-align: center; }
+.ch-moves { display: flex; flex-direction: column; gap: 8px; }
+.ch-moves p { margin: 0; text-align: center; }
+.ch-moves .btn { justify-content: flex-start; text-align: left; }
+.ch-list { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ch-list li { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 4px 9px 4px 5px; border-radius: 12px; border: 1.5px solid transparent; background: rgba(255,255,255,.035); }
+.ch-list li.is-active { border-color: var(--gold-hi); background: rgba(242,217,138,.1); }
+.ch-list li.is-left { opacity: .5; }
+.ch-list b { flex: 1; min-width: 0; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-homes { display: flex; gap: 4px; }
+.ch-homes i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--c); box-sizing: border-box; }
+.ch-homes i.is-home { background: var(--gold-grad); border-color: #fff0bd; box-shadow: 0 0 8px rgba(255,207,90,.8); }
+.ch-peek { min-height: 110px; width: 100%; display: grid; place-items: center; font-size: 2.6rem; --s: 72px; }
+.ch-stairs { display: flex; align-items: flex-end; gap: 3px; }
+.ch-stairs i { width: 34px; height: calc(18px + var(--n) * 12px); padding-top: 3px; border-radius: 5px 5px 0 0; text-align: center; font: 700 1rem/1.2 var(--f-display); color: #fff6dc; background: #cf2b2b; }
+.ch-stairs i:last-child { color: #3a2405; background: var(--gold-grad); }
+.ch-shoe { width: 46px; height: 54px; border: 13px solid #f0c75e; border-bottom: 0; border-radius: 40px 40px 14px 14px; }
+
+.cover-chevaux { position: absolute; inset: 0; display: grid; place-items: center; }
+.cover-chevaux img { width: auto; height: 152px; max-width: 100%; object-fit: contain; filter: drop-shadow(0 10px 10px rgba(0,0,0,.45)); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+.game-card:hover .cover-chevaux img { transform: translateY(-4px) scale(1.05); }
+.lobby-game .cover-chevaux { position: relative; inset: auto; width: 200px; height: 110px; }
+.lobby-game .cover-chevaux img { height: 104px; }
+
+@media (max-width: 1000px) {
+  .ch { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ch-board { height: min(calc(100dvh - 400px), 104vw); min-height: 300px; }
+  .ch-play { flex-direction: row; align-items: center; }
+  .ch-tray { width: 128px; height: 116px; flex: none; }
+  .ch-tray .die { --s: 60px; }
+  .ch-ghost { width: 54px; height: 54px; }
+  .ch-act { flex: 1; justify-content: center; }
+  .ch-moves { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .ch-moves p { width: 100%; }
+  .ch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); margin: 0; }
+}
+@media (max-width: 600px) {
+  .ch-board { height: min(calc(100dvh - 300px), 108vw); border-radius: 14px; }
+  .ch-side { padding: 10px; gap: 10px; }
+  .ch-tray { width: 96px; height: 92px; border-radius: 18px; }
+  .ch-tray .die { --s: 46px; }
+  .ch-act { min-height: 92px; gap: 6px; }
+  .ch-act .btn-big { padding: 13px 12px; font-size: 1.02rem; }
+  .ch-status { font-size: .98rem !important; }
+  /* the board fills the width: its two buttons are small and stay off the stables */
+  .ch-lbl { display: none; }
+  .ch-board .board3d-tools { top: auto; right: 8px; bottom: 8px; }
+  .ch-board .board3d-tools .btn { padding: 7px 11px; }
+  .ch-moves p { display: none; }
+  .ch-list { grid-template-columns: 1fr 1fr; gap: 5px; }
+  .ch-list li { padding: 3px 7px 3px 4px; gap: 6px; }
+  .ch-list b { font-size: .8rem; }
+  .ch-homes i { width: 10px; height: 10px; }
+  .ch-tag { max-width: 74px; padding: 1px 7px; font-size: .68rem; }
+  .ch-say { font-size: 1rem; padding: 8px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .ch-say { animation-duration: 1.9s; } }

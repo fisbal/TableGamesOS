@@ -9,6 +9,7 @@ import { SurpassBoard, SurpassCover } from './surpass/Board';
 import { JokeroBoard, JokeroCover } from './jokero/Board';
 import { FinaloBoard, FinaloCover } from './finalo/Board';
 import { TrentoBoard, TrentoCover } from './trento/Board';
+import { ChevauxBoard, ChevauxCover } from './chevaux/Board';
 import { KlondikeBoard, KlondikeCover } from './klondike/Board';
 import { MahjongBoard, MahjongCover } from './mahjong/Board';
 import { SpiderBoard, SpiderCover } from './spider/Board';
@@ -40,6 +41,7 @@ export const CLIENT_GAMES: ClientGame[] = [
   { id: 'jokero', minPlayers: 2, maxPlayers: 10, minutes: '15–60', accent: '#e0607e', Board: JokeroBoard, Cover: JokeroCover },
   { id: 'finalo', minPlayers: 2, maxPlayers: 10, minutes: '10–25', accent: '#9a7cf5', Board: FinaloBoard, Cover: FinaloCover },
   { id: 'trento', minPlayers: 2, maxPlayers: 10, minutes: '5–20', accent: '#e0482c', Board: TrentoBoard, Cover: TrentoCover },
+  { id: 'chevaux', minPlayers: 2, maxPlayers: 10, minutes: '15–45', accent: '#c9772e', Board: ChevauxBoard, Cover: ChevauxCover },
   { id: 'cascade', minPlayers: 2, maxPlayers: 10, minutes: '15–40', accent: '#e8b64a', Board: CascadeBoard, Cover: CascadeCover },
   { id: 'greedy', minPlayers: 1, maxPlayers: 10, minutes: '15–45', accent: '#e86f4a', Board: GreedyBoard, Cover: GreedyCover },
   { id: 'lettra', minPlayers: 1, maxPlayers: 4, minutes: '30–60', accent: '#d8ae3c', Board: LettraBoard, Cover: LettraCover },
