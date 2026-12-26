@@ -73,3 +73,5 @@ g-w10.png|p/w10-72.png|0.98|32|896|8|stylized 3D animated movie character, head 
 g-m6.png|p/m6-72.png|0.98|32|896|8|stylized 3D animated movie character, head and shoulders portrait of a handsome indian man aged 32, thick black wavy hair, trimmed black beard, brown skin, white linen shirt, warm smile, big friendly eyes, soft smooth skin, soft studio light, light grey background
 fix-m5.png|p/m5fix.png|0.38|5|896|8|stylized 3D animated movie character, portrait of a handsome man, round black glasses, one pair of eyebrows, smooth forehead, swept brown hair, green knitted turtleneck, warm smile, soft light, light grey background
 fix-w7.png|p/w7fix.png|0.4|5|896|8|stylized 3D animated movie character, portrait of a beautiful redhead woman aged 25, curly ginger hair, freckles, green eyes, pink knitted sweater, cheerful smile, soft light, light grey background
+
+cg1.png|cc4.png|0.95|21|896|8|stylized 3D animated movie heroine, head and shoulders portrait of a beautiful young woman aged 28, short curly honey hair, round gold glasses, turquoise blouse, happy smile, small nose, soft glowing skin, soft studio light, light grey background
