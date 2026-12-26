@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { avatarDef } from '../../shared/avatars';
 import { useI18n } from '../i18n';
-import { AvatarPicker, SkinPicker } from './AvatarPicker';
+import { AvatarPicker } from './AvatarPicker';
 import { BragShow, preloadBrag, SpeechButton } from './Brag';
 import { portrait } from './portraits';
 
-/** The android on the home page, or around `children` (your seat in the lobby), and the window to choose another one. */
+/** Your person on the home page, or around `children` (your seat in the lobby), and the window to choose another one. */
 export function AvatarChooser({ value, name, onPick, children }: { value: string; name: string; onPick(id: string): void; children?: ReactNode }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -35,8 +35,8 @@ function Chooser({ value, name, onPick, onClose }: { value: string; name: string
   const { t } = useI18n();
   const [show, setShow] = useState(0);
   const def = avatarDef(value);
+  useEffect(() => preloadBrag(value), [value]);
   useEffect(() => {
-    preloadBrag();
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -51,10 +51,8 @@ function Chooser({ value, name, onPick, onClose }: { value: string; name: string
           <div className="ava-scroll">
             <AvatarPicker value={value} onPick={onPick} />
           </div>
-          <SkinPicker value={value} onPick={onPick}>
-            <SpeechButton />
-          </SkinPicker>
           <div className="ava-foot">
+            <SpeechButton />
             <button className="btn btn-ghost" onClick={() => setShow((n) => n + 1)} data-testid="avatar-try">
               ▶ {t('ava.try')}
             </button>

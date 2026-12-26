@@ -162,13 +162,14 @@ export function App() {
     window.scrollTo(0, 0);
   }, [screenKey]);
 
-  // The androids' show belongs to the game it happened in; fetch it while the first cards are played.
+  // The players' show belongs to the game it happened in; fetch it while the first cards are played.
   const playing = snap?.status === 'playing';
+  const faces = snap?.players.map((p) => p.avatar ?? '').join(' ') ?? '';
   useEffect(() => {
     if (!playing) return setBrag(null);
-    const id = setTimeout(preloadBrag, 3000);
+    const id = setTimeout(() => faces.split(' ').forEach(preloadBrag), 3000);
     return () => clearTimeout(id);
-  }, [playing]);
+  }, [playing, faces]);
 
   // Installed Android app: keep running in the background while at a table (the host's phone runs it).
   const soloGame = !!(snap && clientGame(snap.gameId)?.solo);

@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Exit } from '../../three/exit/exit';
 
 const load = () => import('../../three/exit/exit');
-/** Reads the robot during the first turns, so that it is there when somebody goes out. */
-export const preloadExit = () => void load().then((m) => m.warmUp()).catch(() => {});
+/** Reads the scene during the first turns, so that it is there when somebody goes out. */
+export const preloadExit = () => void load().catch(() => {});
 
 /**
- * Somebody is out: their robot takes the last hit, cannot believe it, and leaves the table under its own
+ * Somebody is out: their painted person takes the last hit, cannot believe it, and leaves the table under a
  * little rain cloud. Drawn over the table; taps go through it, so nobody has to wait.
  */
 export function ExitScene({ color, avatar, face, title, note, onDone }: { color: string; avatar?: string; face: number; title: string; note: string; onDone(): void }) {

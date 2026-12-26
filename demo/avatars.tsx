@@ -17,11 +17,11 @@ import { NAME_MAX } from '../src/net/host';
 function Demo() {
   const { t, lang } = useI18n();
   const fr = lang === 'fr';
-  const [who, setWho] = useState('stella');
+  const [who, setWho] = useState('maya');
   const [name, setName] = useState('Martin');
   const [item, setItem] = useState<BragItem | null>(null);
   const [n, setN] = useState(0);
-  useEffect(() => preloadBrag(), []);
+  useEffect(() => preloadBrag(who), [who]);
   const play = (id = who) => {
     setN(n + 1);
     setItem({ key: n, avatar: id, name: name.trim() || 'Martin', from: n % 2 ? 1 : -1 });
@@ -34,7 +34,7 @@ function Demo() {
           <SpeechButton />
         </div>
         <h1>{t('ava.title')}</h1>
-        <p>{fr ? 'Touchez un androïde : il entre, parade et repart en courant.' : 'Tap an android: it walks in, shows off and runs back.'}</p>
+        <p>{fr ? 'Touchez une personne : elle entre, parade et repart.' : 'Tap a person: they come in, show off and leave.'}</p>
       </header>
       <section className="demo-me" style={{ ['--c' as any]: avatarDef(who)!.color }}>
         <img src={portrait(who)} alt="" width={256} height={256} />

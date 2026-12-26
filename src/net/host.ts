@@ -57,7 +57,7 @@ const VOICE_NEWS_MS = 120_000;
 export const BOT_NAMES = ['Ada', 'Max', 'Lili', 'Hugo', 'Zoé', 'Léo', 'Nina', 'Oscar', 'Mia'];
 export const BOT_PREFIX = '🤖 ';
 
-/** The androids show off now and then, not at every turn: the least time between two shows, and between two of the same player. */
+/** The players show off now and then, not at every turn: the least time between two shows, and between two of the same player. */
 export const BRAG_GAP_MS = 45_000;
 export const BRAG_AGAIN_MS = 120_000;
 /** Robots let the show play before they go on. */
@@ -434,7 +434,7 @@ export class RoomHost {
     r.winners = result.winners;
   }
 
-  /** An android nobody has yet, for robots and for guests who did not choose. */
+  /** A person nobody has yet, for robots and for guests who did not choose. */
   private freeAvatar(players: PublicPlayer[]): string {
     const used = new Set(players.map((p) => avatarDef(p.avatar)?.id));
     const free = AVATARS.filter((a) => !used.has(a.id));
@@ -442,7 +442,7 @@ export class RoomHost {
     return free[Math.floor(Math.random() * free.length)]!.id;
   }
 
-  /** After a move: was it good enough for the player's android to come and show off? */
+  /** After a move: was it good enough for the player's painted person to come and show off? */
   private brag(playerId: string, before: unknown) {
     const r = this.room;
     const good = BRAGS[r.gameId]?.(r.state, before, playerId, this.bragMemo);
