@@ -14,6 +14,7 @@ import { missionById } from './jokero/logic';
 import type { OState as Finalo } from './finalo/logic';
 import type { SState as Surpass } from './surpass/logic';
 import type { TState as Trento } from './trento/logic';
+import type { CState as Chevaux } from './chevaux/logic';
 import type { KState as Klondike } from './klondike/logic';
 import type { SState as Spider } from './spider/logic';
 import type { BState as Blocks } from './blocks/logic';
@@ -75,6 +76,8 @@ export const BRAGS: Record<string, Rule> = {
       (by === s.players[s.turn]?.id && (s.attack?.dealt ?? 0) >= 10 && (b.attack?.dealt ?? 0) < 10) ||
       (s.seq !== b.seq && s.ev.some((e) => e.k === 'gain' && e.who === by && (e.why === 'six' || e.why === 'straight'))),
   ),
+  /** a horse brought home, or a rival caught after three quarters of its way */
+  chevaux: rule<Chevaux>((s, b, by) => s.seq !== b.seq && s.ev.some((e) => (e.k === 'home' && e.by === by) || (e.k === 'hit' && e.by === by && e.from >= s.lap * 0.75))),
 
   /* one-player games */
   klondike: rule<Klondike>((s, b, _by, memo) => suitDone(s.core.found.filter((f) => f.length === 13).length, b.core.found.filter((f) => f.length === 13).length, memo)),
