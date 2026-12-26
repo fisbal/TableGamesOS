@@ -132,7 +132,35 @@ export const savedHostRoom = (code: string) => store.get<SavedRoom>('tgos.host.'
 export const guestToken = (code: string) => store.get<string>('tgos.guest.' + code) ?? undefined;
 export const lastSession = () => store.get<{ code: string; role: 'host' | 'guest' }>('tgos.last');
 
+/**
+ * When a device comes back while the signalling server still holds its old line (phones often vanish
+ * without a goodbye), the server hands the line over but says nothing, and PeerJS would wait for its
+ * "OPEN" for ever. A line that stays connected and is not refused within three seconds is ours.
+ */
+function adoptQuietLine(p: Peer) {
+  const inner = p as unknown as { socket?: { _socket?: WebSocket }; _handleMessage?(m: { type: string }): void };
+  let quiet = 0;
+  const id = setInterval(() => {
+    if (p.destroyed) return clearInterval(id);
+    if (p.open || p.disconnected || inner.socket?._socket?.readyState !== 1) return void (quiet = 0);
+    if (++quiet < 3) return;
+    quiet = 0;
+    inner._handleMessage?.({ type: 'OPEN' });
+  }, 1000);
+}
+
 /* ------------------------------------------------------------------ host */
+
+/** Proves to the signalling server that a reconnecting or reloaded host is the same device. */
+function lineToken(code: string): string {
+  const key = 'tgos.line.' + code;
+  let token = store.get<string>(key);
+  if (!token) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+    store.set(key, token);
+  }
+  return token;
+}
 
 export function hostRoom(
   opts: { gameId: string; name: string; avatar?: string; options?: Record<string, string | number>; restore?: SavedRoom },
@@ -163,6 +191,9 @@ export function hostRoom(
   const host = new RoomHost(opts.restore ?? { code, gameId: opts.gameId, hostName: opts.name, avatar: opts.avatar }, deliver);
   if (opts.restore && opts.avatar) host.handle(host.hostId, { t: 'avatar', avatar: opts.avatar });
   if (!opts.restore && opts.options) host.handle(host.hostId, { t: 'options', options: opts.options });
+  // Test switch: localStorage tgos.botms = how long robots think, so that a long round at a full table can be played to its end.
+  const pace = Number(store.get('tgos.botms'));
+  if (pace > 0) host.botDelay = pace;
   host.prepareGame().catch(() => {});
   host.onChange = (room) => store.set('tgos.host.' + room.code, room);
   store.set('tgos.last', { code, role: 'host' });
@@ -171,8 +202,14 @@ export function hostRoom(
     ev.onStatus(attempts ? 'reconnecting' : 'connecting');
     await iceReady;
     if (closed) return;
-    peer = new Peer(PREFIX + code, peerOptions());
-    peer.on('open', () => {
+    // The same token lets this device take its own code back at once: with a new one the
+    // signalling server keeps the old line reserved for up to a minute and a half.
+    const p = new Peer(PREFIX + code, { ...peerOptions(), token: lineToken(code) });
+    let met = false; // this line reached the signalling server at least once
+    peer = p;
+    adoptQuietLine(p);
+    p.on('open', () => {
+      met = true;
       attempts = 0;
       opened = true;
       ev.onStatus('open');
@@ -217,7 +254,7 @@ export function hostRoom(
     });
     peer.on('disconnected', () => {
       // Lost the signalling server only: existing games keep running.
-      if (!closed) setTimeout(() => peer && !peer.destroyed && peer.reconnect(), 2000);
+      if (!closed && met) setTimeout(() => !closed && !p.destroyed && p.disconnected && p.reconnect(), 2000);
     });
     peer.on('error', (e: any) => {
       if (closed) return;
@@ -225,6 +262,7 @@ export function hostRoom(
         peer?.destroy();
         if (!opts.restore && !opened && attempts < 3) {
           // Someone already uses this code: pick another one.
+          store.del('tgos.line.' + code);
           code = newRoomCode();
           host.room.code = code;
           store.set('tgos.last', { code, role: 'host' });
@@ -236,8 +274,10 @@ export function hostRoom(
       }
       if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') {
         ev.onStatus('reconnecting');
+        // Never destroy a line that worked: that would also cut the direct links to the guests.
+        if (met && !p.destroyed) return; // 'disconnected' follows and reconnects
         attempts++;
-        peer?.destroy();
+        p.destroy();
         setTimeout(start, Math.min(10000, 1000 * attempts));
       }
     });
@@ -267,6 +307,7 @@ export function hostRoom(
         }
       }
       store.del('tgos.host.' + code);
+      store.del('tgos.line.' + code);
       store.del('tgos.last');
       setTimeout(() => peer?.destroy(), 300);
     },
@@ -373,6 +414,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string }, 
   ev.onStatus('connecting');
   const boot = () => {
   peer = new Peer(peerOptions());
+  adoptQuietLine(peer);
   peer.on('open', connect);
   peer.on('error', (e: any) => {
     if (closed) return;

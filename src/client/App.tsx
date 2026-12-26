@@ -208,6 +208,17 @@ export function App() {
     };
   }, [link]);
 
+  // The host's phone runs the table, so a lost connection only matters to a host when someone
+  // is waiting to come (back) in; against robots the game simply goes on. Short cuts stay silent.
+  const cutOff =
+    status === 'reconnecting' && !!link && !!snap && (!link.isHost || snap.status === 'lobby' || snap.players.some((p) => !p.bot && p.id !== snap.you && !p.connected));
+  const [netbar, setNetbar] = useState(false);
+  useEffect(() => {
+    if (!cutOff) return setNetbar(false);
+    const id = setTimeout(() => setNetbar(true), 2500);
+    return () => clearTimeout(id);
+  }, [cutOff]);
+
   let screen;
   if (!link) {
     screen = <Home onCreate={create} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
@@ -230,7 +241,7 @@ export function App() {
 
   return (
     <FacesProvider players={[...(snap?.former ?? []), ...(snap?.players ?? [])]}>
-      {link && status === 'reconnecting' && snap && <div className="netbar">{t('status.reconnecting')}</div>}
+      {netbar && <div className="netbar" role="status" data-testid="netbar">{t('status.reconnecting')}</div>}
       {screen}
       {link && snap && !clientGame(snap.gameId)?.solo && (
         <>

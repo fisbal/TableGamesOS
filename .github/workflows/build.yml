@@ -79,6 +79,7 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/lettra node --import tsx scripts/check-lettra.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en WORDS=en SHOTS=screens/lettra-en node --import tsx scripts/check-lettra.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr PC_TURNS=16 SHOTS=screens/surpass timeout 420 node scripts/check-surpass.mjs
+          APP_URL=http://127.0.0.1:4173/ SHOTS=screens/line timeout 240 node --import tsx scripts/check-line.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -177,7 +178,7 @@ jobs:
           npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/finalo timeout 480 node scripts/check-finalo.mjs
-          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/finalo timeout 300 node scripts/check-finalo.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/finalo timeout 560 node scripts/check-finalo.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

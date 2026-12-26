@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { BoardProps } from '../registry';
 import type { SView, Shape, Vow, SAction } from '../../../games/surpass/logic';
 import { COMET_BASE, colourOf, deckFor, isComet, legalPlays, shapeFor, suggestPlay, targetFor, valueOf } from '../../../games/surpass/logic';
@@ -145,6 +145,32 @@ export function SurpassCover() {
 
 /* -------------------------------------------------------------- helpers */
 
+/** Space between the cards of a row so that the whole row always fits its box, however long the row and narrow the phone. */
+function useFan(box: RefObject<HTMLDivElement | null>, row: string, count: number, most: number | 'overlap') {
+  const [fan, setFan] = useState({ gap: 0, tight: false });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      const line = el.querySelector<HTMLElement>(row);
+      const card = line?.querySelector<HTMLElement>('.scard');
+      if (!line || !card) return;
+      const w = card.offsetWidth;
+      const css = getComputedStyle(el);
+      const inner = getComputedStyle(line);
+      const pad = [css.paddingLeft, css.paddingRight, inner.paddingLeft, inner.paddingRight].reduce((a, x) => a + parseFloat(x), 0);
+      const widest = most === 'overlap' ? w * -0.2 : most;
+      const gap = count < 2 ? 0 : Math.min(widest, (el.clientWidth - pad - w * count) / (count - 1));
+      setFan((f) => (f.gap === gap ? f : { gap, tight: gap < w * -0.35 }));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [box, row, count, most]);
+  return fan;
+}
+
 function useShapeName() {
   const { t } = useI18n();
   return (shape: Shape, cards: number[]) => {
@@ -189,26 +215,10 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
   });
   const rootRef = useRef<HTMLDivElement>(null);
   const meRef = useRef<HTMLDivElement>(null);
-  const [gap, setGap] = useState(6);
-
-  // fan the hand: cards sit side by side when there is room, and overlap just enough when there is not
-  const count = v.hand.length;
-  useLayoutEffect(() => {
-    const box = meRef.current;
-    if (!box) return;
-    const fit = () => {
-      const card = box.querySelector<HTMLElement>('.sp-hand .scard');
-      if (!card) return;
-      const w = card.offsetWidth;
-      const room = box.clientWidth - 24;
-      const n = Math.max(1, count);
-      setGap(n <= 1 ? 0 : Math.max(-w * 0.62, Math.min(8, (room - w * n) / (n - 1))));
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(box);
-    return () => ro.disconnect();
-  }, [count]);
+  const pileRef = useRef<HTMLDivElement>(null);
+  // cards sit side by side when there is room, and overlap just enough when there is not
+  const { gap } = useFan(meRef, '.sp-hand', v.hand.length, 8);
+  const pile = useFan(pileRef, '.sp-pile-cards', top?.cards.length ?? 0, 'overlap');
 
   // a new deal or a new play: forget the selection
   const handKey = v.hand.join(',');
@@ -403,10 +413,10 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
         <div key={status} className={'turn-banner' + (myTurn ? ' is-mine' : '')} data-testid="sstatus">
           {status}
         </div>
-        <div className="sp-pile" data-zone="pile" data-testid="pile">
+        <div className="sp-pile" ref={pileRef} data-zone="pile" data-testid="pile">
           {top ? (
             <>
-              <div className="sp-pile-cards">
+              <div className={'sp-pile-cards' + (pile.tight ? ' is-tight' : '')} style={{ ['--gap' as any]: pile.gap + 'px' }}>
                 {top.cards.map((c, i) => (
                   <SCard key={c} card={c} size="lg" state={'is-in'} testId={'pile-' + i} />
                 ))}

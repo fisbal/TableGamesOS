@@ -52,3 +52,6 @@
 - Lobby: chat and microphone sit in the sticky top bar (`#chat-slot`), never floating over the page. With too few players there is no grey button: the screen
   says what is missing and adds a robot right there. Never leave a big disabled button as the only thing to tap. A host's last options are remembered per game
   (`myOptions` in `src/client/ui/mine.ts`). Live check: `scripts/check-lobby.mjs`.
+- Long rows of cards must fit the narrowest phone: use `useFan` (`src/client/games/surpass/Board.tsx`), never a fixed overlap. One row that is too wide shrinks the whole
+  page on a phone. The host's line to the signalling server (`src/net/peer.ts`): reconnect it, never destroy it (that cuts the guests), and keep its token (`tgos.line.<code>`), or the
+  server refuses the code for 90 s. "Connection lost" shows only when it matters: guests, lobby, or a player away; never against robots. Live check: `scripts/check-line.mjs`.

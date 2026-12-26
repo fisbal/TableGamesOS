@@ -145,12 +145,14 @@ if (!only || only === 'pc') {
   await shot(phone, 'end');
 }
 if (!only || only === 'tablet') {
-  // ten players, every house rule on, until the result of the first round
+  // ten players, every house rule on, until the result of the first round. At the normal pace one round in ten
+  // takes over 280 seconds and the longest ones 15 minutes, so the robots think faster here.
   const tab = await open({ width: 820, height: 1180 }, true, 'tablet');
+  await tab.evaluate(() => localStorage.setItem('tgos.botms', '400'));
   await host(tab, 9, /additionne|adds up/, /7 (échange|swaps)/, /jusqu|until/);
   await tab.click('[data-testid=start]');
   await tab.waitForSelector('.fo', { timeout: 15000 });
-  await play([tab], 'tablet, 10 players', { until: 'summary' });
+  await play([tab], 'tablet, 10 players', { until: 'summary', seconds: 520 });
   await shot(tab, 'later');
 }
 if (only === 'small') {
