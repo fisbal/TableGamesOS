@@ -13,7 +13,7 @@ import { Toasts, useToasts } from './ui/Toasts';
 import { Chat, FloatingReactions } from './ui/Chat';
 import { FacesProvider } from './ui/Avatar';
 import { BragShow, preloadBrag, type BragItem } from './ui/Brag';
-import { myAvatar } from './ui/mine';
+import { myAvatar, myOptions } from './ui/mine';
 import { SpeakingNow, type VoiceKit } from './ui/Voice';
 import { LiveVoice } from './voice/live';
 import { ClipPlayer } from './voice/clips';
@@ -93,7 +93,7 @@ export function App() {
     setNotice(null);
   };
 
-  const create = (gameId: string, name: string) => open(hostRoom({ gameId, name, avatar: myAvatar() }, events()));
+  const create = (gameId: string, name: string) => open(hostRoom({ gameId, name, avatar: myAvatar(), options: myOptions(gameId) }, events()));
   const solo = (gameId: string, name: string) => {
     history.replaceState(null, '', `${location.pathname}?solo=${gameId}`);
     open(soloRoom({ gameId, name: name || 'Solo', avatar: myAvatar() }, events()));

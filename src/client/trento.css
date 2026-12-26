@@ -129,4 +129,6 @@
 }
 /* short phones */
 @media (max-width: 600px) and (max-height: 720px) { .tr { --s: 54px; gap: 6px; } .tr-tray { min-height: 160px; padding: 20px 14px; } .tr-dice { gap: 16px 24px; max-width: 220px; } .tr-seat { --sh: 38px; } .tr-seats[data-count="1"] .tr-seat, .tr-seats[data-count="2"] .tr-seat, .tr-seats[data-count="3"] .tr-seat, .tr-seats[data-count="4"] .tr-seat { --sh: 48px; } .tr-kept { --s: 26px; min-height: 28px; } .tr-me { min-height: 84px; } .tr-seat.is-me { --sh: 50px; } .tr-arena { gap: 7px; } }
+/* very short phones */
+@media (max-width: 600px) and (max-height: 600px) { .tr { --s: 44px; gap: 4px; } .tr-tray { min-height: 130px; padding: 12px; } .tr-dice { gap: 12px 24px; } .tr-actions { gap: 6px 10px; } .tr-actions .btn-big { padding: 10px; font-size: .92rem; } .tr-actions .tr-aim { font-size: .85rem; } .tr-me { min-height: 72px; } }
 @media (prefers-reduced-motion: reduce) { .tr-sh-fill, .tr-attack, .tr-seat.is-target, .tr-tray::before, .tr-shield svg { animation: none !important; } }

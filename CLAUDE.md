@@ -46,3 +46,6 @@
   A choice travels as one word: `stella`, or `stella-5` with another of the eight skin colours (`src/shared/avatars.ts`); compare ids with `avatarDef(word)?.id`.
   After changing a face: `make-portraits.mjs` (160 pictures, IDS= for some). A new shape name must be added to `scripts/head-targets.txt` and `heads.bin` rebuilt with `build-heads.py`.
   Contact sheets on the dev server: `/heads.html?ids=stella,rex-5&mood=grin`, `/film.html?id=maya`, `/stand.html?a=rex,luna-5`, `/leave.html?a=coco`.
+- Lobby: chat and microphone sit in the sticky top bar (`#chat-slot`), never floating over the page. With too few players there is no grey button: the screen
+  says what is missing and adds a robot right there. Never leave a big disabled button as the only thing to tap. A host's last options are remembered per game
+  (`myOptions` in `src/client/ui/mine.ts`). Live check: `scripts/check-lobby.mjs`.

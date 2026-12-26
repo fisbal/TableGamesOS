@@ -1036,3 +1036,14 @@ button { font: inherit; color: inherit; }
 .vote-actions .btn { flex: 1; min-height: 44px; }
 .vote-time { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold-grad); transition: width .5s linear; }
 .vote.is-result { text-align: center; font-weight: 700; padding: 14px 18px; }
+
+/* Lobby: the chat and microphone buttons live in the bar, which stays in sight, so they never cover anything. */
+.lobby .topbar { position: sticky; top: 0; z-index: 48; background: var(--bg); padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: 10px; }
+.need { width: min(100%, 520px); padding: 18px 16px; border-radius: 18px; border: 1px solid var(--gold); background: var(--surface-2); display: grid; gap: 10px; justify-items: center; }
+.need p { margin: 0; }
+.need-title { font-size: 1.15rem; color: var(--gold-hi); }
+.need-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+@media (max-width: 560px) {
+  .lobby .topbar .brand-word { display: none; }
+  .need-actions .btn { width: 100%; }
+}

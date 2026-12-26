@@ -1,6 +1,6 @@
 // Live check: Trento. A phone joins a PC table (two people + a robot) and they play to the end; ten players on a
 // tablet; the 3D scene of a player going out (ONLY=exit, real 3D).
-// Run with: node scripts/check-trento.mjs   (same servers as check-play.mjs; ONLY=pc|tablet|small|exit)
+// Run with: node scripts/check-trento.mjs   (same servers as check-play.mjs; ONLY=pc|rounds|tablet|small|exit)
 import { chromium } from 'playwright';
 import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
@@ -42,12 +42,13 @@ const shot = async (p, name, wait = 0) => {
   if (over > 1) errors.push(`${p.label} ${name}: page is ${over}px too wide`);
 };
 const count = {};
+let useBest = false;
 /** One step for this player if there is something to do. Clicks are forced: some buttons pulse. */
 async function step(p) {
   const s = await p.evaluate(() => {
     const has = (id) => !!document.querySelector(`[data-testid=${id}]`);
     return {
-      over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('tr-roll'), keep: has('tr-keep'), strike: has('tr-strike'), block: has('tr-block'), target: has('tr-target'), exit: has('tr-exit'),
+      over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('tr-roll'), keep: has('tr-keep') || has('tr-best'), strike: has('tr-strike'), block: has('tr-block'), target: has('tr-target'), exit: has('tr-exit'),
       rolling: !!document.querySelector('.is-rolling'),
       say: document.querySelector('[data-testid=tr-say]')?.className.match(/is-(\w+)/)?.[1],
       dice: [...document.querySelectorAll('button.tr-die')].map((d) => +d.dataset.value),
@@ -65,9 +66,10 @@ async function step(p) {
   if (s.strike) return await shot(p, 'attack', 300), await tap('[data-testid=tr-strike]'), 'strike';
   if (s.keep && s.dice.length && !s.rolling) {
     // the dice a careful player keeps: every 5 and 6, or else the best one
+    if (useBest) await tap('[data-testid=tr-best]');
     const top = Math.max(...s.dice);
     const pick = s.dice.map((d, i) => (d >= 5 ? i : -1)).filter((i) => i >= 0);
-    for (const i of pick.length ? pick : [s.dice.indexOf(top)]) await tap(`[data-testid=tr-die-${i}]`);
+    for (const i of useBest ? [] : pick.length ? pick : [s.dice.indexOf(top)]) await tap(`[data-testid=tr-die-${i}]`);
     await shot(p, 'pick', 300);
     return await tap('[data-testid=tr-keep]'), 'keep';
   }
@@ -113,6 +115,37 @@ if (!only || only === 'pc') {
   // the results wait for the loser to leave the table
   await phone.waitForSelector('[data-testid=end]', { timeout: 20000 });
   await shot(phone, 'end', 500);
+}
+if (!only || only === 'rounds') {
+  // Most points after 5 rounds: two devices, the best dice kept with the button, the right winner, the same options after
+  // a replay and at the next table.
+  const a = await open({ width: 360, height: 780 }, true, 'rounds-host');
+  const b = await open({ width: 390, height: 844 }, true, 'rounds-friend');
+  const code = await host(a, 0, /^(5 tours|5 rounds)/, /^50 \(/);
+  await b.fill('[data-testid=code]', code);
+  await b.click('[data-testid=join]');
+  await a.click('[data-testid=start]');
+  await Promise.all([a, b].map((p) => p.waitForSelector('.tr', { timeout: 15000 })));
+  useBest = true;
+  await play([a, b], 'two phones, 5 rounds');
+  for (const p of [a, b]) {
+    await p.waitForSelector('[data-testid=standings]', { timeout: 20000 });
+    const points = await p.evaluate(() => [...document.querySelectorAll('[data-testid=standings] b')].map((x) => +x.textContent));
+    const round = await p.evaluate(() => document.querySelector('.tr-round')?.textContent);
+    console.log('result', p.label, points, round);
+    if (!(points.length === 2 && points[0] >= points[1])) errors.push(`${p.label}: the most points did not win (${points})`);
+    if (points[1] > 0 && !/5\D+5/.test(round)) errors.push(`${p.label}: ended early (${round})`);
+  }
+  await shot(a, 'end', 500);
+  const on = () => a.evaluate(() => [...document.querySelectorAll('.opt .chip.is-on')].map((c) => c.textContent).join('|'));
+  await a.click('[data-testid=again]');
+  await a.waitForSelector('.opt');
+  const again = await on();
+  if (!/^5 (tours|rounds).*50/.test(again)) errors.push(`replay lost the options: ${again}`);
+  await a.goto(URL);
+  await a.click('[data-testid=create-trento]');
+  await a.waitForSelector('.opt');
+  if ((await on()) !== again) errors.push(`the next table lost the options: ${await on()}`);
 }
 if (!only || only === 'tablet') {
   const tab = await open({ width: 820, height: 1180 }, true, 'tablet');

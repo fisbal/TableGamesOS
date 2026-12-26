@@ -211,6 +211,9 @@ jobs:
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/trento timeout 480 node scripts/check-trento.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=rounds SHOTS=screens/trento timeout 400 node scripts/check-trento.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=small,phone SHOTS=screens/lobby timeout 200 node scripts/check-lobby.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/lobby timeout 200 node scripts/check-lobby.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
