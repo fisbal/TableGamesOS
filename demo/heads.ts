@@ -1,23 +1,21 @@
-/** Contact sheet of the human faces, for checking. ?ids=&style=real,toon&view=head|full&yaw=&mood=&w=&h=&bare= */
+/** Contact sheet of the human faces, for checking. ?ids=stella,rex-5&view=head|full&yaw=&mood=&w=&h=&bare= */
 import * as THREE from 'three';
 import { avatarDef } from '../src/shared/avatars';
 import { Android } from '../src/client/three/avatars/android';
 import { litScene, tuned } from '../src/client/three/avatars/scene';
 import { loadRobot } from '../src/client/three/podium/robot';
-import { Human, UNITS } from '../src/client/three/humans/human';
-import { PEOPLE, type Style } from '../src/client/three/humans/people';
+import { Human } from '../src/client/three/humans/human';
+import { HUMANS } from '../src/client/three/humans/people';
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => +(q.get(k) ?? d);
-const W = num('w', 380), H = num('h', 460), ids = q.get('ids')?.split(',') ?? Object.keys(PEOPLE);
-if (q.get('kiss')) UNITS.kiss = JSON.parse(q.get('kiss')!);
+const W = num('w', 380), H = num('h', 460), ids = q.get('ids')?.split(',') ?? HUMANS;
 const gltf = await loadRobot();
 const r = tuned(new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }));
 r.setSize(W, H);
 const { scene } = litScene(r, 2048, true);
 const g = document.getElementById('g')!;
-g.style.gridTemplateColumns = `repeat(${ids.length}, ${W}px)`;
-for (const style of (q.get('style') ?? 'real,toon').split(',') as Style[])
-  for (const id of ids) {
-    const def = avatarDef(id)!, face = await Human.make(PEOPLE[id]!, def.she, style), look = { ...def.look };
+g.style.gridTemplateColumns = `repeat(${num('cols', ids.length)}, ${W}px)`;
+for (const id of ids) {
+    const def = avatarDef(id)!, face = (await Human.of(id))!, look = { ...def.look };
     if (q.get('bare')) Object.assign(look, { hair: 'none', hat: undefined, beard: undefined, extras: [] });
     const m = new Android(gltf, { ...def, look }, face);
     scene.add(m.root);

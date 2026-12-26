@@ -58,7 +58,7 @@ export class Android extends Robot {
     this.enlarged = bigger;
     if (human) {
       // around the top of the neck
-      const k = human.style === 'real' ? 1.06 : 1.34;
+      const k = 1.06;
       bigger.scale.setScalar(k);
       bigger.position.set(0, 1.56 * (1 - k), -0.02 * (1 - k));
     }
