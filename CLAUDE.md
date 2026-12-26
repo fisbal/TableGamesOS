@@ -59,3 +59,8 @@
 - Long rows of cards must fit the narrowest phone: use `useFan` (`src/client/games/surpass/Board.tsx`), never a fixed overlap. One row that is too wide shrinks the whole
   page on a phone. The host's line to the signalling server (`src/net/peer.ts`): reconnect it, never destroy it (that cuts the guests), and keep its token (`tgos.line.<code>`), or the
   server refuses the code for 90 s. "Connection lost" shows only when it matters: guests, lobby, or a player away; never against robots. Live check: `scripts/check-line.mjs`.
+- Loto (`src/games/loto/`, `src/client/games/loto/`): traditional 90-number game, no money or bets. Everybody plays at once: the host's device draws at the pace chosen
+  (`useCaller` in `Board.tsx`; the first player in `setup` is the host), and waits until the robots have looked at their cards. `activePlayers` lists those who still have to look, then the one
+  who draws. Players who shout on the same number share the prize; the next `draw` closes it. Robots differ by how often they miss a number (`EYES`). Bag, barrels and tokens are ray traced by
+  `scripts/render-loto.py`; the 90 calls are in `calls.ts`. Length: `node --import tsx scripts/sim-loto.mjs`. Live check: `scripts/check-loto.mjs` (test switch: localStorage `tgos.lotoms`).
+  Playable preview against robots: `PAGE=loto npx vite build -c demo/vite.config.ts`.

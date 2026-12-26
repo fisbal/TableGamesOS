@@ -58,6 +58,7 @@ describe('stronger robots win more often', () => {
     ['finalo', 400, 0.55, {}],
     ['trento', 1500, 0.58, {}],
     ['chevaux', 600, 0.55, { horses: 4 }],
+    ['loto', 1500, 0.55, {}],
     ['surpass', 120, 0.6, {}],
     ['checkers', 4, 0.6, {}],
   ] as const)('%s', (id, games, least, options) => {

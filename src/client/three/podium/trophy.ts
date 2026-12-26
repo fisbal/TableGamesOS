@@ -31,6 +31,7 @@ const STYLES: Record<string, Style> = {
   lettra: { bowl: CLASSIC, handle: 'ear', accent: '#7a4a20' },
   chess: { bowl: URN, handle: 'scroll', accent: '#17130e' },
   checkers: { bowl: WIDE, handle: 'ear', accent: '#7a2418' },
+  loto: { bowl: WIDE, handle: 'scroll', accent: '#7d1024' },
   klondike: { bowl: CLASSIC, handle: 'scroll', accent: '#b0202a' },
   mahjong: { bowl: URN, handle: 'ring', accent: '#1f8a5a' },
   spider: { bowl: TALL, handle: 'ear', accent: '#5b3fa8' },
@@ -388,6 +389,31 @@ const TOPPERS: Record<string, Topper> = {
         g.add(tube([[s * 0.012, y, 0.018], [s * 0.044, y + k * 0.03 + 0.012, 0.045], [s * 0.076, y + k * 0.064, 0.006]], 0.0036, gold));
       }
     g.add(lathe([[0.02, 0], [0.045, 0], [0.047, 0.01], [0.02, 0.018], [0, 0.018]], gold));
+    return g;
+  },
+  // three barrels from the bag, the lucky one on top
+  loto(gold, accent) {
+    const g = new THREE.Group();
+    const wood = enamel('#c98f4c', { roughness: 0.42, clearcoat: 0.5 });
+    const barrel = (m: THREE.Material, n: string, ink: string) => {
+      const b = new THREE.Group();
+      b.add(lathe([[0, -0.056], [0.042, -0.056], [0.047, -0.05], [0.0505, -0.028], [0.0485, -0.026], [0.052, 0], [0.0485, 0.026], [0.0505, 0.028], [0.047, 0.05], [0.042, 0.056], [0, 0.056]], m));
+      b.add(at(mesh(new THREE.TorusGeometry(0.036, 0.0022, 8, 40).rotateX(Math.PI / 2), enamel(accent)), 0, 0.0565, 0));
+      const face = decal(0.07, 0.07, (c) => letter(c, n, 170, ink, "'Figtree Variable', Figtree, sans-serif"));
+      face.rotation.x = -Math.PI / 2;
+      b.add(at(face, 0, 0.0575, 0));
+      return b;
+    };
+    for (const [x, n, r] of [[-0.058, '7', 0.22], [0.058, '22', -0.22]] as const) {
+      const b = at(barrel(wood, n, '#4a0d10'), x, 0.066, 0.01);
+      b.rotation.set(Math.PI / 2, 0, 0);
+      b.rotateY(r);
+      g.add(b);
+    }
+    const top = at(barrel(gold, '90', '#4a0d10'), 0, 0.152, 0.012);
+    top.rotation.x = Math.PI / 2 - 0.12;
+    g.add(top);
+    g.add(at(mesh(box(0.2, 0.016, 0.12, 0.007), gold), 0, 0.008, 0));
     return g;
   },
   sudoku(gold, accent) {

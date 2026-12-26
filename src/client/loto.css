@@ -1,0 +1,233 @@
+/* Loto: a velvet bag, wooden barrels, cream cards and glass tokens on the green felt */
+.lo { --cell: 54px; --row: 50px; position: relative; max-width: 1240px; min-height: calc(100dvh - 92px); margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+/* ---------- pieces ---------- */
+.lo-bagpic { display: block; aspect-ratio: 525 / 648; background: url('./games/loto/art/bag.webp') center / contain no-repeat; filter: drop-shadow(0 14px 16px rgba(0,0,0,.45)); }
+.lo-keg { --k: 46px; position: relative; display: inline-block; flex: none; width: var(--k); aspect-ratio: 352 / 419; background: url('./games/loto/art/keg.webp') center / contain no-repeat; filter: drop-shadow(0 4px 5px rgba(0,0,0,.4)); }
+.lo-keg > b { position: absolute; left: 50%; top: 33.300%; transform: translate(-50%, -50%) scaleY(.92); font: 800 calc(var(--k) * .44)/1 var(--f-body); letter-spacing: -.04em; color: #4a0d10; text-shadow: 0 1px 0 rgba(255,232,190,.55); font-variant-numeric: tabular-nums; }
+.lo-keg > b.is-under { text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .08em; }
+.lo-token { position: absolute; left: 50%; top: 50%; width: min(var(--cell), var(--row)); aspect-ratio: 1; transform: translate(-50%, -50%); background: url('./games/loto/art/glass.webp') calc(var(--t, 0) * 20%) 0 / 600% 100% no-repeat; filter: drop-shadow(0 2px 2px rgba(60,30,0,.45)); }
+
+/* ---------- players ---------- */
+.lo-seats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.lo-seat { position: relative; display: flex; align-items: center; gap: 8px; width: 186px; padding: 6px 10px; border-radius: 14px; background: rgba(6,20,15,.55); border: 1px solid rgba(242,217,138,.14); transition: border-color .3s, box-shadow .3s, background .3s; }
+.lo-seat-body { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.lo-name { font-weight: 700; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-seat small { color: #cfe3d9; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lo-score { font-variant-numeric: tabular-nums; color: var(--gold-hi); font-size: 1.05rem; animation: pop .4s ease; }
+.lo-seat.is-hot { background: rgba(112,32,26,.7); border-color: rgba(255,160,120,.6); }
+.lo-seat.is-hot small { color: #ffd9c4; font-weight: 700; }
+.lo-seat.is-active { border-color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold-hi), 0 0 18px rgba(242,217,138,.35); }
+.lo-seat.is-win { background: var(--gold-grad); border-color: transparent; color: #241703; }
+.lo-seat.is-win small, .lo-seat.is-win .lo-score { color: #3d2804; font-weight: 800; }
+
+/* full tables on a phone: the count and a token say it all */
+.lo-short { display: none; }
+@media (max-width: 600px) {
+  .lo-seats:is([data-count="7"], [data-count="8"], [data-count="9"]) .lo-long { display: none; }
+  .lo-seats:is([data-count="7"], [data-count="8"], [data-count="9"]) .lo-short { display: flex; align-items: center; gap: 3px; font-size: .8rem; font-weight: 700; --cell: 13px; --row: 13px; }
+  .lo-short .lo-token { position: static; transform: none; }
+  .lo-seats:is([data-count="7"], [data-count="8"], [data-count="9"]) .lo-score { position: absolute; right: 7px; bottom: 3px; }
+}
+
+/* ---------- the middle: all numbers, the bag, the prizes ---------- */
+.lo-top { display: grid; grid-template-columns: 300px minmax(0, 1fr) 250px; gap: 18px; align-items: stretch; }
+.lo-side { padding: 12px 14px; border-radius: 18px; background: rgba(6,20,15,.5); border: 1px solid rgba(242,217,138,.14); }
+.lo-side h3 { margin: 0 0 8px; font: 700 .86rem var(--f-display); letter-spacing: .05em; color: var(--gold-hi); }
+.lo-all { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.lo-all span { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; font-size: .74rem; font-variant-numeric: tabular-nums; color: rgba(226,240,232,.62); transition: background .4s, color .4s; }
+.lo-all .is-out { background: linear-gradient(160deg, #f0cf96, #c99552); color: #4a0d10; font-weight: 800; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.lo-all .is-last { box-shadow: 0 0 0 2px #fff3cf, 0 0 14px 3px rgba(255,220,130,.8); }
+
+.lo-stage { position: relative; min-height: 270px; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; column-gap: 20px; align-items: center; }
+.lo-stage.is-won { display: grid; grid-template: 1fr / 1fr; place-items: center; }
+.lo-bag { all: unset; grid-row: 1 / 3; width: 196px; -webkit-tap-highlight-color: transparent; transform-origin: 50% 90%; animation: lo-shake .7s ease; }
+.lo-bag.is-on { cursor: pointer; animation: lo-call 1.2s ease-in-out infinite; }
+.lo-bag.is-on .lo-bagpic { filter: drop-shadow(0 0 5px #fff0b8) drop-shadow(0 0 20px rgba(255,208,90,.9)); }
+.lo-bag:focus-visible { outline: 3px solid #fff; border-radius: 40px; }
+@keyframes lo-shake { 0%, 100% { transform: none; } 18% { transform: rotate(-5deg) scale(1.03, .97); } 38% { transform: rotate(4deg); } 58% { transform: rotate(-3deg) scale(.98, 1.03); } 78% { transform: rotate(1.500deg); } }
+@keyframes lo-call { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.is-ready .lo-bag { animation: none; }
+.lo-now { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 20px; }
+.lo-spot { position: relative; width: 148px; height: 186px; }
+.is-ready .lo-spot { display: none; }
+.is-ready .lo-say { grid-column: 1 / 3; }
+.lo-keg.is-big { --k: 148px; animation: lo-land .42s cubic-bezier(.2,1.4,.4,1); filter: drop-shadow(0 14px 14px rgba(0,0,0,.45)); }
+.lo-keg.is-mid { --k: 84px; }
+@keyframes lo-land { 0% { transform: scale(1.12) translateY(-12px); } 55% { transform: scale(.97, .94) translateY(3px); } 100% { transform: none; } }
+.lo-roll { position: absolute; left: 50%; top: 42%; width: 190px; height: 190px; margin: -95px; background: url('./games/loto/art/keg-roll.webp') 0 0 / 1400% 100% no-repeat; animation: lo-spin .5s steps(14, jump-none) infinite, lo-out .75s cubic-bezier(.3,.5,.4,1) both; }
+@keyframes lo-spin { to { background-position-x: 100%; } }
+@keyframes lo-out { 0% { transform: translate(-190px, -70px) scale(.28); opacity: 0; } 14% { opacity: 1; } 45% { transform: translate(-90px, -120px) scale(.75); } 82% { transform: translate(0, 6px) scale(1); } 100% { transform: none; opacity: 1; } }
+.lo-say { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lo-say em { font: 700 1.55rem/1.25 var(--f-display); color: #fff3cf; text-shadow: 0 2px 10px rgba(0,0,0,.5); text-wrap: balance; animation: rise .35s ease; }
+.lo-say strong { font: 700 1.7rem/1.2 var(--f-display); color: var(--gold-hi); }
+.lo-say span { color: #d8eadf; }
+.lo-time { grid-column: 1 / 3; height: 4px; border-radius: 4px; background: var(--gold-grad); transform-origin: 0 50%; animation: lo-time linear both; opacity: .75; }
+@keyframes lo-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.lo-rail { display: flex; gap: 8px; align-items: flex-end; padding-top: 6px; }
+.lo-rail .lo-keg:nth-child(n+3) { opacity: .8; }
+.lo-rail .lo-keg:nth-child(n+5) { opacity: .55; }
+
+.lo-prizes ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.lo-prizes li { position: relative; display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 13px; background: rgba(255,255,255,.04); color: #cfe3d9; }
+.lo-prizes li > span:nth-child(2) { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.lo-prizes small { opacity: .8; }
+.lo-prizes .is-now { background: linear-gradient(135deg, rgba(246,220,134,.28), rgba(169,121,26,.22)); box-shadow: inset 0 0 0 1.5px var(--gold-hi); color: #fff3cf; }
+.lo-prizes .is-done { color: #f3efe6; }
+.lo-by { margin-left: auto; display: flex; }
+.lo-by .avatar + .avatar { margin-left: -9px; }
+.lo-mark { display: grid; gap: 3px; width: 26px; flex: none; }
+.lo-mark i { height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); }
+.lo-mark .is-on { background: var(--gold-grad); }
+
+/* ---------- cards ---------- */
+.lo-cards { display: flex; flex-wrap: wrap; gap: 14px 18px; justify-content: center; }
+.is-t0 { --tone: #a81f33; --tint: #f3d9d2; --t: 0; }
+.is-t1 { --tone: #1d4aa8; --tint: #d5dff0; --t: 1; }
+.is-t2 { --tone: #17743c; --tint: #d3e6d2; --t: 2; }
+.is-t3 { --tone: #8a5c10; --tint: #f0dfb4; --t: 3; }
+.lo-card { padding: 0 9px 9px; border-radius: 14px; background: linear-gradient(170deg, color-mix(in srgb, var(--tone) 88%, #fff), var(--tone) 40%, color-mix(in srgb, var(--tone) 72%, #000)); box-shadow: 0 0 0 1px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35), 0 12px 24px rgba(0,0,0,.4); animation: lo-deal .45s cubic-bezier(.2,.9,.3,1.1) both; transition: box-shadow .3s; }
+.lo-card.is-hot { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 26px rgba(255,214,110,.55), 0 12px 24px rgba(0,0,0,.4); }
+@keyframes lo-deal { from { transform: translateY(26px) rotate(-2deg) scale(.95); opacity: 0; } }
+.lo-card header { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 4px; color: #fff6e0; }
+.lo-cardname { font: 700 .92rem var(--f-display); letter-spacing: .05em; }
+.lo-swap { all: unset; cursor: pointer; padding: 3px 12px; border-radius: 99px; font-weight: 700; font-size: .86rem; color: #2a1a04; background: var(--gold-grad); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.lo-swap:focus-visible { outline: 2px solid #fff; }
+.lo-pips { display: flex; gap: 9px; }
+.lo-pips i { display: flex; gap: 3px; }
+.lo-pips u { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.28); }
+.lo-pips .is-on { background: #ffe9a8; box-shadow: 0 0 5px #ffd769; }
+.lo-grid { display: grid; grid-template-columns: repeat(9, var(--cell)); gap: 1px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--tone) 55%, #cdb98f); box-shadow: 0 0 0 1.5px #f2e3bd, 0 0 0 3px color-mix(in srgb, var(--tone) 60%, #000); }
+.lo-cell { all: unset; box-sizing: border-box; position: relative; display: grid; place-items: center; height: var(--row); background: linear-gradient(180deg, #fffaf0, #f6ecd6); color: #1f1710; -webkit-tap-highlight-color: transparent; user-select: none; }
+button.lo-cell { cursor: pointer; }
+button.lo-cell:focus-visible { box-shadow: inset 0 0 0 3px var(--tone); }
+.lo-cell > b, .lo-one > b { position: relative; font: 750 calc(min(var(--cell), var(--row)) * .5)/1 var(--f-body); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.lo-cell.is-on > b, .lo-one > b { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.6); }
+.lo-cell.is-blank { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.13' stroke-width='1.3'%3E%3Cpath d='M20 6 34 20 20 34 6 20z'/%3E%3Cpath d='M20 12c3 4 5 5 8 8-3 3-5 4-8 8-3-4-5-5-8-8 3-3 5-4 8-8z'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='1.800' fill-opacity='.16'/%3E%3C/svg%3E") center / min(80%, 34px) no-repeat, linear-gradient(180deg, var(--tint), color-mix(in srgb, var(--tint) 86%, var(--tone))); }
+button.lo-cell .lo-token { animation: lo-drop .32s cubic-bezier(.3,1.5,.5,1); }
+@keyframes lo-drop { from { transform: translate(-50%, -130%) scale(1.5); opacity: 0; } }
+.lo-cell.is-blink:not(.is-on) { animation: lo-blink 1s ease-in-out infinite; }
+@keyframes lo-blink { 50% { background: #ffd564; } }
+.lo-cell.is-bad { animation: lo-no .36s linear; background: #f7bfb4; }
+@keyframes lo-no { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+.lo-cell.is-lit { background: linear-gradient(180deg, #fff1bb, #ffd977); }
+
+/* ---------- bottom bar ---------- */
+.lo-bar { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 66px; margin-top: auto; padding: 8px 0; }
+.lo-status { margin: 0; padding: 9px 22px; border-radius: 99px; font-weight: 600; font-size: 1.05rem; text-align: center; color: #e4f0e9; background: rgba(6,20,15,.86); box-shadow: 0 0 0 1px rgba(242,217,138,.2); display: flex; align-items: center; gap: 8px; }
+.lo-status.is-hot { color: #2a1a04; background: var(--gold-grad); font-weight: 800; }
+.lo-status.is-bad { color: #ffe0d8; background: #7a2419; }
+.lo-shout { all: unset; box-sizing: border-box; cursor: pointer; padding: 12px 44px; border-radius: 99px; font: 700 1.6rem/1.15 var(--f-display); letter-spacing: .03em; text-align: center; color: #241703; background: var(--gold-grad); box-shadow: 0 0 0 3px #fff3cf, 0 0 34px 8px rgba(255,208,90,.7), 0 10px 24px rgba(0,0,0,.45); animation: lo-pulse .7s ease-in-out infinite alternate; -webkit-tap-highlight-color: transparent; }
+.lo-shout:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
+@keyframes lo-pulse { to { transform: scale(1.07); } }
+.lo-tools { display: flex; align-items: center; gap: 8px; }
+.lo-tools .btn { min-height: 40px; background: rgba(6,20,15,.86); }
+.lo-tools .lbl-long { display: none; }
+.lo-myscore { font-weight: 800; color: var(--gold-hi); white-space: nowrap; }
+.lo-allbtn { display: none; }
+.lo-allmodal { width: min(440px, 100%); }
+.lo-allmodal .lo-all span { font-size: .92rem; }
+
+/* ---------- a prize is won ---------- */
+.lo-win { --cell: 34px; --row: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 22px; border-radius: 20px; background: linear-gradient(180deg, #2b2211, #15110a); box-shadow: 0 0 0 2px var(--gold), 0 0 50px rgba(255,208,90,.35), 0 20px 40px rgba(0,0,0,.5); animation: lo-winin .5s cubic-bezier(.2,1.4,.4,1); max-width: 100%; }
+@keyframes lo-winin { from { transform: scale(.6); opacity: 0; } }
+.lo-win-head { display: flex; align-items: center; gap: 14px; align-self: stretch; }
+.lo-win-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lo-win-head strong { font: 700 1.6rem/1.15 var(--f-display); color: var(--gold-hi); }
+.lo-win-head span:not(.avatar) { color: #f1ead8; }
+.lo-plus { font: 800 1.9rem var(--f-body); color: #ffe9a8; }
+.lo-too { margin: 0; display: flex; align-items: center; gap: 6px; font-weight: 700; color: #fff3cf; }
+
+/* ---------- first tips, cover ---------- */
+.lo-peek { --cell: 32px; --row: 32px; display: flex; align-items: center; justify-content: center; gap: 22px; min-height: 130px; }
+.lo-peek.is-col { flex-direction: column; gap: 18px; }
+.lo-peek .lo-bagpic { width: 98px; }
+.lo-peek .lo-shout { font-size: 1.2rem; padding: 9px 30px; }
+.lo-one { --cell: 62px; --row: 62px; position: relative; display: grid; place-items: center; width: 70px; height: 70px; border-radius: 8px; background: #fffaf0; box-shadow: 0 0 0 3px var(--tone); }
+.cover-loto { position: absolute; inset: 0; pointer-events: none; }
+.cover-loto .lo-bagpic { position: absolute; left: 50%; top: 50%; width: 116px; transform: translate(-104%, -50%) rotate(-4deg); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.cover-keg { position: absolute; left: 50%; top: 50%; transform: translate(calc(-8px + var(--i) * 45px), calc(-26% + abs(var(--i) - 1) * -26px)) rotate(calc((var(--i) - 1) * 10deg)); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.cover-keg .lo-keg { --k: 56px; }
+.game-card:hover .cover-loto .lo-bagpic { transform: translate(-104%, -52%) rotate(4deg); }
+.game-card:hover .cover-keg { transform: translate(calc(-2px + var(--i) * 48px), calc(-40% + abs(var(--i) - 1) * -22px)) rotate(calc((var(--i) - 1) * 4deg)); }
+.lobby-game .cover-loto { position: relative; width: 250px; height: 150px; }
+
+/* ---------- sizes ---------- */
+.lo-prizes { display: flex; flex-direction: column; }
+@media (min-width: 1001px) {
+  .lo { --cell: 60px; --row: 60px; }
+  .lo-n3 { --cell: 42px; --row: 50px; } .lo-n1 { --cell: 74px; --row: 62px; }
+  .lo-prizes ol { flex: 1; } .lo-prizes li { flex: 1; padding: 0 16px; font-size: 1.06rem; }
+  .lo-bar { margin-top: 0; }
+}
+@media (min-width: 1001px) and (max-width: 1200px) { .lo { --cell: calc((100vw - 110px) / 18); } .lo-n3 { --cell: calc((100vw - 130px) / 27); } .lo-n1 { --cell: 66px; } .lo-top { grid-template-columns: 270px minmax(0, 1fr) 210px; } }
+@media (min-width: 1001px) and (max-height: 820px) { .lo, .lo-n1, .lo-n3 { --row: 44px; gap: 10px; } .lo-stage { min-height: 230px; } .lo-bag { width: 168px; } }
+@media (max-width: 1000px) {
+  .lo-top { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .lo-side-all { display: none; }
+  .lo-allbtn { display: inline-flex; }
+  .lo-prizes { order: -1; padding: 0; background: none; border: 0; }
+  .lo-prizes h3 { text-align: center; margin-bottom: 6px; }
+  .lo-prizes ol { flex-direction: row; justify-content: center; gap: 8px; }
+  .lo-prizes li { flex: 1 1 0; max-width: 240px; background: rgba(6,20,15,.5); }
+  .lo { --cell: min(72px, calc((100vw - 60px) / 9)); --row: 62px; }
+  .lo-n3 { --row: 47px; }
+  .lo-stage { min-height: 210px; }
+  .lo-bag { width: 164px; }
+  .lo-spot { width: 126px; height: 150px; }
+  .lo-keg.is-big { --k: 126px; }
+}
+@media (min-width: 601px) and (max-width: 1000px) { .lo-seats[data-count="7"] .lo-seat, .lo-seats[data-count="8"] .lo-seat, .lo-seats[data-count="9"] .lo-seat { width: calc((100% - 32px) / 5); padding: 5px 8px; gap: 6px; } }
+@media (max-width: 600px) {
+  .lo { gap: 8px; min-height: calc(100dvh - 76px); --cell: calc((100vw - 46px) / 9); --row: min(var(--cell), 46px); }
+  .lo-n3 { --row: 34px; }
+  .lo-seats { gap: 5px; }
+  .lo-seat { width: auto; flex: 1 1 0; min-width: 0; max-width: 190px; padding: 5px 8px; gap: 6px; border-radius: 11px; }
+  .lo-seat .avatar { width: 26px !important; height: 26px !important; }
+  .lo-name { font-size: .8rem; }
+  .lo-seat small { font-size: .7rem; }
+  .lo-seats[data-count="4"] .lo-seat, .lo-seats[data-count="5"] .lo-seat, .lo-seats[data-count="6"] .lo-seat { flex: 0 0 calc((100% - 10px) / 3); }
+  .lo-seats[data-count="7"] .lo-seat, .lo-seats[data-count="8"] .lo-seat, .lo-seats[data-count="9"] .lo-seat { flex: 0 0 calc((100% - 20px) / 5); padding: 4px 6px; }
+  .lo-seats[data-count="7"] .avatar, .lo-seats[data-count="8"] .avatar, .lo-seats[data-count="9"] .avatar { display: none; }
+  .lo-seats[data-count="7"] .lo-score, .lo-seats[data-count="8"] .lo-score, .lo-seats[data-count="9"] .lo-score { font-size: .82rem; }
+  .lo-top { gap: 6px; }
+  .lo-prizes ol { gap: 5px; }
+  .lo-prizes li { padding: 5px 7px; gap: 6px; border-radius: 10px; font-size: .78rem; min-height: 40px; }
+  .lo-prizes li small { display: none; }
+  .lo-prizes .lo-mark { width: 15px; gap: 2px; }
+  .lo-prizes .lo-mark i { height: 4px; }
+  .lo-by .avatar { width: 20px !important; height: 20px !important; }
+  .lo-stage { min-height: 148px; column-gap: 8px; }
+  .lo-bag { width: 100px; }
+  .lo-now { gap: 2px 10px; }
+  .lo-spot { width: 84px; height: 105px; }
+  .lo-keg.is-big { --k: 84px; }
+  .lo-roll { width: 108px; height: 108px; margin: -54px; }
+  @keyframes lo-out { 0% { transform: translate(-96px, -26px) scale(.28); opacity: 0; } 14% { opacity: 1; } 45% { transform: translate(-46px, -50px) scale(.75); } 82% { transform: translate(0, 4px) scale(1); } 100% { transform: none; opacity: 1; } }
+  .lo-say em { font-size: 1.08rem; }
+  .lo-say strong { font-size: 1.3rem; }
+  .lo-say span { font-size: .86rem; }
+  .lo-rail { gap: 5px; padding-top: 2px; }
+  .lo-rail .lo-keg { --k: 28px; }
+  .lo-cards { gap: 8px; }
+  .lo-card { padding: 0 7px 7px; border-radius: 11px; animation-duration: .3s; }
+  .lo-card header { height: 26px; }
+  .lo-cardname { font-size: .8rem; }
+  .lo-bar { gap: 8px; min-height: 56px; padding: 4px 0; }
+  .lo-status { flex: 1; justify-content: center; padding: 8px 12px; font-size: .92rem; line-height: 1.2; }
+  .lo-shout { flex: 1; margin: 0 8px; padding: 11px 10px; font-size: 1.25rem; animation-name: lo-pulse-s; }
+  @keyframes lo-pulse-s { to { transform: scale(1.03); } }
+  .lo-myscore { display: none; }
+  .lo-tools { gap: 5px; }
+  .lo-tools .btn { padding: 0 10px; }
+  .lo-win { --cell: 24px; --row: 22px; padding: 9px 14px; gap: 7px; }
+  .lo-win-head strong { font-size: 1.15rem; }
+  .lo-win-head span:not(.avatar) { font-size: .84rem; }
+  .lo-win-head .avatar { width: 38px !important; height: 38px !important; }
+  .lo-plus { font-size: 1.35rem; }
+  .lo-too { font-size: .82rem; }
+  .cover-loto .lo-bagpic { width: 104px; }
+}
+@media (max-width: 600px) and (min-height: 800px) { .lo-n1 .lo-stage, .lo-n2 .lo-stage { min-height: 184px; } .lo-n1 .lo-bag, .lo-n2 .lo-bag { width: 128px; } .lo-n1 .lo-spot, .lo-n2 .lo-spot { width: 98px; height: 118px; } .lo-n1 .lo-keg.is-big, .lo-n2 .lo-keg.is-big { --k: 98px; } .lo-n1 .lo-rail .lo-keg, .lo-n2 .lo-rail .lo-keg { --k: 31px; } .lo-n1 .lo-win, .lo-n2 .lo-win { --cell: 29px; --row: 27px; } }
+@media (max-width: 600px) and (max-height: 700px) { .lo { gap: 5px; --row: 32px; } .lo-n3 { --row: 27px; } .lo-stage { min-height: 116px; } .lo-bag { width: 74px; } .lo-spot { width: 62px; height: 78px; } .lo-keg.is-big { --k: 62px; } .lo-rail .lo-keg { --k: 23px; } }
+@media (prefers-reduced-motion: reduce) { .lo-shout, .lo-bag, .lo-bag.is-on, .lo-cell.is-blink, .lo-roll, .lo-card, button.lo-cell .lo-token, .lo-win { animation: none !important; } .lo-cell.is-blink:not(.is-on) { background: #ffd564; } }
