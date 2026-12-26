@@ -27,7 +27,7 @@ interface Cut {
 }
 
 /** A head of hair: from the crown over the skull to the hairline, then hanging free. */
-function shell(cut: Cut, root: string, tip: string) {
+export function shell(cut: Cut, root: string, tip: string) {
   const N = 132, M = 34;
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const c0 = new THREE.Color(root), c1 = new THREE.Color(tip), c = new THREE.Color();

@@ -2,16 +2,18 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export function litScene(r: THREE.WebGLRenderer, shadow = 1024) {
+/** `skin`: less light from everywhere and more from one side, which models a human face. */
+export function litScene(r: THREE.WebGLRenderer, shadow = 1024, skin = false) {
   const s = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(r);
   const room = new RoomEnvironment();
   s.environment = pm.fromScene(room, 0.04).texture;
-  s.environmentIntensity = 0.5;
+  s.environmentIntensity = skin ? 0.36 : 0.5;
   pm.dispose();
-  s.add(new THREE.HemisphereLight(0xfff4e2, 0x3a2f22, 0.5));
+  s.add(new THREE.HemisphereLight(0xfff4e2, 0x3a2f22, skin ? 0.42 : 0.5));
   const key = new THREE.DirectionalLight(0xfff0d8, 1.75);
-  key.position.set(1.6, 3.4, 3.4);
+  key.position.set(skin ? 2.4 : 1.6, skin ? 3.1 : 3.4, skin ? 3 : 3.4);
+  if (skin) key.intensity = 2.15;
   key.castShadow = true;
   key.shadow.mapSize.set(shadow, shadow);
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2.2, bottom: -1.2, near: 0.5, far: 9 });

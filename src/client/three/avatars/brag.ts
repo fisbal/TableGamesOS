@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { clamp, mix, outBack, outCubic, seeded, smooth, span } from '../podium/kit';
 import { loadRobot } from '../podium/robot';
 import { Android } from './android';
+import type { Human } from '../humans/human';
 import type { AvatarDef } from '../../../shared/avatars';
 import { STRIDE } from './moves';
 import { litScene, tuned } from './scene';
@@ -13,6 +14,8 @@ import { litScene, tuned } from './scene';
 export type BragBeat = 'walk' | 'say' | 'kiss' | 'party' | 'run' | 'gone';
 export interface BragOptions {
   avatar: AvatarDef;
+  /** a human head for it */
+  human?: Human;
   /** the side it comes from: -1 left, 1 right */
   from: -1 | 1;
   onBeat(b: BragBeat): void;
@@ -92,14 +95,14 @@ export class Brag {
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.r.setClearColor(0, 0);
     host.appendChild(this.r.domElement);
-    const { scene, key } = litScene(this.r);
+    const { scene, key } = litScene(this.r, 1024, !!o.human);
     this.scene = scene;
     this.key = key;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 6), new THREE.ShadowMaterial({ opacity: 0.42 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
-    this.who = new Android(gltf, o.avatar);
+    this.who = new Android(gltf, o.avatar, o.human);
     this.who.root.position.x = -50;
     scene.add(this.who.root);
     this.turn = o.from;

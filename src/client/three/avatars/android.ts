@@ -6,6 +6,7 @@ import { clamp } from '../podium/kit';
 import { outfit, shapedGeometry, SHAPES, widen } from './body';
 import type { AvatarDef } from '../../../shared/avatars';
 import { Face, type Mood } from './face';
+import type { Human } from '../humans/human';
 import { buildHair, SKULL } from './hair';
 import { buildCape, chestGear, headGear, hipCloth } from './gear';
 import { moves, type MoveName } from './moves';
@@ -16,7 +17,7 @@ const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), rq = new THREE.Qu
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
 
 export class Android extends Robot {
-  face: Face;
+  face: Face | Human;
   /** extra turns, radians, around the figure's own axes: x forwards, y left, z towards its left */
   sway: Record<'Hips' | 'Spine' | 'Spine1' | 'Neck' | 'Head', THREE.Vector3> = { Hips: new THREE.Vector3(), Spine: new THREE.Vector3(), Spine1: new THREE.Vector3(), Neck: new THREE.Vector3(), Head: new THREE.Vector3() };
   /** bent fingers, 0..1, per hand: index + middle, ring + little, thumb */
@@ -29,10 +30,11 @@ export class Android extends Robot {
   private clock = 0;
   private own: THREE.Object3D[] = [];
   private blinkAt = 1.6;
+  private enlarged: THREE.Group;
 
-  constructor(gltf: GLTF, readonly def: AvatarDef) {
+  constructor(gltf: GLTF, readonly def: AvatarDef, private human?: Human) {
     super(gltf, def.look.joints, def.pitch * 3);
-    const l = def.look;
+    const l = human ? { ...def.look, ...human.look(def.look) } : def.look;
     const meshes: THREE.SkinnedMesh[] = [];
     this.root.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && meshes.push(o as THREE.SkinnedMesh));
     const source: THREE.SkinnedMesh[] = [];
@@ -42,17 +44,24 @@ export class Android extends Robot {
     meshes.forEach((m) => {
       const from = source.find((s) => s.name === m.name)!;
       m.geometry = shapedGeometry(from, l.build);
-      m.material = outfit(l, from === shell ? 'shell' : 'joints');
+      m.material = outfit(l, from === shell ? 'shell' : 'joints', !!human);
       this.mats.push(m.material as THREE.Material);
     });
     widen((n) => this.bone(n), l.build);
 
-    this.face = new Face(shell, l, def.she);
+    this.face = human ?? new Face(shell, l, def.she);
     const head = this.mount('Head', new THREE.Vector3(0, 1.596, -0.01));
     const bigger = new THREE.Group();
     head.add(bigger);
-    bigger.add(this.face.mesh, ...buildHair(l), ...headGear(l));
-    this.bone('Head').scale.setScalar(HEAD);
+    bigger.add(this.face.mesh, ...(human ? human.hair() : buildHair(l)), ...headGear(l));
+    this.bone('Head').scale.setScalar(human ? 1 : HEAD);
+    this.enlarged = bigger;
+    if (human) {
+      // around the top of the neck
+      const k = human.style === 'real' ? 1.06 : 1.34;
+      bigger.scale.setScalar(k);
+      bigger.position.set(0, 1.56 * (1 - k), -0.02 * (1 - k));
+    }
     const wide = SHAPES[l.build].shoulders;
     { const parts = chestGear(l, wide); if (parts.length) this.mount('Spine2', new THREE.Vector3(0, 1.334, -0.002)).add(...parts); }
 
@@ -185,6 +194,7 @@ export class Android extends Robot {
 
   /** World place of the mouth or the crown of the head. */
   spot(what: 'mouth' | 'crown', out: THREE.Vector3) {
+    if (this.human) return this.enlarged.localToWorld(what === 'mouth' ? out.copy(this.human.mouthAt) : out.set(0, SKULL.y + 0.12, 0));
     out.set(0, (what === 'mouth' ? 1.632 : SKULL.y + 0.12) - 1.596, what === 'mouth' ? 0.142 : 0.01).multiplyScalar(100);
     return this.bone('Head').localToWorld(out);
   }

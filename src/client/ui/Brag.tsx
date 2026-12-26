@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Human } from '../three/humans/human';
 import type { Brag } from '../three/avatars/brag';
 import { avatarDef } from '../../shared/avatars';
 import { useI18n } from '../i18n';
@@ -18,6 +19,8 @@ export interface BragItem {
   name: string;
   /** the side it walks in from */
   from: -1 | 1;
+  /** a human head for the figure */
+  human?: () => Promise<Human>;
 }
 
 /** One avatar showing off over the page. Clicks go through it. */
@@ -45,9 +48,10 @@ export function BragShow({ item, onDone, canHide }: { item: BragItem; onDone(): 
     let show: Brag | null = null;
     const late = setTimeout(() => !show && !off && setFlat(true), 7000);
     load()
-      .then((m) =>
+      .then(async (m) =>
         m.Brag.create(host.current!, {
           avatar: def,
+          human: await item.human?.(),
           from: item.from,
           onBeat: (b) => {
             if (off) return;
