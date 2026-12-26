@@ -18,7 +18,8 @@ export function ranking(snap: Pick<RoomSnapshot, 'view' | 'winners' | 'players'>
   const winners = snap.winners ?? [];
   if (!winners.length) return [];
   const v = (snap.view ?? {}) as {
-    standings?: { id: string; score: number }[] | null;
+    /** `sort` orders players the points cannot tell apart (e.g. who was knocked out first) */
+    standings?: { id: string; score: number; sort?: number }[] | null;
     players?: { id: string; score?: number; stockCount?: number }[];
   };
   const value = new Map<string, number>();
@@ -27,7 +28,7 @@ export function ranking(snap: Pick<RoomSnapshot, 'view' | 'winners' | 'players'>
     if (typeof p.score === 'number') value.set(p.id, p.score), shown.set(p.id, p.score);
     else if (typeof p.stockCount === 'number') value.set(p.id, -p.stockCount);
   }
-  for (const s of v.standings ?? []) value.set(s.id, s.score), shown.set(s.id, s.score);
+  for (const s of v.standings ?? []) value.set(s.id, s.sort ?? s.score), shown.set(s.id, s.score);
 
   // whoever left during the game is not on the podium, unless the game still names them as winner
   const listed = v.standings?.length ? v.standings.map((s) => s.id) : snap.players.map((p) => p.id);

@@ -524,6 +524,6 @@ export class RoomHost {
       r.state = res.state;
       this.checkResult();
       this.changed();
-    }, this.botDelay);
+    }, this.game.botMs?.(r.state) ?? this.botDelay);
   }
 }
