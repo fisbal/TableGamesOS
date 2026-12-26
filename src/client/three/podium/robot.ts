@@ -51,6 +51,8 @@ export class Robot {
   look = { x: 0, y: 0 };
   /** bones bent forwards (+) or backwards, in radians, on top of the idle: legs, feet and spine */
   bend: Record<string, number> = {};
+  /** which way each palm looks, in the robot's own space; null = as it falls */
+  palm: Record<Side, THREE.Vector3 | null> = { Left: null, Right: null };
   chest: THREE.Object3D;
   neck: THREE.Object3D;
   protected mixer: THREE.AnimationMixer;
@@ -163,21 +165,38 @@ export class Robot {
     u.subVectors(c, b).normalize();
     v.copy(a).addScaledVector(d, dist).sub(b).normalize();
     this.turnWorld(fore, q.setFromUnitVectors(u, v), Math.min(1, pose.w * 1.2));
-    // hand: fingers one way, palm facing the body's middle
+    // hand: fingers one way, then rolled around them until the palm looks the right way
     hand.getWorldPosition(c);
     this.bone(side + 'HandMiddle1').getWorldPosition(b);
     u.subVectors(b, c).normalize();
     v.copy(pose.fingers).transformDirection(this.root.matrixWorld);
     this.turnWorld(hand, q.setFromUnitVectors(u, v), pose.w);
+    if (this.palm[side]) this.roll(side, this.palm[side]!, pose.w);
     const curl = pose.grip * pose.w;
     if (curl > 0)
       for (const f of ['Index', 'Middle', 'Ring', 'Pinky'])
         for (const n of [1, 2, 3]) {
           const o = this.bone(`${side}Hand${f}${n}`);
-          o.quaternion.multiply(q.setFromAxisAngle(X, curl * mix(0.75, 1.0, n / 3)));
+          o.quaternion.multiply(q.setFromAxisAngle(Z, -s * curl * mix(0.75, 1.0, n / 3)));
         }
-    void s;
-    void Z;
+  }
+
+  /** Rolls a hand around its own fingers until the palm looks towards `want`. */
+  private roll(side: Side, want: THREE.Vector3, w: number) {
+    const hand = this.bone(side + 'Hand');
+    hand.getWorldPosition(a);
+    this.bone(side + 'HandMiddle1').getWorldPosition(b);
+    const along = t.subVectors(b, a).normalize();
+    // from the little finger to the forefinger, across the hand
+    this.bone(side + 'HandIndex1').getWorldPosition(c);
+    this.bone(side + 'HandPinky1').getWorldPosition(d);
+    const now = u.crossVectors(c.sub(d).normalize(), along).multiplyScalar(side === 'Left' ? -1 : 1);
+    this.root.getWorldQuaternion(wq);
+    const to = v.copy(want).applyQuaternion(wq);
+    now.addScaledVector(along, -now.dot(along)).normalize();
+    to.addScaledVector(along, -to.dot(along)).normalize();
+    const angle = Math.atan2(p.crossVectors(now, to).dot(along), now.dot(to));
+    this.turnWorld(hand, q.setFromAxisAngle(along, angle * w), 1);
   }
 
   dispose() {
