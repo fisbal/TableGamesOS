@@ -58,7 +58,8 @@ async function step(p) {
     return { over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('ch-roll'), moves: [...document.querySelectorAll('[data-testid^=ch-move-]')].map((x) => +x.dataset.testid.slice(8)), say: document.querySelector('[data-testid=ch-say]')?.className.match(/is-(\w+)/)?.[1] };
   });
   const did = (k) => ((p.count[k] = (p.count[k] ?? 0) + 1), k);
-  const tap = (sel) => p.click(sel, { force: true, timeout: 1500 });
+  // the board moves all the time while you choose: without a graphics card one click can take several seconds
+  const tap = (sel) => p.click(sel, { force: true, timeout: 8000 });
   if (s.over) return 'end';
   if (s.coach) return await shot(p, 'coach'), await tap('[data-testid=coach-next]'), did('ui');
   if (s.say && s.say !== 'plain') await shot(p, 'say-' + s.say, 200);
@@ -84,22 +85,42 @@ async function step(p) {
   if (s.roll) return await shot(p, 'start', 300), await inView(p), await tap('[data-testid=ch-roll]'), did('roll');
   return 'wait';
 }
+/** What the page and the host know, to understand a game that stands still. */
+const tableState = (p) =>
+  p.evaluate(() => {
+    const all = (q) => [...document.querySelectorAll(q)];
+    const key = Object.keys(localStorage).find((k) => k.startsWith('tgos.host.'));
+    const r = key && JSON.parse(localStorage[key]);
+    return {
+      status: document.querySelector('[data-testid=ch-status]')?.innerText,
+      buttons: all('[data-testid^=ch-move-], [data-testid=ch-roll]').map((x) => [x.dataset.testid, Math.round(x.getBoundingClientRect().top)]),
+      picks: document.querySelector('[data-testid=race]')?.race?.picks.map((x) => x.horse),
+      over: all('.brag, .modal, .toast').map((x) => x.className),
+      height: innerHeight,
+      host: r && { rev: r.rev, status: r.status, turn: r.state?.turn, phase: r.state?.phase, die: r.state?.die, ev: r.state?.ev, players: r.state?.players?.map((x) => x.horses) },
+    };
+  });
 async function play(pages, label, { rolls = 0, seconds = 420 } = {}) {
   const t0 = Date.now();
   let at = Date.now(), last = '', over = false;
   while (Date.now() - t0 < seconds * 1000 && !over) {
     for (const p of pages) {
+      const t1 = Date.now();
       const k = await step(p).catch((e) => {
-        if (/Timeout/.test(e.message)) return 'retry'; // the table moved under the tap
+        if (/Timeout/.test(e.message)) return 'retry ' + e.message.split('\n')[0]; // the table moved under the tap
         throw e;
       });
+      if (Date.now() - t1 > 4000) console.log(`chevaux ${label}: slow step (${k}), ${Date.now() - t1} ms`);
       if (k === 'end') over = true;
     }
     if (rolls && (pages[0].count.roll ?? 0) >= rolls) break;
     const now = await pages[0].evaluate(() => document.querySelector('.ch-side')?.innerText + document.querySelector('[data-testid=ch-die]')?.outerHTML);
     if (now !== last) (last = now), (at = Date.now());
     if (Date.now() - at > 30000) {
-      for (const p of pages) await p.screenshot({ path: `${OUT}/${p.label}-stuck.png` });
+      for (const p of pages) {
+        console.log(`chevaux ${label}: stuck`, p.label, JSON.stringify(p.count), JSON.stringify(await tableState(p)));
+        await p.screenshot({ path: `${OUT}/${p.label}-stuck.png` }).catch(() => {});
+      }
       throw new Error(`chevaux ${label}: nothing moved for 30 seconds`);
     }
     await pages[0].waitForTimeout(80);

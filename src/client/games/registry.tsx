@@ -10,6 +10,7 @@ import { JokeroBoard, JokeroCover } from './jokero/Board';
 import { FinaloBoard, FinaloCover } from './finalo/Board';
 import { TrentoBoard, TrentoCover } from './trento/Board';
 import { ChevauxBoard, ChevauxCover } from './chevaux/Board';
+import { LotoBoard, LotoCover } from './loto/Board';
 import { KlondikeBoard, KlondikeCover } from './klondike/Board';
 import { MahjongBoard, MahjongCover } from './mahjong/Board';
 import { SpiderBoard, SpiderCover } from './spider/Board';
@@ -47,6 +48,7 @@ export const CLIENT_GAMES: ClientGame[] = [
   { id: 'lettra', minPlayers: 1, maxPlayers: 4, minutes: '30–60', accent: '#d8ae3c', Board: LettraBoard, Cover: LettraCover },
   { id: 'chess', minPlayers: 2, maxPlayers: 2, minutes: '10–60', accent: '#d8ae3c', Board: ChessBoard, Cover: ChessCover },
   { id: 'checkers', minPlayers: 2, maxPlayers: 2, minutes: '10–40', accent: '#c96a3a', Board: CheckersBoard, Cover: CheckersCover },
+  { id: 'loto', minPlayers: 2, maxPlayers: 10, minutes: '7–10', accent: '#c0394a', Board: LotoBoard, Cover: LotoCover },
   { id: 'klondike', solo: true, minPlayers: 1, maxPlayers: 1, minutes: '5–15', accent: '#c0392f', Board: KlondikeBoard, Cover: KlondikeCover },
   { id: 'mahjong', solo: true, minPlayers: 1, maxPlayers: 1, minutes: '5–20', accent: '#3f9a6a', Board: MahjongBoard, Cover: MahjongCover },
   { id: 'spider', solo: true, minPlayers: 1, maxPlayers: 1, minutes: '10–25', accent: '#8a7bd0', Board: SpiderBoard, Cover: SpiderCover },

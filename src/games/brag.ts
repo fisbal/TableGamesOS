@@ -15,6 +15,7 @@ import type { OState as Finalo } from './finalo/logic';
 import type { SState as Surpass } from './surpass/logic';
 import type { TState as Trento } from './trento/logic';
 import type { CState as Chevaux } from './chevaux/logic';
+import type { LState as Loto } from './loto/logic';
 import type { KState as Klondike } from './klondike/logic';
 import type { SState as Spider } from './spider/logic';
 import type { BState as Blocks } from './blocks/logic';
@@ -78,6 +79,8 @@ export const BRAGS: Record<string, Rule> = {
   ),
   /** a horse brought home, or a rival caught after three quarters of its way */
   chevaux: rule<Chevaux>((s, b, by) => s.seq !== b.seq && s.ev.some((e) => (e.k === 'home' && e.by === by) || (e.k === 'hit' && e.by === by && e.from >= s.lap * 0.75))),
+  /** two lines or a whole card, shouted first */
+  loto: rule<Loto>((s, b, by) => s.seq !== b.seq && s.ev.some((e) => e.k === 'win' && e.win.id === by && e.win.stage >= 2)),
 
   /* one-player games */
   klondike: rule<Klondike>((s, b, _by, memo) => suitDone(s.core.found.filter((f) => f.length === 13).length, b.core.found.filter((f) => f.length === 13).length, memo)),

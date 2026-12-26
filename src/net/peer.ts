@@ -193,7 +193,10 @@ export function hostRoom(
   if (!opts.restore && opts.options) host.handle(host.hostId, { t: 'options', options: opts.options });
   // Test switch: localStorage tgos.botms = how long robots think, so that a long round at a full table can be played to its end.
   const pace = Number(store.get('tgos.botms'));
-  if (pace > 0) host.botDelay = pace;
+  if (pace > 0) {
+    host.botDelay = pace;
+    host.schedule = (fn, ms) => setTimeout(fn, Math.min(ms, pace));
+  }
   host.prepareGame().catch(() => {});
   host.onChange = (room) => store.set('tgos.host.' + room.code, room);
   store.set('tgos.last', { code, role: 'host' });
