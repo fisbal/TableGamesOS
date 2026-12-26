@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { countUp, flyLabel } from '../../ui/fly';
 import type { BoardProps } from '../registry';
 import type { GView, Variant } from '../../../games/greedy/logic';
-import { scoreDice } from '../../../games/greedy/logic';
+import { scoreDice, stepsFor } from '../../../games/greedy/logic';
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
-import { Die } from '../../ui/Die';
+import { tierOf } from '../../../shared/dice';
+import { boxOf, burst, rays, wave } from '../finalo/fx';
+import { Die, TIER_SPARKS, TierDie, useDicePictures } from '../../ui/Die';
 
 const fmt = (n: number, lang: string) => n.toLocaleString(lang === 'fr' ? 'fr-CA' : 'en-CA');
 
@@ -29,7 +31,7 @@ export function GreedyCover() {
     <div className="cover-greedy" aria-hidden>
       {[5, 1, 1, 1, 3].map((v, i) => (
         <div key={i} className="cover-die" style={{ ['--i' as any]: i }}>
-          <Die value={v} size="md" seed={i * 3 + 1} />
+          <Die value={v} className="die-md" index={i} skin={(['white', 'ice', 'gold', 'fire', 'light'] as const)[i]} seed={i * 3 + 1} />
         </div>
       ))}
     </div>
@@ -69,6 +71,7 @@ function Guide({ variant }: { variant: Variant }) {
 
 export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps) {
   const { t, lang } = useI18n();
+  useDicePictures();
   const v = snap.view as GView;
   const myTurn = v.turnPlayer === snap.you && !v.winner;
   const me = v.players.find((p) => p.id === snap.you);
@@ -79,11 +82,32 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
   useEffect(() => setSel([]), [snap.rev]);
   useEffect(() => {
     setRolling(true);
-    const id = setTimeout(() => setRolling(false), 650);
+    const id = setTimeout(() => setRolling(false), 1050);
     return () => clearTimeout(id);
   }, [v.rollId]);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const tier = (id: string) => tierOf(v.players.find((p) => p.id === id)?.stars, stepsFor(v.rules.target));
+  // better dice, or one more golden die: said after the news of the move itself
+  const tiers = useRef(new Map(v.players.map((p) => [p.id, tier(p.id)])));
+  const extra = v.phase === 'start' && !v.winner && v.diceLeft > v.rules.dice;
+  useEffect(() => {
+    const old = tiers.current;
+    tiers.current = new Map(v.players.map((p) => [p.id, tier(p.id)]));
+    const up = v.players.find((p) => tier(p.id) > (old.get(p.id) ?? tier(p.id)));
+    if (!up && !extra) return;
+    const id = setTimeout(() => {
+      const at = boxOf(rootRef.current?.querySelector('[data-testid=tray]'));
+      const n = up ? tier(up.id) : 5;
+      rays(at);
+      wave(at, TIER_SPARKS[n]![1]!, 2.2);
+      burst(at, TIER_SPARKS[n]!, 80, 1.7);
+      setFlash({ text: up ? t(`dice.${up.id === snap.you ? 'you' : 'they'}.${n}`, { name: playerName(up.id) }) : t('greedy.extra'), tone: 'gold', key: snap.rev + 0.5 });
+    }, 1000);
+    const off = setTimeout(() => setFlash(null), 3300);
+    return () => (clearTimeout(id), clearTimeout(off));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.rev]);
   useLayoutEffect(() => {
     const e = v.lastEvent;
     const root = rootRef.current;
@@ -143,6 +167,7 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
                   <div className="score-line">
                     <span className="score-name">
                       {playerName(p.id)}
+                      <TierDie tier={tier(p.id)} label={t('dice.' + tier(p.id))} />
                       {p.id === snap.you && <span className="tag">{t('room.you')}</span>}
                     </span>
                     <Num className="score-pts" value={p.score} lang={lang} />
@@ -181,10 +206,12 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
             <Die
               key={`${v.rollId}-${i}`}
               value={d}
-              size="lg"
+              className="die-lg"
+              index={i}
+              tier={bustRoll ? tier(v.lastEvent!.playerId) : tier(v.turnPlayer)}
               seed={v.rollId * 7 + i}
               rolling={rolling && !bustRoll}
-              state={bustRoll ? 'dim' : sel.includes(i) ? 'selected' : undefined}
+              state={bustRoll ? 'dim' : sel.includes(i) ? 'picked' : undefined}
               onClick={myTurn && v.phase === 'choose' ? () => toggle(i) : undefined}
               testId={`die-${i}`}
             />
@@ -203,7 +230,7 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
               {v.kept.map((g, gi) => (
                 <div key={gi} className="kept-group">
                   {g.map((d, i) => (
-                    <Die key={i} value={d} size="sm" seed={gi * 5 + i} />
+                    <Die key={i} value={d} className="die-sm" index={gi * 2 + i} tier={tier(v.turnPlayer)} seed={gi * 5 + i} />
                   ))}
                   <span className="kept-pts">+{fmt(scoreDice(g, v.rules.variant), lang)}</span>
                 </div>

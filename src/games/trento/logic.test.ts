@@ -77,6 +77,50 @@ describe('Trento: attacks', () => {
   });
 });
 
+describe('Trento: dice that change', () => {
+  const golden = (n: number, ids: number[], o = {}) => {
+    const s = start(n, o);
+    ids.forEach((i) => (s.players[i]!.stars = 99));
+    return s;
+  };
+  /** 34 for the player to move, then the draws for golden luck (0 = lucky, 0.9 = not) */
+  const charge = (s: TState, ...luck: number[]) => act(act(s, { t: 'roll' }, dice(6, 6, 6, 6, 5, 5)), { t: 'roll', keep: [0, 1, 2, 3, 4, 5] }, () => luck.shift()!);
+  it('good moves earn stars, and stars bring new dice', () => {
+    let s = charge(start(2));
+    expect(s.players[0]!.stars).toBe(1);
+    expect(s.attack!.dice).toBe(6);
+    s = act(s, { t: 'strike' }, dice(4, 4, 1, 1, 1, 1));
+    expect(s.players[0]!.stars).toBe(3);
+    expect(s.ev).toContainEqual({ k: 'dice', who: 'p0', tier: 1 });
+  });
+  it('gold alone: sometimes one more die, never a block', () => {
+    expect(charge(golden(3, [0]), 0).attack!.dice).toBe(7);
+    expect(charge(golden(3, [0]), 0.9).attack!.dice).toBe(6);
+  });
+  it('two golden players: a block can come instead of the die', () => {
+    const s = charge(golden(3, [0, 1]), 0, 0);
+    expect(s.players[0]!.block).toBe(true);
+    expect(s.attack!.dice).toBe(6);
+    expect(charge(golden(3, [0, 1]), 0, 0.9).attack!.dice).toBe(7);
+  });
+  it('a block stops an attack that hits, once', () => {
+    let s = charge(start(2));
+    s.players[1]!.block = true;
+    const miss = act(s, { t: 'strike' }, dice(1, 1, 1, 1, 1, 1));
+    expect(miss.players[1]!.block).toBe(true);
+    s = act(s, { t: 'strike' }, dice(4, 4, 1, 1, 1, 1));
+    expect(s.players[1]).toMatchObject({ points: 30, block: false });
+    expect(s.turn).toBe(1);
+  });
+  it('a block stops the extra die of somebody else', () => {
+    const s = golden(3, [0, 1]);
+    s.players[1]!.block = true;
+    const r = charge(s, 0, 0.9);
+    expect(r.attack!.dice).toBe(6);
+    expect(r.players[1]!.block).toBe(false);
+  });
+});
+
 describe('Trento: the end', () => {
   it('ranks players who are out by how long they lasted', () => {
     let s = start(3);

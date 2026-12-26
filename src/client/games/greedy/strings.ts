@@ -33,6 +33,7 @@ export const greedyStrings = {
     setAside: 'Set aside',
     bust: 'Greedy! {name} loses {pts}',
     bustMe: 'Too greedy! You lose {pts}',
+    extra: 'Golden luck: one more die this turn!',
     hot: 'Hot dice! Roll all {n} again 🔥',
     final: '{name} reached {target}! Last turn for everyone.',
     finalBadge: 'Last round',
@@ -69,6 +70,7 @@ export const greedyStrings = {
       'Greedy! — if a roll has nothing that scores, you lose every point of this turn and the dice pass on.\n' +
       'Hot dice — when all your dice have scored, you may roll them all again and keep adding.\n' +
       'Opening score — in some rules you must make at least 500 (or the chosen amount) in one turn before your first points count.\n' +
+      'Your dice — they start white and change when you play well: coloured, ice, fire, light, then gold. Once golden, luck sometimes gives you one more die at the start of a turn.\n' +
       'Rules — Classic 10,000 (each extra die of a kind doubles), Modern Farkle (fixed prizes for 4, 5, 6 of a kind, pairs and triplets) or 5-dice Greed (5 dice, 5,000 points).',
   },
   fr: {
@@ -105,6 +107,7 @@ export const greedyStrings = {
     setAside: 'Mis de côté',
     bust: 'Trop gourmand ! {name} perd {pts}',
     bustMe: 'Trop gourmand ! Vous perdez {pts}',
+    extra: 'La chance de l’or : un dé de plus ce tour-ci !',
     hot: 'Dés chauds ! Relancez les {n} 🔥',
     final: '{name} a atteint {target} ! Dernier tour pour tous.',
     finalBadge: 'Dernier tour',
@@ -141,6 +144,7 @@ export const greedyStrings = {
       'Trop gourmand ! — si un lancer ne marque rien, vous perdez tous les points du tour et c’est au suivant.\n' +
       'Dés chauds — quand tous vos dés ont marqué, vous pouvez tous les relancer et continuer à cumuler.\n' +
       'Score d’ouverture — selon les règles, il faut faire au moins 500 (ou le montant choisi) en un tour avant que vos premiers points comptent.\n' +
+      'Vos dés — ils sont blancs au départ et changent quand vous jouez bien : couleur, glace, feu, lumière, puis or. En or, la chance vous donne parfois un dé de plus au début du tour.\n' +
       'Règles — 10 000 classique (chaque dé de plus double le brelan), Farkle moderne (prix fixes pour carré, cinq, six pareils, paires et brelans) ou Greed à 5 dés (5 dés, 5 000 points).',
   },
 };

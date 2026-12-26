@@ -20,7 +20,7 @@
   Live check: `scripts/check-solo.mjs` (DEVICES, GAMES, LANG_UI to run a part).
 - Finalo effects live in `src/client/games/finalo/fx.ts` (one particle canvas, waves, signs, shake). In `scripts/check-*.mjs`, clicks on pulsing
   buttons need `force: true`, or Playwright waits forever for them to stand still.
-- Trento (`src/client/games/trento/`): CSS 3D dice (`Cube.tsx`), moves are shown first and points change when the hit lands (`busy`, `points` in `Board.tsx`).
+- Trento (`src/client/games/trento/`): moves are shown first and points change when the hit lands (`busy`, `points` in `Board.tsx`).
   A player who goes out gets the 3D exit scene (`src/client/three/exit/exit.ts`, character made in `buildFigure`); `view.endWait` holds the winners' show until
   it is over, and `botMs` makes the robots wait for it. Live check: `scripts/check-trento.mjs` (ONLY=pc|tablet|small|exit).
 - Winners' show (`src/client/three/podium/`, `src/client/ui/Podium.tsx`): 3D podium at the end of every game. A new game needs its cup
@@ -37,3 +37,7 @@
   joining); players out of reach use voice messages, which go through the host and are only downloaded on play. A message to a guest must stay
   under 16 KB (`src/net/fit.ts`), or PeerJS drops it. Test switch: localStorage `tgos.voice` = "blocked". Live check: `scripts/check-voice.mjs`.
   The Android app needs `android.microphone` in the hub's `apps.json`.
+- Dice (Trento, Greedy): one component, `src/client/ui/Die.tsx`, with pictures ray traced by `scripts/render-dice.py` (Blender; run it again after a
+  change of look). They change during a game when a player plays well (`src/shared/dice.ts`): white, coloured, ice, fire, light, gold. Every game
+  starts at white, so nobody has a head start. Gold can bring one more die (both games) or a block (Trento, when two players have gold).
+  Pace and fairness: `node --import tsx scripts/sim-dice.mjs`. All looks side by side: `/demo/dice.html` on the dev server.
