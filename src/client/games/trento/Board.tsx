@@ -254,6 +254,14 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const left = v.phase === 'pick' ? v.roll.length - picked.length : 0;
   const done = v.phase !== 'pick' && v.shown?.kind === 'sum' ? v.shown.dice : null;
   const gauge = done ? { kept: sum(lastDie ? done.slice(0, -1) : done), left: lastDie ? 1 : 0 } : { kept: sum(v.kept), left: v.phase === 'pick' ? left : DICE };
+  /** the best dice of a roll: every 5 and 6, or else the highest one */
+  const best = () => {
+    const good = v.roll.flatMap((d, i) => (d >= 5 ? [i] : []));
+    return good.length ? good : [v.roll.indexOf(Math.max(...v.roll))];
+  };
+  /** with a number of rounds, the most points wins: a crown shows who is ahead */
+  const now = v.players.filter((p) => !p.out).map((p) => points.get(p.id) ?? p.points);
+  const lead = v.rules.rounds && Math.min(...now) < Math.max(...now) ? Math.max(...now) : 0;
   const toggle = (i: number) => setPicked((x) => (x.includes(i) ? x.filter((k) => k !== i) : [...x, i]));
   const choosing = mine && !busy && v.phase === 'attack' && !v.attack!.who;
   const canHit = new Set(choosing ? v.targets : []);
@@ -295,7 +303,14 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         <Shield points={points.get(p.id) ?? p.points} max={v.rules.start} color={color(p.id)} out={gone} />
         {!gone && <TierDie tier={tiers.get(p.id) ?? 0} label={t('dice.' + (tiers.get(p.id) ?? 0))} />}
         {!gone && p.block && <span className="tr-block" title={t('trento.block')} role="img" aria-label={t('trento.block')}>🛡️</span>}
-        <span className="tr-name">{name(p.id)}</span>
+        <span className="tr-name">
+          {!!lead && !gone && points.get(p.id) === lead && (
+            <span className="tr-lead" role="img" title={t('trento.lead')} aria-label={t('trento.lead')} data-testid="tr-lead">
+              👑
+            </span>
+          )}
+          {name(p.id)}
+        </span>
         {gone && <small>{t(p.left ? 'trento.gone' : 'trento.out')}</small>}
       </Tag>
     );
@@ -369,11 +384,19 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
                 🎲 {t('trento.roll')}
               </button>
             )}
-            {mine && !busy && v.phase === 'pick' && (
-              <button className="btn btn-gold btn-big" disabled={!picked.length} onClick={() => act({ t: 'roll', keep: picked })} data-testid="tr-keep">
-                {!picked.length ? t('trento.tap') : left ? t(left === 1 ? 'trento.keep1' : 'trento.keep', { n: pickSum, d: left }) : t('trento.stop', { n: sum(v.kept) + pickSum })}
-              </button>
-            )}
+            {mine && !busy && v.phase === 'pick' &&
+              (picked.length ? (
+                <button className="btn btn-gold btn-big" onClick={() => act({ t: 'roll', keep: picked })} data-testid="tr-keep">
+                  {left ? t(left === 1 ? 'trento.keep1' : 'trento.keep', { n: pickSum, d: left }) : t('trento.stop', { n: sum(v.kept) + pickSum })}
+                </button>
+              ) : (
+                <>
+                  <p className="tr-aim">{t('trento.tap')}</p>
+                  <button className="btn btn-gold btn-big" onClick={() => setPicked(best())} data-testid="tr-best">
+                    ⭐ {t('trento.best')}
+                  </button>
+                </>
+              ))}
             {mine && v.phase === 'pick' && !busy && picked.length < v.roll.length && (
               <button className="btn btn-ghost btn-small" onClick={() => setPicked(v.roll.map((_, i) => i))} data-testid="tr-all">
                 {t('trento.all')}

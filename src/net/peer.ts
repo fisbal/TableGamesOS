@@ -135,7 +135,7 @@ export const lastSession = () => store.get<{ code: string; role: 'host' | 'guest
 /* ------------------------------------------------------------------ host */
 
 export function hostRoom(
-  opts: { gameId: string; name: string; avatar?: string; restore?: SavedRoom },
+  opts: { gameId: string; name: string; avatar?: string; options?: Record<string, string | number>; restore?: SavedRoom },
   ev: LinkEvents,
 ): RoomLink {
   let code = opts.restore?.code ?? newRoomCode();
@@ -162,6 +162,7 @@ export function hostRoom(
 
   const host = new RoomHost(opts.restore ?? { code, gameId: opts.gameId, hostName: opts.name, avatar: opts.avatar }, deliver);
   if (opts.restore && opts.avatar) host.handle(host.hostId, { t: 'avatar', avatar: opts.avatar });
+  if (!opts.restore && opts.options) host.handle(host.hostId, { t: 'options', options: opts.options });
   host.prepareGame().catch(() => {});
   host.onChange = (room) => store.set('tgos.host.' + room.code, room);
   store.set('tgos.last', { code, role: 'host' });

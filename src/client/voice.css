@@ -14,7 +14,7 @@
 .voice-fab .voice-count { top: -3px; right: -3px; min-width: 22px; height: 22px; font-size: .75rem; }
 @media (max-width: 640px) {
   /* Nobody is talking: the way in is at the top of the chat, and the bar keeps its room. */
-  .voice-dock.is-idle { display: none; }
+  .topbar-game .voice-dock.is-idle { display: none; }
 }
 @media (max-width: 480px) {
   .voice-dock { width: 34px; }

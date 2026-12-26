@@ -8,7 +8,7 @@ import { useI18n } from '../i18n';
 import { Avatar } from '../ui/Avatar';
 import { Brand } from '../ui/Brand';
 import { AvatarChooser } from '../ui/AvatarChooser';
-import { keepAvatar } from '../ui/mine';
+import { keepAvatar, keepOptions } from '../ui/mine';
 import { LevelBars, LevelPicker } from '../ui/Level';
 import { LangSwitch } from '../ui/LangSwitch';
 import { Rules } from '../ui/Rules';
@@ -59,6 +59,13 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
   const level = game.options.find((o) => o.key === 'level');
   const options = game.options.filter((o) => o !== level && (!o.when || o.when(snap.options)));
 
+  const missing = Math.max(0, game.minPlayers - snap.players.length);
+  const choose = (options: Record<string, string | number>) => {
+    keepOptions(snap.gameId, options);
+    link.send({ t: 'options', options });
+  };
+  const addBot = () => link.send({ t: 'addBot' });
+
   const copy = async (what: 'code' | 'link') => {
     await writeClip(what === 'code' ? snap.code : url);
     setCopied(what);
@@ -76,7 +83,10 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
           </button>
           <Brand small />
         </div>
-        <LangSwitch />
+        <div className="topbar-actions">
+          <LangSwitch />
+          <span className="chat-slot" id="chat-slot" />
+        </div>
       </header>
 
       <section className="lobby-hero" style={{ ['--accent' as any]: cg.accent }}>
@@ -120,7 +130,7 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
             if (!p)
               return isHost && game.bot && i === snap.players.length ? (
                 <li key={i} className="seat seat-empty seat-add">
-                  <button className="seat-add-btn" onClick={() => link.send({ t: 'addBot' })} data-testid="add-bot">
+                  <button className="seat-add-btn" onClick={addBot} data-testid="add-bot">
                     <span className="seat-dot">🤖</span>
                     {t('room.addBot')}
                   </button>
@@ -164,7 +174,7 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
       {level && (
         <section className="panel" data-testid="level">
           <h2 className="section-title">{t('level.robots')}</h2>
-          <LevelPicker def={level} value={snap.options.level} info={(l) => t('level.bots.' + l)} disabled={!isHost} onPick={(v) => link.send({ t: 'options', options: { level: v } })} />
+          <LevelPicker def={level} value={snap.options.level} info={(l) => t('level.bots.' + l)} disabled={!isHost} onPick={(v) => choose({ level: v })} />
         </section>
       )}
 
@@ -180,7 +190,7 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
                     key={String(c.value)}
                     className={'chip' + (snap.options[o.key] === c.value ? ' is-on' : '')}
                     disabled={!isHost}
-                    onClick={() => link.send({ t: 'options', options: { [o.key]: c.value } })}
+                    onClick={() => choose({ [o.key]: c.value })}
                   >
                     {t(`${snap.gameId}.${c.label}`)}
                   </button>
@@ -194,15 +204,33 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
       <section className="lobby-actions">
         {isHost ? (
           <>
-            <button
-              className="btn btn-gold btn-big"
-              disabled={snap.players.length < game.minPlayers}
-              onClick={() => link.send({ t: 'start' })}
-              data-testid="start"
-            >
-              {t('room.start')}
-            </button>
-            {snap.players.length < game.minPlayers && <p className="muted">{t(game.bot ? 'room.needMoreBots' : 'room.needMore', { n: game.minPlayers })}</p>}
+            {missing > 0 ? (
+              <div className="need" role="status" data-testid="need">
+                <strong className="need-title">{t(snap.players.length === 1 ? 'room.alone' : 'room.tooFew')}</strong>
+                <p>{t(missing === 1 ? 'room.missingOne' : 'room.missingMany', { n: missing })}</p>
+                <div className="need-actions">
+                  {game.bot && (
+                    <button className="btn btn-gold btn-big" onClick={addBot} data-testid="need-bot">
+                      <span aria-hidden>🤖</span> {t('room.addBot')}
+                    </button>
+                  )}
+                  <button className={'btn ' + (game.bot ? 'btn-ghost' : 'btn-gold btn-big')} onClick={() => copy('code')}>
+                    {copied === 'code' ? t('room.copied') : t('room.inviteCode', { code: snap.code })}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'start' })} data-testid="start">
+                  {t('room.start')}
+                </button>
+                {game.bot && snap.players.length < max && (
+                  <button className="btn btn-ghost" onClick={addBot} data-testid="more-bot">
+                    <span aria-hidden>🤖</span> {t('room.moreBot')}
+                  </button>
+                )}
+              </>
+            )}
             <p className="muted small">{t('room.hostNote')}</p>
           </>
         ) : (
