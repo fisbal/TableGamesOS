@@ -65,7 +65,28 @@ export interface PublicPlayer {
   /** the android chosen (src/shared/avatars.ts); missing when the host or the guest runs an older version */
   avatar?: string;
   bot?: boolean;
+  /** In the live voice chat: talking, microphone off, or only listening. */
+  voice?: VoiceMode;
 }
+
+export type VoiceMode = 'on' | 'muted' | 'listen';
+
+/** WebRTC set-up between two players' devices, passed along by the host. `c` names the attempt. */
+export type RtcSignal =
+  | { k: 'offer' | 'answer'; c: string; sdp: string }
+  | { k: 'ice'; c: string; cand: RTCIceCandidateInit };
+
+/** A recorded voice message. The sound itself is only sent to those who press play. */
+export interface ClipInfo {
+  id: string;
+  ms: number;
+  /** loudness over time, one digit per bar */
+  peaks: string;
+}
+/** Longest voice message, and how its sound travels: base64 text cut in parts (a message must stay under 16 KB). */
+export const CLIP_MAX_MS = 30_000;
+export const CLIP_PART = 12_000;
+export const CLIP_PARTS = 30;
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
 
@@ -90,6 +111,8 @@ export interface RoomSnapshot {
   stallMs?: number;
   /** Players removed during this game: boards may still show their name. */
   former?: PublicPlayer[];
+  /** True when the host's version can carry voice. */
+  voice?: boolean;
 }
 
 /** What one player sees of a vote. Ballots stay secret: only the counts are shared. */
@@ -117,6 +140,7 @@ export interface ChatMsg {
   phrase?: string;
   sys?: string;
   params?: Record<string, string>;
+  clip?: ClipInfo;
   ts: number;
 }
 
@@ -138,7 +162,12 @@ export type ClientMsg =
   | { t: 'addBot' }
   | { t: 'leave' }
   | { t: 'chat'; text?: string; phrase?: string }
-  | { t: 'react'; emoji: string };
+  | { t: 'react'; emoji: string }
+  | { t: 'voice'; mode: VoiceMode | 'off' }
+  | { t: 'rtc'; to: string; data: RtcSignal }
+  /** a voice message, in order, part i of n */
+  | { t: 'clipPart'; key: string; i: number; n: number; ms: number; peaks: string; data: string }
+  | { t: 'clipGet'; id: string };
 
 /** Host -> guest */
 export type HostMsg =
@@ -148,6 +177,9 @@ export type HostMsg =
   | { t: 'react'; from: string; emoji: string; id: number }
   /** a very good move: this player's android walks in and shows off */
   | { t: 'brag'; from: string; id: number }
+  | { t: 'rtc'; from: string; data: RtcSignal }
+  | { t: 'clipData'; id: string; i: number; n: number; data: string }
+  | { t: 'clipGone'; id: string }
   | { t: 'closed'; reason: string };
 
 export const MAX_PLAYERS = 10;

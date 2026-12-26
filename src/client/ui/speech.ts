@@ -1,5 +1,5 @@
 /** The androids' voice: the device's own speech, when it has one (browsers and desktop; not inside the Android app). */
-const KEY = 'tgos.voice';
+const KEY = 'tgos.speech';
 export const canSpeak = () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
 export const voiceOn = () => {
   try {

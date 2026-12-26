@@ -7,6 +7,7 @@
  */
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
 import type { ClientMsg, HostMsg, RoomSnapshot } from '../shared/types';
+import { fit } from './fit';
 import { RoomHost, newRoomCode, type SavedRoom } from './host';
 
 export type LinkStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
@@ -20,7 +21,11 @@ export interface LinkEvents {
   onReact?(from: string, emoji: string, id: number): void;
   /** a player's android shows off */
   onBrag?(from: string, id: number): void;
+  /** Voice: call set-up from another player, or the sound of a voice message. */
+  onVoice?(msg: VoiceMsg): void;
 }
+
+export type VoiceMsg = Extract<HostMsg, { t: 'rtc' | 'clipData' | 'clipGone' }>;
 
 export interface RoomLink {
   send(msg: ClientMsg): void;
@@ -41,7 +46,7 @@ const env = (import.meta as any).env ?? {};
  * replace the relay login at build time.
  */
 // Browsers slow down with more than a handful of servers, so keep the list short.
-const STUN: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.relay.metered.ca:80' }];
+export const STUN: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.relay.metered.ca:80' }];
 /**
  * The table's own relay (Metered, global.relay.metered.ca). It is only used when a
  * direct link fails, so its small free allowance goes a long way. Browsers need the
@@ -147,11 +152,12 @@ export function hostRoom(
         else if (msg.t === 'error') ev.onError(msg.key);
         else if (msg.t === 'react') ev.onReact?.(msg.from, msg.emoji, msg.id);
         else if (msg.t === 'brag') ev.onBrag?.(msg.from, msg.id);
+        else if (msg.t === 'rtc' || msg.t === 'clipData' || msg.t === 'clipGone') ev.onVoice?.(msg);
       });
       return;
     }
     const c = conns.get(playerId);
-    if (c?.open) c.send(msg);
+    if (c?.open) c.send(fit(msg));
   };
 
   const host = new RoomHost(opts.restore ?? { code, gameId: opts.gameId, hostName: opts.name, avatar: opts.avatar }, deliver);
@@ -192,7 +198,7 @@ export function hostRoom(
           if (old && old !== conn) old.close();
           conns.set(playerId, conn);
           conn.send({ t: 'welcome', playerId, token: res.token } satisfies HostMsg);
-          conn.send({ t: 'snapshot', snap: host.snapshotFor(playerId) } satisfies HostMsg);
+          conn.send(fit({ t: 'snapshot', snap: host.snapshotFor(playerId) }));
           return;
         }
         host.handle(playerId, msg);
@@ -338,6 +344,11 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string }, 
           break;
         case 'brag':
           ev.onBrag?.(msg.from, msg.id);
+          break;
+        case 'rtc':
+        case 'clipData':
+        case 'clipGone':
+          ev.onVoice?.(msg);
           break;
         case 'error':
           if (!everOpen) finish(msg.key);

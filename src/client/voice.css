@@ -1,0 +1,75 @@
+/* Voice at the table: microphone button, voice chat card, who is speaking, voice messages. */
+.voice-dock { position: relative; width: 38px; padding: 0; justify-content: center; display: inline-flex; align-items: center; min-height: 36px; color: var(--gold-hi); }
+.voice-fab {
+  position: fixed; right: calc(max(16px, env(safe-area-inset-right)) + 68px); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40;
+  width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--gold); cursor: pointer; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--gold-hi); box-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 4px rgba(11,10,8,.6); transition: transform .2s ease, opacity .2s ease;
+}
+.voice-fab:hover { transform: scale(1.06); }
+.voice-fab.is-hidden { opacity: 0; pointer-events: none; }
+.voice-dock.is-on, .voice-fab.is-on { background: #1f6b46; border-color: #4fc48a; color: #fff; }
+.voice-dock.is-muted, .voice-fab.is-muted, .voice-dock.is-listen, .voice-fab.is-listen { background: #4a211d; border-color: #b4574b; color: #ffd9d2; }
+.voice-dock.is-loud, .voice-fab.is-loud { box-shadow: 0 0 0 3px rgba(79,196,138,.5); }
+.voice-count { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--ok); color: #06170e; font-size: .66rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg); }
+.voice-fab .voice-count { top: -3px; right: -3px; min-width: 22px; height: 22px; font-size: .75rem; }
+@media (max-width: 640px) {
+  /* Nobody is talking: the way in is at the top of the chat, and the bar keeps its room. */
+  .voice-dock.is-idle { display: none; }
+}
+@media (max-width: 480px) {
+  .voice-dock { width: 34px; }
+  .topbar-game:has(.voice-dock:not(.is-idle)) .lang { display: none; }
+}
+
+.voice-card { padding: 10px 12px; border-bottom: 1px solid var(--line-2); background: rgba(201,162,39,.05); }
+.voice-card.is-in { background: rgba(79,196,138,.07); }
+.voice-row { display: flex; align-items: center; gap: 10px; }
+.voice-intro { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.voice-intro b { font-size: .95rem; }
+.voice-intro span { font-size: .82rem; color: var(--muted); }
+.voice-people { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 7px; }
+.voice-person { position: relative; border: 0; background: none; padding: 0; border-radius: 50%; cursor: pointer; display: block; line-height: 0; transition: box-shadow .12s ease; }
+.voice-person:disabled { cursor: default; }
+.voice-person.is-speaking { box-shadow: 0 0 0 2px #14110c, 0 0 0 5px var(--ok); }
+.voice-person.is-linking .avatar { opacity: .5; animation: voiceLink 1.2s ease-in-out infinite; }
+.voice-person.is-blocked .avatar, .voice-person.is-silenced .avatar { opacity: .4; filter: grayscale(.7); }
+.voice-person i { position: absolute; right: -4px; bottom: -4px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .64rem; line-height: 1; background: #4a211d; color: #ffd9d2; box-shadow: 0 0 0 2px #14110c; }
+@keyframes voiceLink { 50% { opacity: .85; } }
+.voice-actions { display: flex; gap: 6px; flex: none; }
+.voice-actions .btn { min-height: 40px; min-width: 42px; justify-content: center; display: inline-flex; align-items: center; gap: 6px; }
+.voice-live { background: #1f6b46; border-color: #4fc48a; color: #fff; }
+.voice-leave { background: #7a2c24; border: 1px solid #b4574b; color: #fff; }
+.voice-note { margin: 8px 0 0; font-size: .82rem; line-height: 1.35; color: var(--muted); }
+.voice-note.is-error { color: #ffc3b8; }
+
+.speaking-now { position: fixed; z-index: 65; top: calc(max(8px, env(safe-area-inset-top)) + 50px); left: 0; right: 0; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+.speaking-now > span { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: rgba(11,10,8,.86); border: 1px solid rgba(79,196,138,.55); animation: rise .15s ease; }
+.voice-bars { display: flex; align-items: center; gap: 2px; height: 12px; }
+.voice-bars b { width: 3px; height: 100%; border-radius: 2px; background: var(--ok); transform: scaleY(.35); animation: voiceBar .7s ease-in-out infinite; }
+.voice-bars b:nth-child(2) { animation-delay: .18s; }
+.voice-bars b:nth-child(3) { animation-delay: .36s; }
+@keyframes voiceBar { 50% { transform: scaleY(1); } }
+
+.bubble.is-clip { padding: 6px 12px 6px 6px; }
+.clip { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; cursor: pointer; }
+.clip-ico { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--gold-grad); color: #1a1405; }
+.clip-wait { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(26,20,5,.3); border-top-color: #1a1405; animation: spin .8s linear infinite; }
+.clip-bars { display: flex; align-items: center; gap: 2px; height: 28px; }
+.clip-bars i { width: 3px; border-radius: 2px; background: rgba(243,239,230,.4); }
+.clip-bars i.is-played { background: var(--gold-hi); }
+.clip-time { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.clip-gone { color: var(--muted); font-style: italic; font-size: .88rem; }
+
+.recorder .rec-box { flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line-2); }
+.recorder .rec-box.is-on { border-color: #b4574b; }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #6b6354; flex: none; }
+.is-on .rec-dot { background: #e0463a; animation: voiceLink 1s ease-in-out infinite; }
+.rec-bars { flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: space-between; gap: 2px; overflow: hidden; }
+.rec-bars i { width: 3px; border-radius: 2px; background: var(--gold-hi); transition: height .1s linear; }
+.rec-text { flex: 1; min-width: 0; font-size: .9rem; }
+.send[hidden] { display: none; }
+
+/* The chat's title and close button stay below the game's top bar, and its button is as tall as its neighbours. */
+@media (min-width: 641px) { .game ~ .chat { top: calc(max(8px, env(safe-area-inset-top)) + 45px); } }
+.chat-dock { display: inline-flex; align-items: center; min-height: 36px; }
+.react-btn { flex: 0 1 40px; min-width: 0; padding: 0; }

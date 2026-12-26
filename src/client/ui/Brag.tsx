@@ -3,7 +3,7 @@ import type { Brag } from '../three/avatars/brag';
 import { avatarDef } from '../../shared/avatars';
 import { useI18n } from '../i18n';
 import { portrait } from './portraits';
-import { canSpeak, setVoice, speak, voiceOn } from './voice';
+import { canSpeak, setVoice, speak, voiceOn } from './speech';
 import '../avatars.css';
 
 const load = () => import('../three/avatars/brag');
@@ -104,7 +104,7 @@ export function BragShow({ item, onDone, canHide }: { item: BragItem; onDone(): 
       </div>
       {canHide && (
         <div className="brag-tools">
-          <VoiceButton />
+          <SpeechButton />
           <button type="button" className="btn btn-ghost btn-small" onClick={onDone} aria-label={t('ava.close')} title={t('ava.close')} data-testid="brag-hide">
             ✕
           </button>
@@ -115,12 +115,12 @@ export function BragShow({ item, onDone, canHide }: { item: BragItem; onDone(): 
 }
 
 /** Turns the voice on and off. Shown only where the device can speak. */
-export function VoiceButton({ className = '' }: { className?: string }) {
+export function SpeechButton({ className = '' }: { className?: string }) {
   const { t } = useI18n();
   const [on, setOn] = useState(voiceOn);
   if (!canSpeak()) return null;
   return (
-    <button type="button" className={'btn btn-ghost btn-small ' + className} aria-label={t(on ? 'ava.mute' : 'ava.unmute')} title={t(on ? 'ava.mute' : 'ava.unmute')} onClick={() => (setVoice(!on), setOn(!on))} data-testid="voice">
+    <button type="button" className={'btn btn-ghost btn-small ' + className} aria-label={t(on ? 'ava.mute' : 'ava.unmute')} title={t(on ? 'ava.mute' : 'ava.unmute')} onClick={() => (setVoice(!on), setOn(!on))} data-testid="ava-speech">
       {on ? '🔊' : '🔇'} <span className="lbl-long">{t(on ? 'ava.voiceOn' : 'ava.voiceOff')}</span>
     </button>
   );

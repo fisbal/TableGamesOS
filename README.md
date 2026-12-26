@@ -26,6 +26,7 @@ Family games online: up to **10 players** around one table, from any phone, tabl
 - Tables with a 5-letter code and an invite link; up to 10 seats; host removes a player, picks options, starts and restarts.
 - Live play peer-to-peer (WebRTC). The host's device runs the table; guests reconnect by themselves after a drop or a reload, and a host who reloads gets the table back.
 - Table chat on every screen: messages, emoji picker, 8 quick reactions that float over the table, quick phrases that each player reads in their own language.
+- Voice: live talking around the table (mute, listen only, who is speaking), and voice messages in the chat, up to 30 seconds.
 - French / English everywhere, chosen from the device language and switchable at any time.
 - Installable (web app manifest); Android, Windows and Mac apps are built by the hub factory.
 
@@ -35,6 +36,7 @@ Family games online: up to **10 players** around one table, from any phone, tabl
 | Game rules (pure, server-free, unit-tested) | `src/games/<id>/logic.ts` implements `GameModule` (`src/shared/types.ts`) |
 | Room authority (join, reconnect, options, chat, turn order) | `src/net/host.ts` (`RoomHost`, runs in the host's browser) |
 | Transport | `src/net/peer.ts` (PeerJS data channels; free PeerJS signalling + STUN/TURN) |
+| Voice | `src/client/voice/`: `live.ts` (direct links between players, never through the relay), `clips.ts` (voice messages, sent through the table); sound format in `src/shared/sound.ts` |
 | One-player games (no connection, unfinished games kept) | `src/net/solo.ts`; shared card table, records and tools in `src/client/games/solo/` |
 | Screens | `src/client/` (React): Home, Lobby, Game, Chat |
 | Strings | `src/client/i18n/{en,fr}.ts` and each game's `strings.ts` |

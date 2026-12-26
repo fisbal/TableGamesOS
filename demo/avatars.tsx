@@ -8,7 +8,7 @@ import '../src/client/solo.css';
 import './demo.css';
 import { I18nProvider, useI18n } from '../src/client/i18n';
 import { AvatarPicker } from '../src/client/ui/AvatarPicker';
-import { BragShow, preloadBrag, VoiceButton, type BragItem } from '../src/client/ui/Brag';
+import { BragShow, preloadBrag, SpeechButton, type BragItem } from '../src/client/ui/Brag';
 import { LangSwitch } from '../src/client/ui/LangSwitch';
 import { portrait } from '../src/client/ui/portraits';
 import { avatarDef } from '../src/shared/avatars';
@@ -31,7 +31,7 @@ function Demo() {
       <header>
         <div className="demo-tools">
           <LangSwitch />
-          <VoiceButton />
+          <SpeechButton />
         </div>
         <h1>{t('ava.title')}</h1>
         <p>{fr ? 'Touchez un androïde : il entre, parade et repart en courant.' : 'Tap an android: it walks in, shows off and runs back.'}</p>

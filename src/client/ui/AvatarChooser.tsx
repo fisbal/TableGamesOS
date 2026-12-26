@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { avatarDef } from '../../shared/avatars';
 import { useI18n } from '../i18n';
 import { AvatarPicker } from './AvatarPicker';
-import { BragShow, preloadBrag, VoiceButton } from './Brag';
+import { BragShow, preloadBrag, SpeechButton } from './Brag';
 import { portrait } from './portraits';
 
 /** The android on the home page, or around `children` (your seat in the lobby), and the window to choose another one. */
@@ -52,7 +52,7 @@ function Chooser({ value, name, onPick, onClose }: { value: string; name: string
             <AvatarPicker value={value} onPick={onPick} />
           </div>
           <div className="ava-foot">
-            <VoiceButton />
+            <SpeechButton />
             <button className="btn btn-ghost" onClick={() => setShow((n) => n + 1)} data-testid="avatar-try">
               ▶ {t('ava.try')}
             </button>

@@ -33,3 +33,7 @@
   After a very good move the player's android shows off (`src/client/ui/Brag.tsx`): a new game needs its rule in `src/games/brag.ts`, using only
   what the whole table sees. The same figure stands on the podium and leaves the table in Trento. The host spaces the shows out (`BRAG_GAP_MS`). Preview page: `PAGE=avatars npx vite build -c demo/vite.config.ts`;
   `demo/film.html` and `demo/stand.html` show the brag and the podium picture by picture. Live check: `scripts/check-avatars.mjs`.
+- Voice (`src/client/voice/`, `src/client/ui/Voice.tsx`): live talking uses direct links only, never the TURN relay (500 MB a month, needed for
+  joining); players out of reach use voice messages, which go through the host and are only downloaded on play. A message to a guest must stay
+  under 16 KB (`src/net/fit.ts`), or PeerJS drops it. Test switch: localStorage `tgos.voice` = "blocked". Live check: `scripts/check-voice.mjs`.
+  The Android app needs `android.microphone` in the hub's `apps.json`.

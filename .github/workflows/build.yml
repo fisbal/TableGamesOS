@@ -63,6 +63,8 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/level timeout 180 node scripts/check-level.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/vote timeout 180 node scripts/check-vote.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en GAME=surpass SHOTS=screens/vote timeout 180 node scripts/check-vote.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/voice timeout 180 node scripts/check-voice.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en GAME=surpass SHOTS=screens/voice timeout 180 node scripts/check-voice.mjs
       - name: Play (boards)
         if: matrix.part == 'boards'
         run: |
