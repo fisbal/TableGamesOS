@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { chessPiece, draughtsPiece } from '../pieces';
+import { horseBody } from '../race/horse';
 import { canvas, clamp, DISPLAY, drawLaurel, enamel, metal, starShape, texture, type Metal } from './kit';
 
 interface Style {
@@ -25,6 +26,7 @@ const STYLES: Record<string, Style> = {
   finalo: { bowl: CLASSIC, handle: 'wing', accent: '#6b4fd6' },
   trento: { bowl: URN, handle: 'wing', accent: '#b3261a' },
   gribouille: { bowl: CLASSIC, handle: 'scroll', accent: '#1f7fb8' },
+  chevaux: { bowl: WIDE, handle: 'scroll', accent: '#8a3b12' },
   cascade: { bowl: TALL, handle: 'wing', accent: '#17946a' },
   greedy: { bowl: WIDE, handle: 'ring', accent: '#c0402c' },
   lettra: { bowl: CLASSIC, handle: 'ear', accent: '#7a4a20' },
@@ -257,6 +259,17 @@ const TOPPERS: Record<string, Topper> = {
     });
     for (let k = 0; k < 4; k++) g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.slice(k * 10, k * 10 + 11)), 40, 0.0055, 10), enamel(cols[k]!, { roughness: 0.15 })));
     g.add(lathe([[0.02, 0], [0.055, 0], [0.057, 0.012], [0.03, 0.026], [0.02, 0.045], [0, 0.047]], gold));
+    return g;
+  },
+  // one of the little horses, in gold
+  chevaux(gold, accent) {
+    const g = new THREE.Group();
+    const h = mesh(horseBody(), gold);
+    h.userData.keep = true; // its shape is shared
+    h.scale.setScalar(0.225);
+    h.rotation.y = -0.35;
+    g.add(at(h, 0.004, 0.03, 0));
+    g.add(lathe([[0.02, 0], [0.074, 0], [0.078, 0.01], [0.072, 0.022], [0.06, 0.03], [0, 0.031]], enamel(accent)));
     return g;
   },
   // cards going up in order
