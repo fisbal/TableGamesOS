@@ -475,6 +475,8 @@ button { font: inherit; color: inherit; }
 .die-md { --s: 56px; }
 .die-lg { --s: clamp(60px, 17vw, 84px); }
 .die.is-clickable { cursor: pointer; }
+/* only the place of the die can be touched: not its shadow, its rays, or itself in the air over a neighbour */
+.die > *, .die::before, .die::after { pointer-events: none; }
 /* the shadow on the table, with the light that comes through the die */
 .die::before { content: ''; position: absolute; left: -6%; right: -8%; bottom: -17%; height: 46%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 34%, transparent), transparent), radial-gradient(closest-side, rgba(0,0,0,.72), transparent); transition: opacity .2s, transform .2s; }
 .die-toss, .die-still, .die-roll { position: absolute; display: block; }
