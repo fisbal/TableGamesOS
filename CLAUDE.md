@@ -26,6 +26,10 @@
   Points are also won (Martin, 2026-12-26: `GAIN` in `logic.ts`), and each new kind of dice before gold brings a surprise gift (points, second throw, ice). Hits count double from
   round 6 and triple from round 10 (`FURY`) so that games still end. After a change of numbers: `node --import tsx scripts/sim-trento.mjs` (length, fairness, 2 to 10 players).
   Whatever the table shows after a move must be counted in `SHOW_MS`, or the robots play over it.
+- Petits Chevaux (`src/games/chevaux`, `src/client/three/race/`): own 3D board, square with four arms (56 squares) up to 4 players, round with one arm per player
+  from 5 to 10. `layout.ts` places everything, `horse.ts` sculpts the horse from code (also on the cup and the cover: `scripts/make-race-cover.mjs`). Big tables have shelters and
+  fewer horses, or a 10-player game lasts hours: after a change of rules run `node --import tsx scripts/sim-chevaux.mjs` (N=, GAMES=). What the table shows is timed by the `*_MS` constants in `logic.ts`,
+  which the robots wait for. The board alone on the dev server: `/demo/race.html?n=10&h=2`. Live check: `scripts/check-chevaux.mjs` (ONLY=pc|phone|small|tablet).
 - Winners' show (`src/client/three/podium/`, `src/client/ui/Podium.tsx`): 3D podium at the end of every game. A new game needs its cup
   (`STYLES` + `TOPPERS` in `trophy.ts`), its words (`trophy.<id>`, `cheer.<id>` in `src/client/i18n/podium.ts`) and points the ranking can
   read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`). Robot = X Bot (mixamo.com, via the three.js examples), as in GPS OS.

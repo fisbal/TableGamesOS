@@ -48,6 +48,9 @@ describe('robots', () => {
   it.each([1, 4, 9])('Trento with %i robots finishes', (n) => {
     expect(playWithBots('trento', n).room.status).toBe('ended');
   });
+  it.each([1, 4, 9])('Petits Chevaux with %i robots finishes', (n) => {
+    expect(playWithBots('chevaux', n).room.status).toBe('ended');
+  });
   it.each([1, 4, 9])('Loto with %i robots finishes (all ways to draw)', (n) => {
     for (const pace of ['normal', 'turn']) expect(playWithBots('loto', n, { pace, rounds: 3, cards: 3 }).room.status).toBe('ended');
   });
