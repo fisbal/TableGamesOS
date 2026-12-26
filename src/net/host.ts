@@ -4,7 +4,7 @@
  * tests wire it to plain functions. Game rules live in GameModule (pure).
  */
 import type { ChatMsg, ClientMsg, HostMsg, PublicPlayer, RoomSnapshot, RoomStatus, Rng, VoteView } from '../shared/types';
-import { MAX_PLAYERS } from '../shared/types';
+import { CLIP_MAX_MS, CLIP_PART, CLIP_PARTS, MAX_PLAYERS } from '../shared/types';
 import { GAMES } from '../games/registry';
 
 export interface HostPlayer extends PublicPlayer {
@@ -44,6 +44,9 @@ export const STALL_MS = 90_000;
 export const PHRASES = ['gg', 'wellPlayed', 'yourTurn', 'hurry', 'oops', 'thanks', 'again', 'hello'];
 export const REACTIONS = ['👏', '😂', '😮', '😅', '❤️', '🎉', '😡', '🤞'];
 const CHAT_KEEP = 80;
+/** Voice messages stay in the host's memory only, the newest ones. */
+export const CLIPS_KEEP = 20;
+const VOICE_NEWS_MS = 120_000;
 export const BOT_NAMES = ['Ada', 'Max', 'Lili', 'Hugo', 'Zoé', 'Léo', 'Nina', 'Oscar', 'Mia'];
 export const BOT_PREFIX = '🤖 ';
 
@@ -100,7 +103,10 @@ export class RoomHost {
     this.rng = rng;
     if ('players' in init) {
       this.room = init;
-      for (const p of this.room.players) p.connected = p.id === this.room.hostId || !!p.bot;
+      for (const p of this.room.players) {
+        p.connected = p.id === this.room.hostId || !!p.bot;
+        delete p.voice;
+      }
     } else {
       const game = GAMES[init.gameId];
       if (!game) throw new Error('unknown game');
@@ -140,6 +146,7 @@ export class RoomHost {
     const known = token ? r.players.find((p) => p.token === token) : undefined;
     if (known) {
       known.connected = true;
+      delete known.voice; // a new connection joins the voice chat again by itself
       const n = cleanName(name);
       if (n) known.name = n;
       this.changed();
@@ -152,6 +159,7 @@ export class RoomHost {
       const seat = r.players.find((p) => !p.bot && !p.isHost && !p.connected && cleanName(p.name).toLowerCase() === n);
       if (!seat) return { ok: false, error: 'err.inProgress' };
       seat.connected = true;
+      delete seat.voice;
       this.sys('chat.back', { name: seat.name });
       this.changed();
       return { ok: true, playerId: seat.id, token: seat.token };
@@ -174,6 +182,8 @@ export class RoomHost {
     const p = this.room.players.find((x) => x.id === playerId);
     if (p && p.connected) {
       p.connected = false;
+      delete p.voice;
+      this.uploads.delete(playerId);
       this.changed();
     }
   }
@@ -316,11 +326,39 @@ export class RoomHost {
         for (const p of r.players) if (p.connected) this.send(p.id, { t: 'react', from: playerId, emoji: msg.emoji, id });
         return;
       }
+      case 'voice': {
+        if (this.game.solo) return;
+        const mode = msg.mode === 'on' || msg.mode === 'muted' || msg.mode === 'listen' ? msg.mode : undefined;
+        if (me.voice === mode) return;
+        const quiet = !r.players.some((p) => p.voice);
+        if (mode) me.voice = mode;
+        else delete me.voice;
+        if (quiet && mode && mode !== 'listen' && this.now() - this.voiceNews > VOICE_NEWS_MS) {
+          this.voiceNews = this.now();
+          this.sys('chat.voiceOn', { name: me.name });
+        }
+        return this.changed();
+      }
+      case 'rtc': {
+        const to = r.players.find((p) => p.id === msg.to);
+        if (!me.voice || !to?.voice || !to.connected || to === me) return;
+        if (!msg.data || JSON.stringify(msg.data).length > 14_000) return;
+        return this.send(to.id, { t: 'rtc', from: playerId, data: msg.data });
+      }
+      case 'clipPart':
+        return this.takeClip(playerId, msg, err);
+      case 'clipGet': {
+        const clip = this.clips.get(msg.id);
+        if (!clip) return this.send(playerId, { t: 'clipGone', id: String(msg.id) });
+        clip.forEach((data, i) => this.send(playerId, { t: 'clipData', id: msg.id, i, n: clip.length, data }));
+        return;
+      }
       case 'leave': {
         if (isHost) return; // host closes the room from its own page
         if (r.status === 'playing') {
           // Keep the seat and the cards: the player can come back with the table code.
           me.connected = false;
+          delete me.voice;
           this.sys('chat.away', { name: me.name });
           this.changed();
           return;
@@ -431,6 +469,39 @@ export class RoomHost {
 
   private reactSeq = 0;
 
+  /* ------------------------------------------------- voice */
+
+  private voiceNews = -VOICE_NEWS_MS;
+  private clips = new Map<string, string[]>();
+  private uploads = new Map<string, { key: string; n: number; parts: string[] }>();
+
+  /** Collects one voice message, then posts it as a chat line. The sound stays here until someone presses play. */
+  private takeClip(playerId: string, m: Extract<ClientMsg, { t: 'clipPart' }>, err: (key: string) => void) {
+    if (this.game.solo) return;
+    if (m.i === 0) {
+      this.uploads.delete(playerId);
+      if (!this.allowChat(playerId)) return err('err.slowDown');
+      if (!(Number.isInteger(m.n) && m.n >= 1 && m.n <= CLIP_PARTS)) return;
+      this.uploads.set(playerId, { key: m.key, n: m.n, parts: [] });
+    }
+    const up = this.uploads.get(playerId);
+    if (!up || up.key !== m.key) return;
+    if (m.i !== up.parts.length || typeof m.data !== 'string' || m.data.length > CLIP_PART || !/^[A-Za-z0-9+/=]+$/.test(m.data)) {
+      this.uploads.delete(playerId);
+      return;
+    }
+    up.parts.push(m.data);
+    if (up.parts.length < up.n) return;
+    this.uploads.delete(playerId);
+    const id = rid(8);
+    this.clips.set(id, up.parts);
+    while (this.clips.size > CLIPS_KEEP) this.clips.delete(this.clips.keys().next().value!);
+    const ms = Math.round(Math.min(CLIP_MAX_MS, Math.max(0, Number(m.ms) || 0)));
+    const peaks = String(m.peaks ?? '').replace(/\D/g, '').slice(0, 40);
+    // The text is what a device with an older version shows.
+    this.post({ from: playerId, text: `🎤 ${Math.max(1, Math.round(ms / 1000))} s`, clip: { id, ms, peaks } });
+  }
+
   /** At most 6 chat lines or reactions per player every 5 seconds. */
   private allowChat(playerId: string) {
     const t = this.now();
@@ -475,6 +546,7 @@ export class RoomHost {
       vote: this.voteFor(playerId),
       waited: Object.fromEntries([...this.waitingSince].map(([id, since]) => [id, this.now() - since])),
       stallMs: this.stallMs,
+      voice: !this.game.solo,
       former: running ? (r.former ?? []).map(({ token, ...p }) => p) : [],
     };
   }
