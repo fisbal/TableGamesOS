@@ -39,5 +39,5 @@
   The Android app needs `android.microphone` in the hub's `apps.json`.
 - Dice (Trento, Greedy): one component, `src/client/ui/Die.tsx`, with pictures ray traced by `scripts/render-dice.py` (Blender; run it again after a
   change of look). They change during a game when a player plays well (`src/shared/dice.ts`): white, coloured, ice, fire, light, gold. Every game
-  starts at white, so nobody has a head start. Gold can bring one more die (both games) or a block (Trento, when two players have gold).
+  starts at white, so nobody has a head start. Gold can bring one more die (both games) or a block (Trento, when two players have gold): play then waits in phase `block` for its holder to answer.
   Pace and fairness: `node --import tsx scripts/sim-dice.mjs`. All looks side by side: `/demo/dice.html` on the dev server.

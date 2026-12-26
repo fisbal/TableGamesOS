@@ -153,7 +153,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           flash('war', 180);
           tell(t('trento.say.charge', { name: name(e.by), n: e.face }), 'war');
         });
-      if (e.k === 'charge' && e.extra) {
+      if (e.k === 'extra') {
         end += 1000;
         later(end, () => {
           fountain(boxOf(tray), TIER_SPARKS[5]!, 60);
@@ -165,6 +165,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         end += e.k === 'guard' || e.die ? 1000 : 150;
         later(end, () => {
           wave(boxOf(seat(e.who)), '#ffd75a', 2, 0);
+          slam('🛡️', boxOf(seat(e.who)), '#c9962a');
+          if (e.k === 'block') shake(el, 0.9);
           burst(boxOf(seat(e.who)), TIER_SPARKS[5]!, 50, 1.4);
           tell(t('trento.say.' + e.k + (e.k === 'block' && e.die ? 'Die' : ''), { name: name(e.who) }), 'gold');
         });
@@ -244,7 +246,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const strike = v.shown?.kind === 'strike' ? v.shown : null;
   /** the last die of a total is still in the air: do not give the result away */
   const lastDie = rolling && v.shown?.kind === 'sum';
-  const war = !lastDie && (v.phase === 'attack' || (busy && !!strike));
+  const war = !lastDie && (v.phase === 'attack' || v.phase === 'block' || (busy && !!strike));
   /** a finished throw stays on the table until the next one */
   const table = v.phase === 'pick' ? v.roll : (v.shown?.dice ?? []);
   const asleep = !busy && v.phase === 'start' && !!v.shown;
@@ -257,10 +259,16 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const canHit = new Set(choosing ? v.targets : []);
   const face = v.attack?.face ?? strike?.face ?? 0;
   const foe = v.attack?.who ?? null;
+  const ask = v.phase === 'block' && !busy ? v.ask! : null;
+  const myBlock = ask?.who === you && !over;
   const isBot = !!snap.players.find((p) => p.id === v.turnId)?.bot;
 
   const status = over || lastDie
     ? ' '
+    : ask
+      ? myBlock
+        ? t(ask.what === 'hit' ? 'trento.askHit' : 'trento.askDie', { name: name(v.turnId), n: ask.hits * face })
+        : t('trento.askThem', { name: name(ask.who) })
     : busy && strike && v.phase !== 'attack'
       ? t('trento.striking', { name: name(strike.by), n: strike.face })
       : busy && v.phase === 'start'
@@ -281,7 +289,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       <Tag
         key={p.id}
         {...(can ? { type: 'button' as const, onClick: () => act({ t: 'strike', who: p.id }), 'data-testid': 'tr-target' } : {})}
-        className={'tr-seat' + (v.turnId === p.id && !over && !busy ? ' is-active' : '') + (can ? ' is-target' : '') + (foe === p.id && war ? ' is-foe' : '') + (gone ? ' is-out' : '') + (big ? ' is-me' : '')}
+        className={'tr-seat' + ((ask ? ask.who : v.turnId) === p.id && !over && !busy ? ' is-active' : '') + (can ? ' is-target' : '') + (foe === p.id && war ? ' is-foe' : '') + (gone ? ' is-out' : '') + (big ? ' is-me' : '')}
         data-seat={p.id}
       >
         <Shield points={points.get(p.id) ?? p.points} max={v.rules.start} color={color(p.id)} out={gone} />
@@ -353,7 +361,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       </div>
 
       {me && (
-        <div className={'tr-me' + (mine && !busy ? ' is-mine' : '')}>
+        <div className={'tr-me' + ((mine && !busy && !ask) || myBlock ? ' is-mine' : '')}>
           {seatOf(me, true)}
           <div className="tr-actions">
             {mine && !busy && v.phase === 'start' && (
@@ -375,6 +383,16 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
               <button className="btn btn-big tr-attack" onClick={() => act({ t: 'strike' })} data-testid="tr-strike">
                 ⚔️ {t(v.attack!.hits ? 'trento.again' : 'trento.attack', { n: v.attack!.dice, name: name(foe) })}
               </button>
+            )}
+            {myBlock && (
+              <>
+                <button className="btn btn-gold btn-big" onClick={() => act({ t: 'block', use: true })} data-testid="tr-block">
+                  🛡️ {t('trento.blockUse')}
+                </button>
+                <button className="btn btn-ghost" onClick={() => act({ t: 'block', use: false })} data-testid="tr-noblock">
+                  {t('trento.blockKeep')}
+                </button>
+              </>
             )}
             {choosing && <p className="tr-aim">{t('trento.aim')}</p>}
             {!mine && !over && me.out > 0 && !busy && <p className="tr-aim">{t('trento.watch')}</p>}

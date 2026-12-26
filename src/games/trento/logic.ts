@@ -30,7 +30,7 @@ export interface TPlayer {
   points: number;
   /** good moves so far (missing in tables saved by older versions) */
   stars?: number;
-  /** a block in hand: it stops the next attack that hits, or somebody else's extra die, whichever comes first */
+  /** a block in hand: once, it stops an attack that hits or somebody else's extra die. Its holder is asked each time. */
   block?: boolean;
   /** 0 = still playing; otherwise 1 for the first one out, 2 for the second… */
   out: number;
@@ -41,7 +41,8 @@ export type Ev =
   | { k: 'roll'; by: string }
   | { k: 'under'; by: string; total: number; lost: number }
   | { k: 'even'; by: string }
-  | { k: 'charge'; by: string; total: number; face: number; extra?: boolean }
+  | { k: 'charge'; by: string; total: number; face: number }
+  | { k: 'extra'; by: string }
   | { k: 'strike'; by: string; who: string; face: number; hits: number; dealt: number }
   | { k: 'guard'; who: string }
   | { k: 'block'; who: string; by: string; die?: boolean }
@@ -56,11 +57,14 @@ export interface TState {
   /** index of the first player: a round ends when play comes back there */
   first: number;
   round: number;
-  phase: 'start' | 'pick' | 'attack';
+  /** 'block' = play waits for somebody who can block */
+  phase: 'start' | 'pick' | 'attack' | 'block';
   /** dice rolled and still to choose from */
   roll: number[];
   kept: number[];
   attack: { face: number; who: string | null; dice: number; dealt: number; hits: number } | null;
+  /** who is asked to block, and what: an extra die, or hits that have not landed yet */
+  ask?: { who: string; what: 'die' | 'hit'; hits: number } | null;
   /** the dice last thrown by a turn that is over, or by the attack under way */
   shown: { by: string; dice: number[]; kind: 'sum' | 'strike'; face: number } | null;
   winner: string[] | null;
@@ -69,7 +73,7 @@ export interface TState {
   rollId: number;
   ev: Ev[];
 }
-export type TAction = { t: 'roll'; keep?: number[] } | { t: 'strike'; who?: string };
+export type TAction = { t: 'roll'; keep?: number[] } | { t: 'strike'; who?: string } | { t: 'block'; use: boolean };
 export type TView = TState & {
   turnId: string;
   /** players who can be attacked now */
@@ -88,7 +92,7 @@ export const sum = (d: number[]) => d.reduce((a, b) => a + b, 0);
 const alive = (s: TState) => s.players.filter((p) => !p.out);
 
 function clone(s: TState): TState {
-  return { ...s, players: s.players.map((p) => ({ ...p })), roll: s.roll.slice(), kept: s.kept.slice(), attack: s.attack && { ...s.attack }, ev: [] };
+  return { ...s, players: s.players.map((p) => ({ ...p })), roll: s.roll.slice(), kept: s.kept.slice(), attack: s.attack && { ...s.attack }, ask: s.ask && { ...s.ask }, ev: [] };
 }
 
 export function rulesFrom(o: Record<string, string | number>): Rules {
@@ -141,6 +145,7 @@ function lastOne(s: TState): boolean {
   s.winner = left.map((p) => p.id);
   s.phase = 'start';
   s.attack = null;
+  s.ask = null;
   s.roll = [];
   s.kept = [];
   return true;
@@ -151,6 +156,7 @@ function nextTurn(s: TState) {
   s.roll = [];
   s.kept = [];
   s.attack = null;
+  s.ask = null;
   if (lastOne(s)) return;
   do {
     s.turn = (s.turn + 1) % s.players.length;
@@ -161,6 +167,41 @@ function nextTurn(s: TState) {
     const best = Math.max(...alive(s).map((p) => p.points));
     s.winner = alive(s).filter((p) => p.points === best).map((p) => p.id);
   }
+}
+
+/** An extra die has come: everybody with a block may stop it, one after the other from the player after `from`. */
+function askDie(s: TState, from: number) {
+  const n = s.players.length;
+  for (let k = (from - s.turn + n) % n + 1; k < n; k++) {
+    const p = s.players[(s.turn + k) % n]!;
+    if (p.out || !p.block) continue;
+    s.phase = 'block';
+    s.ask = { who: p.id, what: 'die', hits: 0 };
+    return;
+  }
+  s.phase = 'attack';
+  s.ask = null;
+  s.attack!.dice++;
+  s.ev.push({ k: 'extra', by: s.players[s.turn]!.id });
+}
+
+/** The hits of the last throw reach the target. */
+function land(s: TState, hits: number) {
+  const me = s.players[s.turn]!;
+  const a = s.attack!;
+  const foe = s.players.find((p) => p.id === a.who)!;
+  const dealt = Math.min(foe.points, hits * a.face);
+  s.phase = 'attack';
+  s.ask = null;
+  foe.points -= dealt;
+  a.dealt += dealt;
+  a.hits += hits;
+  a.dice -= hits;
+  if (a.dice === 0) a.dice = DICE;
+  s.ev.push({ k: 'strike', by: me.id, who: foe.id, face: a.face, hits, dealt });
+  earn(s, me, hits + (foe.points ? 0 : 3));
+  if (!foe.points) knockOut(s, foe, me.id);
+  if (!hits || !foe.points) nextTurn(s);
 }
 
 /** All six dice are kept: lose points, stay safe, or attack. */
@@ -176,20 +217,15 @@ function settle(s: TState, rng: Rng) {
     const golden = (p: TPlayer) => tierOf(p.stars, STEPS) === GOLD_TIER;
     const lucky = golden(me) && rng() < LUCK;
     const guard = lucky && !me.block && alive(s).filter(golden).length > 1 && rng() < 0.5;
-    const stopper = lucky && !guard ? alive(s).find((p) => p !== me && p.block) : undefined;
-    const extra = lucky && !guard && !stopper;
-    s.attack = { face, who: null, dice: DICE + +extra, dealt: 0, hits: 0 };
+    s.attack = { face, who: null, dice: DICE, dealt: 0, hits: 0 };
     autoAim(s);
-    s.ev.push({ k: 'charge', by: me.id, total, face, ...(extra && { extra }) });
-    if (stopper) {
-      stopper.block = false;
-      s.ev.push({ k: 'block', who: stopper.id, by: me.id, die: true });
-    }
+    s.ev.push({ k: 'charge', by: me.id, total, face });
     if (guard) {
       me.block = true;
       s.ev.push({ k: 'guard', who: me.id });
     }
     earn(s, me, 1);
+    if (lucky && !guard) askDie(s, s.turn);
     return;
   }
   if (total === GOAL) {
@@ -205,12 +241,38 @@ function settle(s: TState, rng: Rng) {
   nextTurn(s);
 }
 
+/** The holder of a block uses it, or keeps it for later. */
+function answer(state: TState, playerId: string, action: TAction): ReturnType<GameModule<TState, TAction, TView>['apply']> {
+  if (state.ask!.who !== playerId) return { ok: false, error: 'err.notYourTurn' };
+  if (action?.t !== 'block' || typeof action.use !== 'boolean') return { ok: false, error: 'err.badMove' };
+  const s = clone(state);
+  s.seq++;
+  const { what, hits } = s.ask!;
+  const i = s.players.findIndex((p) => p.id === playerId);
+  const by = s.players[s.turn]!.id;
+  if (!action.use) {
+    if (what === 'die') askDie(s, i);
+    else land(s, hits);
+    return { ok: true, state: s };
+  }
+  s.players[i]!.block = false;
+  s.ask = null;
+  if (what === 'die') {
+    s.phase = 'attack';
+    s.ev.push({ k: 'block', who: playerId, by, die: true });
+  } else {
+    s.ev.push({ k: 'strike', by, who: playerId, face: s.attack!.face, hits, dealt: 0 }, { k: 'block', who: playerId, by });
+    nextTurn(s);
+  }
+  return { ok: true, state: s };
+}
+
 export const trento: GameModule<TState, TAction, TView> = {
   id: 'trento',
   minPlayers: 2,
   maxPlayers: 10,
   // time to see the dice land and the hits arrive, and a player go
-  botMs: (s) => 1500 + (leaving(s) ? EXIT_MS : s.phase === 'pick' ? 0 : 500) + (s.ev.some((e) => ['dice', 'guard', 'block'].includes(e.k)) ? 1300 : 0),
+  botMs: (s) => 1500 + (leaving(s) ? EXIT_MS : s.phase === 'pick' ? 0 : 500) + (s.ev.some((e) => ['dice', 'guard', 'block', 'extra'].includes(e.k)) ? 1300 : 0),
   options: [
     robotLevel,
     {
@@ -268,6 +330,7 @@ export const trento: GameModule<TState, TAction, TView> = {
 
   apply(state, playerId, action, rng) {
     if (state.winner) return { ok: false, error: 'err.gameOver' };
+    if (state.phase === 'block') return answer(state, playerId, action);
     if (state.players[state.turn]?.id !== playerId) return { ok: false, error: 'err.notYourTurn' };
     const s = clone(state);
     const me = s.players[s.turn]!;
@@ -307,25 +370,13 @@ export const trento: GameModule<TState, TAction, TView> = {
       const foe = s.players.find((p) => p.id === who)!;
       const dice = throwDice(a.dice, rng);
       const hits = dice.filter((d) => d === a.face).length;
-      const blocked = !!hits && !!foe.block;
-      const dealt = blocked ? 0 : Math.min(foe.points, hits * a.face);
       s.rollId++;
       s.shown = { by: me.id, dice, kind: 'strike', face: a.face };
-      if (blocked) {
-        foe.block = false;
-        s.ev.push({ k: 'strike', by: me.id, who, face: a.face, hits, dealt }, { k: 'block', who, by: me.id });
-        nextTurn(s);
-        return { ok: true, state: s };
-      }
-      foe.points -= dealt;
-      a.dealt += dealt;
-      a.hits += hits;
-      a.dice -= hits;
-      if (a.dice === 0) a.dice = DICE;
-      s.ev.push({ k: 'strike', by: me.id, who, face: a.face, hits, dealt });
-      earn(s, me, hits + (foe.points ? 0 : 3));
-      if (!foe.points) knockOut(s, foe, me.id);
-      if (!hits || !foe.points) nextTurn(s);
+      // a block in hand: its holder sees the hits coming and decides
+      if (hits && foe.block) {
+        s.phase = 'block';
+        s.ask = { who, what: 'hit', hits };
+      } else land(s, hits);
       return { ok: true, state: s };
     }
     return { ok: false, error: 'err.badMove' };
@@ -344,7 +395,7 @@ export const trento: GameModule<TState, TAction, TView> = {
         : null,
     };
   },
-  activePlayers: (s) => (s.winner ? [] : [s.players[s.turn]!.id]),
+  activePlayers: (s) => (s.winner ? [] : [s.phase === 'block' ? s.ask!.who : s.players[s.turn]!.id]),
   result: (s) => (s.winner ? { winners: s.winner } : null),
   bot: (s, id, rng) => trentoBot(s, id, rng),
 
@@ -357,9 +408,13 @@ export const trento: GameModule<TState, TAction, TView> = {
     s.seq++;
     if (p.out) return s;
     knockOut(s, p, null);
+    p.block = false;
     if (i === s.turn || alive(s).length < 2) nextTurn(s);
+    else if (s.ask?.who === playerId && s.ask.what === 'die') askDie(s, i);
     else if (s.attack?.who === playerId) {
       // the target walked away: the attack goes on against somebody else
+      s.ask = null;
+      s.phase = 'attack';
       s.attack.who = null;
       autoAim(s);
     }
@@ -430,11 +485,23 @@ export function bestKeep(roll: number[], kept: number[], points: number, weight 
   return best;
 }
 
+/** Easy blocks on a whim, Medium keeps the block for a real blow, Hard for a deadly one or a big one. */
+function wantsBlock(s: TState, level: number, rng: Rng): boolean {
+  if (level === 1) return rng() < 0.5;
+  const me = s.players.find((p) => p.id === s.ask!.who)!;
+  const a = s.attack!;
+  // an extra die only matters to its target
+  if (s.ask!.what === 'die') return a.who === me.id && a.face >= 5 && level === 3 && me.points <= a.face;
+  const blow = s.ask!.hits * a.face;
+  return blow >= me.points || blow >= (level === 3 ? 6 : 4);
+}
+
 /** Easy settles too fast for middling dice, Medium keeps every 5 and 6, Hard knows the exact odds and whom to hit. */
 export function trentoBot(s: TState, playerId: string, rng: Rng): TAction | null {
   const me = s.players[s.turn];
-  if (!me || me.id !== playerId || s.winner) return null;
   const level = s.level ?? 2;
+  if (s.phase === 'block' && !s.winner) return s.ask!.who === playerId ? { t: 'block', use: wantsBlock(s, level, rng) } : null;
+  if (!me || me.id !== playerId || s.winner) return null;
   if (s.phase === 'attack') {
     const list = targets(s).map((id) => s.players.find((p) => p.id === id)!);
     if (s.attack!.who) return { t: 'strike' };
