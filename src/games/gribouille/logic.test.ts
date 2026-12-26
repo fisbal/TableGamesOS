@@ -216,6 +216,29 @@ describe('at a real table', () => {
     expect(s().past).toHaveLength(3);
     h.stop();
   });
+  it.each([3, 4, 10])('%i players: the table votes out whoever draws, and goes on to the end', (n) => {
+    let now = 0;
+    const h = new RoomHost({ code: 'ABCDE', gameId: 'gribouille', hostName: 'Martin' }, () => {}, seeded(n));
+    (h as any).now = () => now;
+    for (let i = 1; i < n; i++) h.hello('P' + i);
+    h.handle(h.hostId, { t: 'start' });
+    let removed = 0;
+    while (h.room.status === 'playing' && now < 5e6) {
+      now += 4000;
+      h.beat();
+      const s = h.room.state as GState;
+      const voters = h.room.players.map((p) => p.id).filter((id) => id !== s.artist);
+      if (s.phase !== 'draw' || s.artist === h.hostId || removed >= n - 2) continue;
+      h.handle(voters[0]!, { t: 'voteStart', playerId: s.artist });
+      const vote = h.snapshotFor(voters[0]!).vote!;
+      for (const v of voters.slice(1)) if (h.snapshotFor(v).vote) h.handle(v, { t: 'vote', id: vote.id, yes: true });
+      expect(h.room.players.some((p) => p.id === s.artist)).toBe(false);
+      removed++;
+    }
+    expect(removed).toBe(n - 2);
+    expect(h.room.status).toBe('ended');
+    h.stop();
+  });
   it('robots alone play to the end: they draw, answer, and score', () => {
     for (const n of [1, 9]) {
       let now = 0;

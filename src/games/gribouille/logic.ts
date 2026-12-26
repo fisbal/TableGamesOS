@@ -214,9 +214,9 @@ const addInk = (s: GState, ops: Op[]): GState => ({ ...s, ops: [...s.ops, ...ops
 
 /** How often a robot looks (ms), its first look, how badly it sees, how sure it wants to be, and from which stage it reads the letters shown. */
 const EYES = [
-  { every: 14_000, first: 22_000, blur: 3.6, sure: 0.3, reads: 9 },
-  { every: 10_000, first: 15_000, blur: 2.4, sure: 0.35, reads: 3 },
-  { every: 7_000, first: 9_000, blur: 1.4, sure: 0.4, reads: 2 },
+  { every: 13_000, first: 20_000, blur: 2.5, sure: 0.3, reads: 9 },
+  { every: 11_000, first: 15_000, blur: 1.8, sure: 0.3, reads: 9 },
+  { every: 7_000, first: 9_000, blur: 1.2, sure: 0.3, reads: 9 },
 ] as const;
 
 let seen: { key: string; scores: Map<string, number> | null } = { key: '', scores: null };
