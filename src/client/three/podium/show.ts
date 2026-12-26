@@ -63,6 +63,9 @@ interface Figure {
 
 const V = () => new THREE.Vector3();
 
+/** Palm directions, in the robot's own space: it looks towards +z, its left hand is on the +x side. */
+const FRONT = new THREE.Vector3(0, 0, 1), TO_LEFT = new THREE.Vector3(1, 0, 0), TO_RIGHT = new THREE.Vector3(-1, 0, 0);
+
 /** Reads the robot ahead of time. */
 export const warmUp = () => loadRobot();
 
@@ -390,6 +393,7 @@ export class Show {
     const { Left: L, Right: R } = bot.arms;
     const { T } = this;
     L.w = R.w = L.grip = R.grip = 0;
+    bot.palm.Left = bot.palm.Right = null;
     bot.look.x = bot.look.y = 0;
     let hop = 0;
 
@@ -407,6 +411,7 @@ export class Show {
         out.to.set(os * (0.42 + Math.sin(t * 9) * 0.09), 1.78, 0.16);
         out.elbow.set(os, -0.5, 0);
         out.fingers.set(os * (0.1 + Math.sin(t * 9) * 0.35), 1, 0.05);
+        bot.palm[s > 0 ? 'Right' : 'Left'] = FRONT;
       }
       if (party > 0) {
         // applause for the winner
@@ -416,6 +421,7 @@ export class Show {
           h.to.set(q * (0.035 + c * 0.13), 1.3 + q * 0.012, 0.4);
           h.elbow.set(q, -0.75, -0.1);
           h.fingers.set(q * -0.1, 0.85, 0.5);
+          bot.palm[q > 0 ? 'Left' : 'Right'] = q > 0 ? TO_RIGHT : TO_LEFT;
         }
         bot.look.y = party * (f.x > 0 ? -0.5 : 0.5);
         hop = party * Math.max(0, Math.sin(t * 4.2 + f.x)) * 0.02;
@@ -458,8 +464,10 @@ export class Show {
           // carried by the handles, then held up by its base
           this.tmp2.set(q * mix(Math.abs(grip.x), c.grips.under.x, up), mix(grip.y, c.grips.under.y, up), 0);
           h.to.copy(bot.root.worldToLocal(g.localToWorld(this.tmp2)));
-          h.to.y -= 0.05;
-          h.to.x += q * 0.035;
+          h.to.y -= mix(0.05, 0.085, up);
+          h.to.x += q * mix(0.035, 0.012, up);
+          // the palms face each other, with the cup between them
+          bot.palm[q > 0 ? 'Left' : 'Right'] = q > 0 ? TO_RIGHT : TO_LEFT;
           h.elbow.set(q, mix(-0.8, -0.1, lift), mix(-0.2, 0.35, lift));
           h.fingers.set(q * mix(-0.35, 0.02, lift), mix(0.75, 1, lift), mix(0.55, 0.15, lift));
         }

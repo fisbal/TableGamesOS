@@ -21,8 +21,6 @@ export class Android extends Robot {
   sway: Record<'Hips' | 'Spine' | 'Spine1' | 'Neck' | 'Head', THREE.Vector3> = { Hips: new THREE.Vector3(), Spine: new THREE.Vector3(), Spine1: new THREE.Vector3(), Neck: new THREE.Vector3(), Head: new THREE.Vector3() };
   /** bent fingers, 0..1, per hand: index + middle, ring + little, thumb */
   fingers: Record<Side, [number, number, number]> = { Left: [0, 0, 0], Right: [0, 0, 0] };
-  /** which way the palm looks, in the figure's own space; null = as the arm goes */
-  palm: Record<Side, THREE.Vector3 | null> = { Left: null, Right: null };
   /** how hard the air pushes the cape, 0..1 */
   wind = 0;
   private acts: Record<MoveName, THREE.AnimationAction>;
@@ -135,7 +133,7 @@ export class Android extends Robot {
       for (const [axis, v] of [[a.set(1, 0, 0), r.x], [b.set(0, 1, 0), r.y], [c.set(0, 0, 1), -r.z]] as const) if (v) this.spin(o, axis, v);
     }
     // the arms were solved before the body swayed: once more, from where the shoulders are now
-    for (const s of ['Left', 'Right'] as const) if (this.arms[s].w > 0.001) this.again(s);
+    for (const s of ['Left', 'Right'] as const) this.solve(s, s === 'Left' ? 1 : -1);
     for (const s of ['Left', 'Right'] as const) {
       const hold = this.arms[s].grip * this.arms[s].w * 0.6;
       const f = this.fingers[s].map((v, i) => Math.max(v, i < 2 ? hold : hold * 0.5)), z = s === 'Left' ? -1 : 1;
@@ -161,34 +159,6 @@ export class Android extends Robot {
     o.parent!.getWorldQuaternion(pq);
     o.quaternion.copy(pq.clone().invert().multiply(q).multiply(pq).multiply(o.quaternion));
     o.updateMatrixWorld(true);
-  }
-
-  private again(s: Side) {
-    this.solve(s, s === 'Left' ? 1 : -1);
-    const want = this.palm[s];
-    if (!want) return;
-    // roll the hand around its own fingers until the palm looks the right way
-    const hand = this.bone(s + 'Hand');
-    hand.getWorldPosition(a);
-    this.bone(s + 'HandMiddle1').getWorldPosition(b);
-    const along = b.clone().sub(a).normalize();
-    // from the little finger to the forefinger, across the hand
-    this.bone(s + 'HandIndex1').getWorldPosition(c);
-    this.bone(s + 'HandPinky1').getWorldPosition(d);
-    const across = c.clone().sub(d).normalize();
-    const now = new THREE.Vector3().crossVectors(across, along).multiplyScalar(s === 'Left' ? -1 : 1);
-    const to = want.clone().applyQuaternion(rq);
-    now.addScaledVector(along, -now.dot(along)).normalize();
-    to.addScaledVector(along, -to.dot(along)).normalize();
-    const ang = Math.atan2(new THREE.Vector3().crossVectors(now, to).dot(along), now.dot(to)) * this.arms[s].w;
-    // half of the turn comes from the forearm, as in a real wrist
-    const turn = (o: THREE.Object3D, v: number) => {
-      q.setFromAxisAngle(along, v);
-      o.parent!.getWorldQuaternion(pq);
-      o.quaternion.copy(pq.clone().invert().multiply(q).multiply(pq).multiply(o.quaternion));
-      o.updateMatrixWorld(true);
-    };
-    turn(hand, ang);
   }
 
   /** Sets one arm: hand here, fingers that way. */
