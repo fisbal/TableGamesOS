@@ -1,0 +1,59 @@
+/* ------------------------------------------------ avatars: chooser and brag */
+.ava-seg { width: fit-content; margin: 0 0 16px; }
+.ava-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(100px, 12vw, 150px), 1fr)); gap: 12px; }
+.ava-card {
+  position: relative; padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; cursor: pointer; isolation: isolate;
+  background: radial-gradient(90% 70% at 50% 38%, color-mix(in srgb, var(--c) 46%, #14120e) 0%, #14120e 100%);
+  transition: transform .16s ease, border-color .16s ease, box-shadow .2s ease;
+}
+.ava-card img { display: block; width: 100%; height: auto; transition: transform .25s cubic-bezier(.3,1.4,.5,1); transform-origin: 50% 100%; }
+.ava-card span { position: absolute; inset: auto 0 0; padding: 14px 4px 5px; text-align: center; font-weight: 700; font-size: .95rem; line-height: 1.2; background: linear-gradient(transparent, rgba(8,7,5,.8) 60%); }
+.ava-card:hover { transform: translateY(-2px); border-color: rgba(242,217,138,.5); }
+.ava-card:hover img, .ava-card.is-on img { transform: scale(1.06); }
+.ava-card:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+.ava-card.is-on { border-color: var(--gold-hi); box-shadow: 0 0 0 2px var(--gold-hi), 0 8px 26px color-mix(in srgb, var(--c) 45%, transparent); }
+.ava-card.is-on::after { content: '✓'; position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .85rem; background: var(--gold-grad); color: #1a1405; }
+
+.brag { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.brag-stage { position: absolute; inset: auto 0 0; height: min(74vh, 640px); height: min(74dvh, 640px); }
+.brag-stage canvas { display: block; }
+.brag-bubble {
+  position: absolute; left: 0; bottom: auto; top: calc(100vh - min(74vh, 640px) - 14px); top: calc(100dvh - min(74dvh, 640px) - 14px);
+  padding: 9px 18px 11px; border-radius: 20px; background: #fffaf0; color: #1b150a; text-align: center; white-space: nowrap;
+  border: 3px solid var(--c); box-shadow: 0 10px 28px rgba(0,0,0,.42); opacity: 0; scale: .3; transform-origin: 50% 100%;
+  transition: opacity .14s ease, scale .32s cubic-bezier(.3,1.7,.5,1);
+}
+.brag-bubble.is-on { opacity: 1; scale: 1; }
+.brag-bubble::after { content: ''; position: absolute; left: calc(50% + clamp(-60px, var(--tip, 0px), 60px)); bottom: -11px; width: 17px; height: 17px; margin-left: -9px; rotate: 45deg; background: #fffaf0; border: solid var(--c); border-width: 0 3px 3px 0; }
+.brag-bubble small { display: block; font-weight: 650; font-size: .82rem; color: #6d5a2c; }
+.brag-bubble b { font-family: var(--f-display); font-size: clamp(1.15rem, 4.6vw, 1.6rem); line-height: 1.15; }
+.brag.is-flat .brag-pic { position: absolute; left: 50%; bottom: 0; width: min(58vw, 260px); translate: -50% 0; filter: drop-shadow(0 8px 20px rgba(0,0,0,.6)); }
+/* !important: the 3D show, when it gives way to the picture, has already placed the bubble */
+.brag.is-flat .brag-bubble { left: 50%; top: auto; bottom: calc(min(58vw, 260px) + 8px); transform: translateX(-50%) !important; --tip: 0px !important; }
+
+.brag-tools { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(max(8px, env(safe-area-inset-top)) + 58px); display: flex; gap: 8px; pointer-events: auto; animation: fade .3s ease .4s both; }
+.brag-tools .btn { background: rgba(11,10,8,.82); }
+
+/* your own, on the home page and in the lobby */
+.ava-mine { display: flex; align-items: center; gap: 14px; padding: 0 18px 0 0; border: 1px solid var(--line); border-radius: 18px; background: radial-gradient(120% 130% at 12% 40%, color-mix(in srgb, var(--c) 34%, #14120e) 0%, #14120e 70%); color: var(--ink); cursor: pointer; text-align: left; font: inherit; overflow: hidden; }
+.ava-mine:hover { border-color: rgba(242,217,138,.5); }
+.ava-mine:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+.ava-mine img { width: 92px; height: 92px; flex: none; }
+.ava-mine-txt { display: grid; flex: 1; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; }
+.ava-mine small { color: var(--muted); font-size: .85rem; font-weight: 650; }
+.ava-mine b { grid-row: 2; font-family: var(--f-display); font-size: 1.35rem; color: var(--gold-hi); }
+.ava-change { grid-column: 2; grid-row: 1 / 3; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); font-weight: 700; font-size: .92rem; background: rgba(11,10,8,.55); }
+.ava-seat { position: relative; flex: none; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; display: grid; }
+.ava-seat:hover .avatar { filter: brightness(1.12); }
+.ava-seat:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 3px; }
+.ava-seat::after { content: '✎'; position: absolute; right: -6px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .82rem; line-height: 1; background: var(--gold-grad); color: #1a1405; box-shadow: 0 0 0 2px var(--surface); }
+@media (min-width: 720px) { .identity .ava-mine { grid-column: 1 / -1; } }
+.ava-modal { width: min(860px, 100%); overflow: hidden; gap: 10px; }
+.ava-sub { margin: 0; }
+.ava-scroll { overflow: auto; margin: 0 -10px; padding: 4px 10px 10px; min-height: 0; flex: 1 1 auto; }
+.ava-foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; }
+.modal .ava-foot .btn { align-self: center; }
+
+/* portraits at the table */
+.avatar-face { overflow: hidden; position: relative; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 75%, #fff), color-mix(in srgb, var(--c) 70%, #14120e)); box-shadow: 0 2px 6px rgba(0,0,0,.4), 0 0 0 2px var(--c); }
+.avatar-face img { position: absolute; width: 156%; height: 156%; left: -28%; top: -34%; max-width: none; display: block; }

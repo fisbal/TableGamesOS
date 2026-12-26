@@ -196,7 +196,7 @@ export function SoloEnd({ snap, live, send, onPeek }: { snap: RoomSnapshot; live
   const me = snap.players.find((p) => p.id === snap.you);
   const cup = v.solo.won || isRecord;
   return (
-    <EndStage live={live} data={cup ? { gameId: snap.gameId, you: snap.you, entries: [{ id: snap.you, name: me && me.name !== 'Solo' ? me.name : 'Bravo', place: 1, color: '#0a5cff' }] } : null}>
+    <EndStage live={live} data={cup ? { gameId: snap.gameId, you: snap.you, entries: [{ id: snap.you, name: me && me.name !== 'Solo' ? me.name : 'Bravo', place: 1, color: '#0a5cff', avatar: me?.avatar }] } : null}>
     <div className="modal end solo-end" role="dialog" aria-modal data-testid="end">
       <div className="solo-medal" aria-hidden>
         {isRecord ? '🏆' : v.solo.won ? '🌟' : '🪵'}

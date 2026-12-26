@@ -11,6 +11,9 @@ import { Lobby } from './screens/Lobby';
 import { GameScreen } from './screens/GameScreen';
 import { Toasts, useToasts } from './ui/Toasts';
 import { Chat, FloatingReactions } from './ui/Chat';
+import { FacesProvider } from './ui/Avatar';
+import { BragShow, preloadBrag, type BragItem } from './ui/Brag';
+import { myAvatar } from './ui/mine';
 import { SpeakingNow, type VoiceKit } from './ui/Voice';
 import { LiveVoice } from './voice/live';
 import { ClipPlayer } from './voice/clips';
@@ -29,6 +32,16 @@ export function App() {
   const onReact = useCallback((from: string, emoji: string, id: number) => {
     setFloats((xs) => [...xs.slice(-11), { id, from, emoji }]);
     setTimeout(() => setFloats((xs) => xs.filter((x) => x.id !== id)), 2600);
+  }, []);
+
+  // A very good move: that player's android walks in and shows off.
+  const [brag, setBrag] = useState<BragItem | null>(null);
+  const onBrag = useCallback((from: string, id: number) => {
+    const s = snapRef.current;
+    const p = s?.players.find((x) => x.id === from);
+    if (!s || !p?.avatar || s.status !== 'playing' || document.hidden) return;
+    const name = p.name.replace(/^🤖\s*/, '');
+    setBrag((b) => b ?? { key: `${s.code}.${id}`, avatar: p.avatar!, name, from: from === s.you ? 1 : -1 });
   }, []);
 
   // Voice belongs to one table: a new one for each link.
@@ -51,6 +64,7 @@ export function App() {
       },
       onVoice: (m: VoiceMsg) => (m.t === 'rtc' ? voiceRef.current?.live.signal(m.from, m.data) : voiceRef.current?.clips.take(m)),
       onReact,
+      onBrag,
       onError: (key: string) => push(key),
       onStatus: (s: LinkStatus) => setStatus(s),
       onClosed: (reason: string) => {
@@ -66,7 +80,7 @@ export function App() {
         if (location.search !== `?t=${code}`) history.replaceState(null, '', url);
       },
     }),
-    [push, onReact, endVoice],
+    [push, onReact, onBrag, endVoice],
   );
 
   const open = (l: RoomLink) => {
@@ -79,19 +93,19 @@ export function App() {
     setNotice(null);
   };
 
-  const create = (gameId: string, name: string) => open(hostRoom({ gameId, name }, events()));
+  const create = (gameId: string, name: string) => open(hostRoom({ gameId, name, avatar: myAvatar() }, events()));
   const solo = (gameId: string, name: string) => {
     history.replaceState(null, '', `${location.pathname}?solo=${gameId}`);
-    open(soloRoom({ gameId, name: name || 'Solo' }, events()));
+    open(soloRoom({ gameId, name: name || 'Solo', avatar: myAvatar() }, events()));
   };
-  const join = (code: string, name: string) => open(joinRoom({ code, name }, events()));
+  const join = (code: string, name: string) => open(joinRoom({ code, name, avatar: myAvatar() }, events()));
   const resume = () => {
     const last = lastSession();
     if (!last) return;
     const name = cleanName(localStorage.getItem('tgos.name'));
     if (last.role === 'host') {
       const saved = savedHostRoom(last.code);
-      if (saved) open(hostRoom({ gameId: saved.gameId, name, restore: saved }, events()));
+      if (saved) open(hostRoom({ gameId: saved.gameId, name, avatar: myAvatar(), restore: saved }, events()));
     } else join(last.code, name);
   };
   const leave = () => {
@@ -140,6 +154,14 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [screenKey]);
+
+  // The androids' show belongs to the game it happened in; fetch it while the first cards are played.
+  const playing = snap?.status === 'playing';
+  useEffect(() => {
+    if (!playing) return setBrag(null);
+    const id = setTimeout(preloadBrag, 3000);
+    return () => clearTimeout(id);
+  }, [playing]);
 
   // Installed Android app: keep running in the background while at a table (the host's phone runs it).
   const soloGame = !!(snap && clientGame(snap.gameId)?.solo);
@@ -207,7 +229,7 @@ export function App() {
   }
 
   return (
-    <>
+    <FacesProvider players={[...(snap?.former ?? []), ...(snap?.players ?? [])]}>
       {link && status === 'reconnecting' && snap && <div className="netbar">{t('status.reconnecting')}</div>}
       {screen}
       {link && snap && !clientGame(snap.gameId)?.solo && (
@@ -233,7 +255,8 @@ export function App() {
           </div>
         </div>
       )}
+      {brag && playing && <BragShow key={brag.key} item={brag} onDone={() => setBrag(null)} canHide />}
       <Toasts items={toasts.items} />
-    </>
+    </FacesProvider>
   );
 }
