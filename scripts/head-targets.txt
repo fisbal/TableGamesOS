@@ -66,3 +66,14 @@ x-caucasian-mouth-parling
 x-caucasian-mouth-protusion
 x-caucasian-mouth-pursing
 x-caucasian-mouth-upward-retraction
+eyebrows-angle-up
+eyebrows-trans-up
+eye-height2-incr
+mouth-angles-up
+x-african-mouth-retraction
+x-asian-mouth-retraction
+x-caucasian-mouth-retraction
+x-african-mouth-eversion
+x-asian-mouth-eversion
+x-caucasian-mouth-eversion
+mouth-scale-horiz-decr

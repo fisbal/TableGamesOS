@@ -31,19 +31,19 @@ function Portrait({ id, style, skin, mood, label }: { id: string; skin?: string;
   useEffect(() => {
     let off = false, raf = 0, stop = () => {};
     setReady(false);
-    loadRobot().then((gltf) => {
+    Promise.all([loadRobot(), human(id, style, skin)]).then(([gltf, face]) => {
       if (off) return;
       const el = host.current!, r = tuned(new THREE.WebGLRenderer({ antialias: true, alpha: true }));
       r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
       el.appendChild(r.domElement);
-      const { scene } = litScene(r, 2048, true), who = new Android(gltf, avatarDef(id)!, human(id, style, skin));
+      const { scene } = litScene(r, 2048, true), who = new Android(gltf, avatarDef(id)!, face);
       scene.add(who.root);
       const cam = new THREE.PerspectiveCamera(22, 1, 0.05, 30);
       const fit = () => {
         const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);
         r.setSize(w, h);
         cam.aspect = w / h;
-        const d = (style === 'toon' ? 2.05 : 1.78) * Math.max(1, 0.7 / cam.aspect);
+        const d = (style === 'toon' ? 1.75 : 1.5) * Math.max(1, 0.7 / cam.aspect);
         cam.position.set(0, 1.76, d);
         cam.lookAt(0, style === 'toon' ? 1.725 : 1.7, 0);
         cam.updateProjectionMatrix();
@@ -114,7 +114,7 @@ function Demo() {
   };
   const show = (style: Style) => {
     setN(n + 1);
-    setItem({ key: n, avatar: id, name: def.name, from: style === 'real' ? 1 : -1, human: async () => human(id, style, skin) });
+    setItem({ key: n, avatar: id, name: def.name, from: style === 'real' ? 1 : -1, human: () => human(id, style, skin) });
   };
   const names = { real: T('A · Realistic', 'A · Réaliste'), toon: T('B · Animated film', 'B · Film d’animation') };
   return (

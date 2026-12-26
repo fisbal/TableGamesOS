@@ -157,14 +157,22 @@ function bun(at: V, r: number, color: string, tip: string, seed: number, style: 
   return geos;
 }
 
-export function humanHair(p: Person, style: Style): THREE.Object3D[] {
+/** `knots`: only the buns, for a head that has its hair already */
+export function humanHair(p: Person, style: Style, knots = false): THREE.Object3D[] {
   const real = style === 'real', c = p.hair, t = p.hairTip ?? c, k = real ? 1 : 1.55, many = real ? 1 : 0.62;
   const geos: THREE.BufferGeometry[] = [], cores: THREE.BufferGeometry[] = [];
   const cap = (front: number, side: number, back: number, vol = 0.003) => cores.push(shell({ front, side, back, vol }, c, c));
   const Y = SKULL.y;
   const grow = (o: Partial<Cut> & Pick<Cut, 'n' | 'length' | 'comb'>, seed = 3, a = c, b = t) =>
     geos.push(ribbons({ front: 0.07, side: 0.0, back: -0.07, lift: 0.012, gravity: 5, ...o, n: Math.round(o.n * many), width: (o.width ?? 0.016) * k }, a, b, seed));
-  switch (p.cut) {
+  if (knots) {
+    if (p.cut === 'topknot') geos.push(...bun(v3(0, Y + 0.142, -0.062), 0.034, c, t, 5, style));
+    else if (p.cut === 'buns') {
+      for (const s of [-1, 1]) geos.push(...bun(v3(s * 0.07, Y + 0.116, -0.025), 0.044, c, t, 9 + s, style));
+      grow({ n: 1000, length: 0.088, width: 0.0065, comb: (r, o) => v3(r.x * 5 + 0.12, -0.2, 1).addScaledVector(o, 0.35), hug: true, lift: 0.012, gravity: 10, front: 0.07, side: 0.2, back: 0.2, steps: 10 }, 13, c, c);
+    }
+    else return [];
+  } else switch (p.cut) {
     case 'waves':
       cap(0.066, 0.0, -0.06, 0.007);
       grow({ n: 460, front: 0.062, length: 0.42, width: 0.021, comb: parted(-0.022, 0.3, 0.2), hug: true, lift: 0.024, gravity: 9, wave: 0.016, waves: 1.7, steps: 22, size: (r) => (r.z > 0.07 ? 0.9 : 1) });
@@ -219,6 +227,7 @@ export function hairMesh(from: NonNullable<Looks['hair']>, head: Float32Array, p
     const q = [0, 0, 0];
     for (let j = 0; j < 3; j++) { for (let m = 0; m < 3; m++) q[j]! += (head[ref[i * 3 + m]! * 3 + j]! * w[i * 3 + m]!) / 8000; q[j]! += off[i * 3 + j]! * k; }
     p.set(...place(q[0]!, q[1]!, q[2]!));
+    if (who.puff) { const m = v3(0, SKULL.y + 0.02, SKULL.z - 0.01); p.sub(m).multiplyScalar(mix(1, who.puff, smooth(clamp((0.1 - p.z) / 0.06)) * 0.75 + 0.25)).add(m); }
     if (p.y < 1.56) outside(p, 0.012);
     p.toArray(pos, i * 3);
     c.copy(a).lerp(b, smooth(clamp((1.66 - p.y) / 0.22))).toArray(col, i * 3);
@@ -236,12 +245,29 @@ export function hairMesh(from: NonNullable<Looks['hair']>, head: Float32Array, p
   const [cv, x] = canvas(1024, 1024);
   x.drawImage(from.art, 0, 0, 1024, 1024);
   const im = x.getImageData(0, 0, 1024, 1024), d = im.data;
-  for (let i = 0; i < d.length; i += 4) { const s = d[i]!, t = d[i + 1]!, v = 70 + s * 0.72; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = t; }
+  for (let i = 0; i < d.length; i += 4) { const s = d[i]!, t = d[i + 1]!, v = 34 + s * 0.86; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = t; }
   x.putImageData(im, 0, 0);
+  // straight hair hangs down the picture: finer strands on top of the drawn ones
+  if (who.locks === 'long01') {
+    const rnd = seeded(11);
+    x.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 1500; i++) {
+      const at = rnd() * 1024, y = rnd() * 700 - 200;
+      x.strokeStyle = rnd() < 0.6 ? 'rgba(20,20,20,.2)' : 'rgba(255,255,255,.2)';
+      x.lineWidth = 0.8 + rnd() * 1.8;
+      x.beginPath();
+      x.moveTo(at, y);
+      x.lineTo(at + (rnd() - 0.5) * 14, y + 260 + rnd() * 500);
+      x.stroke();
+    }
+  }
   const map = texture(cv);
   map.anisotropy = 8;
-  const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.45, alphaToCoverage: true, envMapIntensity: 0.7 });
-  const m = new THREE.Mesh(g, mat);
-  m.castShadow = m.receiveShadow = true;
-  return m;
+  // the body of the hair first, then its fine ends, which fade out softly over whatever is behind them
+  const look = { map, vertexColors: true, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.55, roughness: who.cut === 'afro' || who.cut === 'fade' ? 0.85 : 0.62 };
+  const body = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ ...look, alphaTest: 0.6 }));
+  const ends = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ ...look, transparent: true, depthWrite: false, alphaTest: 0.03 }));
+  body.castShadow = body.receiveShadow = ends.receiveShadow = true;
+  ends.renderOrder = 2;
+  return [body, ends];
 }

@@ -1,5 +1,5 @@
 /** Pictures and hair of the realistic faces (MakeHuman system assets, CC0), fetched only when a face needs them. */
-import type { Person, Style } from './people';
+import type { Person } from './people';
 
 const files = import.meta.glob<string>('./looks/*', { query: '?inline', import: 'default' });
 const kept = new Map<string, Promise<unknown>>();
@@ -56,8 +56,7 @@ export interface Looks {
 const light = (hex: string) => [1, 3, 5].reduce((s, i, j) => s + parseInt(hex.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][j]!, 0) / 255;
 /** Which skin picture suits: dark skin has its own, with its own lips and hairline. */
 export const skinFor = (p: Person, she: boolean) => (light(p.skin) < 0.5 ? (she ? 'herD' : 'himD') : p.face ?? (she ? 'her1' : 'him1'));
-export async function looksFor(p: Person, she: boolean, style: Style): Promise<Looks | undefined> {
-  if (style === 'toon') return undefined;
+export async function looksFor(p: Person, she: boolean): Promise<Looks> {
   const id = p.locks;
   const [skin, brows, iris, art, all] = await Promise.all([picture(`skin-${skinFor(p, she)}.webp`), picture('brows.webp'), picture('iris.webp'), id ? picture(`hair-${id}.webp`) : null, id ? meshes() : null]);
   return { skin, brows, iris, hair: id && all && art ? { mesh: all[id]!, art } : null };

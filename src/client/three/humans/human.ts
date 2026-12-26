@@ -13,12 +13,12 @@ import type { Person, Style } from './people';
 type V3 = [number, number, number];
 const MORPHS = ['blinkR', 'blinkL', 'smile', 'open', 'kiss', 'frown', 'browR', 'browL', 'worry', 'squint', 'teeth'] as const;
 type Morph = (typeof MORPHS)[number];
-const UNITS: Record<Morph, Record<string, number>> = {
+export const UNITS: Record<Morph, Record<string, number>> = {
   blinkR: { 'eye-left-closure': 1 }, // the source's left is the viewer's
   blinkL: { 'eye-right-closure': 1 },
-  smile: { 'mouth-corner-puller': 1 },
+  smile: { 'mouth-corner-puller': 0.85, 'mouth-retraction': 0.45 },
   open: { 'mouth-open': 1 },
-  kiss: { 'mouth-pursing': 0.3, 'mouth-protusion': 0.9 },
+  kiss: { 'mouth-pursing': 0.85, 'mouth-eversion': 0.5 },
   frown: { 'mouth-depression': 0.9 },
   browR: { 'eyebrows-left-up': 1 },
   browL: { 'eyebrows-right-up': 1 },
@@ -27,9 +27,9 @@ const UNITS: Record<Morph, Record<string, number>> = {
   teeth: { 'mouth-upward-retraction': 0.7, 'mouth-parling': 0.5 },
 };
 const MOODS: Record<Mood, Partial<Record<Morph, number>>> = {
-  smile: { smile: 0.72, browL: 0.28, browR: 0.28 },
-  grin: { smile: 0.75, open: 0.2, teeth: 0.35, squint: 0.4, browL: 0.5 },
-  wink: { smile: 0.8, blinkR: 1, browL: 0.35 },
+  smile: { smile: 0.58, browL: 0.28, browR: 0.28 },
+  grin: { smile: 0.62, open: 0.05, teeth: 0.55, squint: 0.4, browL: 0.5 },
+  wink: { smile: 0.65, blinkR: 1, browL: 0.35 },
   kiss: { kiss: 1, browL: 0.3, browR: 0.3 },
   sad: { frown: 0.8, worry: 1 },
   talk: { smile: 0.5, browL: 0.35 },
@@ -38,15 +38,20 @@ const MOODS: Record<Mood, Partial<Record<Morph, number>>> = {
 
 /** The animated-film look, in two steps: sculpted targets first (small nose, soft jaw), then larger eyes. */
 const TOON = {
-  her: { 'nose-point-up': 0.35, 'chin-width-decr': 0.25, 'eye-bag-decr': 0.5 },
-  him: { 'chin-width-incr': 0.2, 'eye-bag-decr': 0.5 },
+  her: { 'nose-point-up': 0.35, 'chin-width-decr': 0.6, 'eye-bag-decr': 0.5, 'eyebrows-angle-up': 0.75, 'eyebrows-trans-up': 0.4, 'mouth-angles-up': 0.35, 'mouth-scale-horiz-decr': 0.4 },
+  him: { 'eye-bag-decr': 0.5, 'eyebrows-angle-up': 0.6, 'eyebrows-trans-up': 0.3, 'mouth-angles-up': 0.35 },
 } as Record<'her' | 'him', Record<string, number>>;
+/** The realistic look at rest: open eyes, friendly brows and mouth. */
+const REAL: Record<'her' | 'him', Record<string, number>> = {
+  her: { 'eyebrows-angle-up': 0.75, 'eyebrows-trans-up': 0.25, 'eye-height2-incr': 0.4, 'mouth-angles-up': 0.35, 'eye-bag-decr': 0.4, 'chin-width-decr': 0.3, 'mouth-scale-horiz-decr': 0.2 },
+  him: { 'eyebrows-angle-up': 0.6, 'eye-height2-incr': 0.25, 'mouth-angles-up': 0.35, 'eye-bag-decr': 0.3 },
+};
 /** decimetres each eye moves outwards to make room */
-const APART = 0.045;
-const BIG = { her: 1.48, him: 1.38 };
+const WIDE = { toon: 0.045, real: 0.018 };
+const BIG = { toon: { her: 1.48, him: 1.38 }, real: { her: 1.16, him: 1.08 } };
 /** For every point: how far it moves (x, y, z) and how much larger its expressions get. Set at the features, then spread softly over the rest of the face. */
-function stylise(d: HeadData, p: Float32Array, eyes: [V3, V3], nose: V3, mouth: V3, she: boolean) {
-  const E = she ? BIG.her : BIG.him, N = she ? 0.68 : 0.82, n = d.info.n, skin = d.info.parts.skin.verts[1];
+function stylise(d: HeadData, p: Float32Array, eyes: [V3, V3], nose: V3, mouth: V3, she: boolean, style: Style) {
+  const toon = style === 'toon', APART = WIDE[style], E = BIG[style][she ? 'her' : 'him'], N = toon ? (she ? 0.68 : 0.82) : she ? 0.84 : 0.94, n = d.info.n, skin = d.info.parts.skin.verts[1];
   const f = new Float32Array(n * 4), held = new Uint8Array(n);
   const root: V3 = [0, nose[1] + 0.14, nose[2] - 0.3], chinY = mouth[1] - (she ? 0.52 : 0.6);
   for (let i = 0; i < n; i++) {
@@ -54,7 +59,7 @@ function stylise(d: HeadData, p: Float32Array, eyes: [V3, V3], nose: V3, mouth: 
     const c = eyes[x > 0 === eyes[0][0] > 0 ? 0 : 1], lash = i >= skin;
     const set = (dx: number, dy: number, dz: number, k = 1) => { f.set([dx, dy, dz, k], i * 4); held[i] = 1; };
     const eye = Math.hypot(x - c[0], (y - c[1]) * (y < c[1] ? 1.75 : 1.35), z - c[2]);
-    if (lash ? y > mouth[1] + 0.3 : eye < 0.19 && Math.abs(x) > 0.1) set((x - c[0]) * (E - 1) + side * APART, (y - c[1]) * (E - 1), (z - c[2]) * (E - 1) - 0.03, E);
+    if (lash ? y > mouth[1] + 0.3 : eye < 0.19 && Math.abs(x) > 0.1) set((x - c[0]) * (E - 1) + side * APART, (y - c[1]) * (E - 1), (z - c[2]) * (E - 1) - 0.03 * (toon ? 1 : 0.4), E);
     else if (lash || Math.hypot(x, (y - mouth[1]) * 1.5, z - mouth[2]) < 0.27 || (Math.abs(x) < 0.4 && Math.abs(y - mouth[1]) < 0.2 && z < mouth[2] - 0.14 && z > 0.5)) set(x * -0.1, 0.02 + (y - mouth[1]) * -0.02, 0.0, 1);
     else if (Math.abs(x) < 0.17 && y > nose[1] - 0.13 && y < nose[1] + 0.2 && z > nose[2] - 0.3) set((x - root[0]) * (N - 1), (y - root[1]) * (N - 1), (z - root[2]) * (N - 1));
     else if (z < 0.45 || y > c[1] + 0.95 || y < chinY - 0.35) set(0, 0, 0);
@@ -81,7 +86,7 @@ function stylise(d: HeadData, p: Float32Array, eyes: [V3, V3], nose: V3, mouth: 
   const q = new Float32Array(skin * 3);
   for (let i = 0; i < skin * 3; i++) q[i] = p[i]! + f[((i / 3) | 0) * 4 + (i % 3)]!;
   const was = q.slice();
-  for (let k = 0; k < (she ? 12 : 6); k++)
+  for (let k = 0; k < (toon ? (she ? 12 : 6) : she ? 2 : 0); k++)
     for (let i = 0; i < skin; i++) {
       const x = p[i * 3]!, y = p[i * 3 + 1]!, z = p[i * 3 + 2]!, c = eyes[x > 0 === eyes[0][0] > 0 ? 0 : 1];
       if (held[i] || z < 0.6 || y > c[1] + 0.9 || Math.hypot(x * 0.8, (y - mouth[1]) * 1.1, z - mouth[2]) < 0.36 || (Math.abs(x) < 0.21 && y > nose[1] - 0.14)) continue;
@@ -92,7 +97,7 @@ function stylise(d: HeadData, p: Float32Array, eyes: [V3, V3], nose: V3, mouth: 
   // no skin may sink into the larger eyeballs
   const R = 0.147 * E;
   for (let i = 0; i < skin; i++) {
-    const c = eyes[p[i * 3]! > 0 === eyes[0][0] > 0 ? 0 : 1], ex = c[0] + Math.sign(c[0]) * APART, ez = c[2] - 0.03;
+    const c = eyes[p[i * 3]! > 0 === eyes[0][0] > 0 ? 0 : 1], ex = c[0] + Math.sign(c[0]) * APART, ez = c[2] - 0.03 * (toon ? 1 : 0.4);
     const dx = q[i * 3]! - ex, dy = q[i * 3 + 1]! - c[1], dz = q[i * 3 + 2]! - ez, l = Math.hypot(dx, dy, dz);
     if (dz < 0 || l >= R || held[i]) continue;
     q[i * 3] = ex + (dx * R) / l; q[i * 3 + 1] = c[1] + (dy * R) / l; q[i * 3 + 2] = ez + (dz * R) / l;
@@ -127,9 +132,9 @@ export class Human {
   private junk: { dispose(): void }[] = [];
 
   static async make(who: Person, she: boolean, style: Style) {
-    return new Human(who, she, style, await looksFor(who, she, style));
+    return new Human(who, she, style, await looksFor(who, she));
   }
-  private locks: THREE.Object3D | null = null;
+  private locks: THREE.Object3D[] | null = null;
 
   private constructor(readonly who: Person, she: boolean, readonly style: Style, looks?: Looks) {
     const d = headData(), sex = she ? 'female' : 'male', races = ['african', 'asian', 'caucasian'] as const;
@@ -138,7 +143,7 @@ export class Human {
     races.forEach((r, i) => who.mix[i] && d.add(shaped, `${r}-${sex}`, who.mix[i]!));
     d.add(shaped, `ideal-${sex}`, 1);
     const shape = { ...who.shape };
-    if (style === 'toon') for (const [t, k] of Object.entries(she ? TOON.her : TOON.him)) shape[t] = (shape[t] ?? 0) + k;
+    for (const [t, k] of Object.entries((style === 'toon' ? TOON : REAL)[she ? 'her' : 'him'])) shape[t] = (shape[t] ?? 0) + k;
     for (const [t, k] of Object.entries(shape)) d.add(shaped, t, k);
 
     const el = centre(d, shaped, 'eyeL'), er = centre(d, shaped, 'eyeR');
@@ -147,7 +152,7 @@ export class Human {
     // the tip of the nose: the point furthest forward between eyes and mouth
     let nose: V3 = [0, 0, -9];
     for (let i = 0; i < d.info.parts.skin.verts[1]; i++) { const q = at(i); if (Math.abs(q[0]) < 0.02 && q[1] > lip[1] + 0.05 && q[1] < el.c[1] && q[2] > nose[2]) nose = q; }
-    const toon = style === 'toon', field = toon ? stylise(d, shaped, [el.c, er.c], nose, mouth, she) : null;
+    const toon = style === 'toon', field = stylise(d, shaped, [el.c, er.c], nose, mouth, she, style);
     const bend = (p: Float32Array) => {
       if (field) for (let i = 0; i < d.info.n; i++) for (let j = 0; j < 3; j++) { const o = i * 3 + j; p[o] = shaped[o]! + field[i * 4 + j]! + (p[o]! - shaped[o]!) * field[i * 4 + 3]!; }
     };
@@ -234,7 +239,7 @@ void RE_Direct_Skin(const in IncidentLight directLight, const in vec3 geometryPo
     const b = d.base;
     const face = part('skin', skin, (i) => flat(b[i * 3]!, b[i * 3 + 1]!, b[i * 3 + 2]!));
     face.castShadow = face.receiveShadow = true;
-    part('teeth', new THREE.MeshPhysicalMaterial({ color: '#f7f1e6', roughness: 0.25, clearcoat: 0.6 }), () => [0, 0]);
+    part('teeth', new THREE.MeshPhysicalMaterial({ color: toon ? '#f7f1e6' : '#cfc4b4', roughness: 0.3, clearcoat: 0.5, envMapIntensity: 0.5 }), () => [0, 0]);
     part('tongue', new THREE.MeshPhysicalMaterial({ color: '#b04a4c', roughness: 0.45 }), () => [0, 0]);
     // each lash card runs from the lid (0) to its tips (1)
     const [l0, ln] = d.info.parts.lashes.verts, reach = new Float32Array(ln * 2);
@@ -253,16 +258,15 @@ void RE_Direct_Skin(const in IncidentLight directLight, const in vec3 geometryPo
     this.junk.push(hairs);
     part('lashes', new THREE.MeshStandardMaterial({ color: she ? '#0d0706' : '#2a1c16', roughness: 0.9, side: THREE.DoubleSide, transparent: true, depthWrite: false, alphaMap: hairs }), (i) => [reach[(i - l0) * 2]!, reach[(i - l0) * 2 + 1]!]);
 
-    const eye = texture(paintEye(who.eyes, style, looks?.iris));
+    const eye = texture(paintEye(who.eyes, style, style === 'real' ? looks?.iris : undefined));
     this.junk.push(eye);
     const em = new THREE.MeshPhysicalMaterial({ map: eye, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.9 });
     const ball = new THREE.SphereGeometry(1, 48, 32).rotateX(Math.PI / 2);
     const shine = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: toon ? 0.95 : 0.7 }), dot = new THREE.CircleGeometry(1, 20);
     this.junk.push(em, ball, shine, dot);
     for (const e of [el, er]) {
-      const o = new THREE.Mesh(ball, em), r = e.r * S * (toon ? (she ? BIG.her : BIG.him) : 1);
-      const out = toon ? APART : 0;
-      o.position.set((e.c[0] + Math.sign(e.c[0]) * out) * S, e.c[1] * S + oy, (e.c[2] - (toon ? 0.03 : 0)) * S + oz);
+      const o = new THREE.Mesh(ball, em), r = e.r * S * BIG[style][she ? 'her' : 'him'], out = WIDE[style];
+      o.position.set((e.c[0] + Math.sign(e.c[0]) * out) * S, e.c[1] * S + oy, (e.c[2] - 0.03 * (toon ? 1 : 0.4)) * S + oz);
       o.scale.setScalar(r * 0.985);
       o.receiveShadow = true;
       for (const [x, y, k] of toon ? [[0.2, 0.24, 0.115], [-0.16, -0.2, 0.05]] : [[0.13, 0.17, 0.05]]) {
@@ -280,7 +284,7 @@ void RE_Direct_Skin(const in IncidentLight directLight, const in vec3 geometryPo
   mouthAt: THREE.Vector3;
 
   hair() {
-    return this.locks ? [this.locks] : humanHair(this.who, this.style);
+    return this.locks ? [...this.locks, ...humanHair(this.who, this.style, true)] : humanHair(this.who, this.style);
   }
 
   /** What changes in the android's outfit: its bare parts become skin, painted beards replace the solid ones. */
