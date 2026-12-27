@@ -11,9 +11,12 @@ F = dict(luna=(170,77,310,194,34,332), coco=(197,72,290,205,30,318), ruby=(182,8
  gusto=(211,89,340,208,46,358), duke=(216,89,342,212,46,362), marin=(202,73,283,200,36,300), turbo=(217,92,338,222,50,360), bolt=(195,85,315,200,40,322))
 LONG = ('luna', 'ruby', 'kira', 'jade', 'nova', 'pixel')
 RING = dict(maya=[(.700, .612, -.02, -.5), (.290, .665, -.02, .5)])   # gold rings: where they hang (x and y in the picture, depth from the middle of the head), how far they are turned
-WIPE = dict(maya=[(.034, .085, .338, .69, 1.), (.05, .09, .690, .53, 1.), (.026, .05, .345, .745, 1.), (.026, .085, .243, .37, -1.), (.036, .13, .640, .63, 1.), (.05, .035, .55, .748, 1.)], kira=[(.03, .08, .205, .64, -1.)],
+WIPE = dict(maya=[(.034, .085, .338, .69, 1.), (.05, .09, .690, .53, 1.), (.026, .05, .345, .745, 1.), (.017, .035, .371, .738, 1.), (.026, .085, .243, .37, -1.), (.036, .13, .640, .63, 1.), (.05, .035, .55, .748, 1.)], kira=[(.03, .08, .205, .64, -1.)],
  ace=[(.022, .045, .672, .40, 1.)], ziggy=[(.026, .15, .322, .44, -1.)], gusto=[(.025, .07, .745, .40, -1.)], luna=[(.05, .09, .665, .51, 1.), (.025, .1, .205, .6, -1.)],
- ruby=[(.03, .07, .23, .66, -1.), (.02, .06, .293, .71, -1.), (.025, .06, .70, .66, -1.)], stella=[(.06, .06, .64, .68, 1.), (.04, .06, .29, .41, 1.)], rex=[(.035, .06, .705, .53, 1.), (.03, .05, .75, .49, 1.)])   # spots of the portrait that are not used: half width, half height, x, y, painted as skin (1) or as hair (-1)
+ ruby=[(.03, .07, .23, .66, -1.), (.025, .06, .70, .66, -1.), (.11, .26, .27, .68, (172, 118, 114))], coco=[(.026, .07, .70, .545, 1.)], stella=[(.06, .06, .64, .68, 1.), (.04, .06, .29, .41, 1.)], rex=[(.035, .06, .705, .53, 1.), (.03, .05, .75, .49, 1.)])   # spots of the portrait that are not used: half width, half height, x, y, painted as skin (1), as hair (-1), or its skin in this colour
+SKIN = dict(maya=(140, 76, 51))   # the side of the face, where the middle of the cheeks is too red or too light for it
+COLD = ('ziggy', 'ace', 'gusto', 'coco')
+NECK = .064   # how much neck shows under the chin at most, whatever the portrait shows
 SQUARE = dict(ace=.55, milo=.65)   # a square jaw: how much of the usual curve
 FRAME = dict(ace=(38, 32, 36), milo=(44, 38, 40))   # glasses, where the picture does not show them
 HER = {k: j < 10 for j, k in enumerate(IDS)}; S = 512; sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -28,6 +31,7 @@ def labels(i):
     n = IDS.index(i) + 1; a = np.asarray(Image.open(PEOPLE + i + '.webp').convert('RGBA').resize((S, S), Image.LANCZOS)).astype(float); fx, fw, chin, nx, nw, cut = F[i]
     yy, xx = np.mgrid[0:S, 0:S] / S * 400; g = lambda x, y: ((198 + x * 1.25) / 896 * 400, (170 + y * 1.25) / 896 * 400); e1, e2, (mx, my) = g(*D[n][0][:2]), g(*D[n][1][:2]), g(*D[n][2][:2]); ey = (e1[1] + e2[1]) / 2
     rgb, al = a[..., :3], a[..., 3] / 255; dark = np.median(rgb[(yy < ey - 60) & (al > .95) & (np.abs(xx - fx) < fw)], 0); skin = np.median(rgb[np.hypot((xx - mx) / 40, (yy - (my + ey) / 2) / 14) < 1], 0)
+    skin = np.array(SKIN.get(i, skin), float)
     chroma = lambda c: c / (c.sum(-1, keepdims=True) + 40); far = lambda c: np.linalg.norm(chroma(rgb) - chroma(c), axis=-1) * 4 + .3 * np.abs(np.log((rgb.sum(-1) + 40) / (c.sum() + 40)))
     u = np.clip(np.abs(xx - fx) / (fw * 1.02), 0, 1); jaw = my + (chin - my) * np.sqrt(1 - u ** 2.4) + 4; under = (yy > jaw) & (yy > my + 6); L = np.zeros((S, S), int); L[under] = 3; L[under & (np.abs(xx - nx) < nw + 5) & (yy < cut)] = 1
     if i in LONG: h = under & (far(dark) < far(skin)) & (far(dark) < .75); h = nd.binary_closing(nd.binary_opening(h, iterations=2), iterations=4) & under; L[h] = 2
@@ -118,8 +122,10 @@ def bake(i, faces=11000):
         if i == 'stella': hair = hair * (1 - smooth(v, f, ((v[:, 0] < fx - fw * .95) & (Y > ey_ - .045) & (Y < my_) & (v[:, 2] > zc - .12)) * 1., 3))
     if i == 'ruby':   # the side of the cheek, seen only when the head turns, is skin and not the lock of hair painted in front of it
         g_ = np.clip(1.5 * smooth(v, f, ((Yj < chin - .012) & (U(v[:, 0]) < .86) & (Y > ey_ + .03) & (v[:, 2] > zc - .05) & (on < .5) & (hair > .3) & (n[:, 2] < .42)) * 1., 4), 0, 1); hair = hair * (1 - g_); w = w * (1 - g_)
+    if i in SKIN: skin = skin * .87; Sk = .25 * Sk + .75 * skin   # a turned head catches more light on its side
     lamp = np.array([-.35, .62, .7]) * [-1, 1, 1]; lum = n @ lamp; fine = lum - smooth(v, f, lum, 25); shade = np.clip(1 + .10 * n[:, 1] + (.95 * hair + .22 * (1 - hair)) * fine - .01 * (1 - hair), .6, 1.35)
     # the neck: skin in the shadow of the jaw, lighter going down
+    if i in SKIN: shade = np.where(hair > .5, shade, np.minimum(shade, .97))
     under = np.interp(Y, [chin - .02, chin + .03, cut + .02], [.74, .80, .94]); Nk = skin * (under * (.93 + .10 * n[:, 2] - .04 * n[:, 0]))[:, None]; soft = Sk * (1 - hair)[:, None] + Hr * hair[:, None]; V = soft * shade[:, None]
     # small things the picture shows a little from the side (ears, rings, hair): softly, never the light round the edge
     near = seen * sm(.12, .4, n[:, 2]) * sm(3, 8, E) * (1 - np.where((hair > .5) | long, sm(1.1, 1.4, C.sum(1) / (soft.sum(1) + 1)), sm(1.0, 1.14, C.sum(1) / (soft.sum(1) + 1)))) * (on < .05); near = smooth(v, f, near, 3)
@@ -127,11 +133,15 @@ def bake(i, faces=11000):
     near = near * (1 - np.clip(1.4 * np.abs(smooth(v, f, ish * 1., 2) - hair), 0, 1)); near = np.where(low, .75 * hair, near * (1 - sm(chin - .004, chin + .008, Yj) * (0 if long else 1)))[:, None]; V = V * (1 - near) + C * near; t_ = sm(.12, .75, on)[:, None]; jaw = (sm(chin - .01, chin + .016, Yj) * (1 - hair) * (~low))[:, None]; side = smooth(v, f, ((not long) & (np.hypot(v[:, 0] - nx, v[:, 2] - cz) < R1 * 1.22) & (Y > chin - .065) & (v[:, 2] < cz + .62 * R1)) * 1., 5)[:, None]; t_ = np.maximum(np.maximum(t_, jaw), side); w = w * (1 - side[:, 0]); t_ = np.maximum(t_ * 0, smooth(v, f, t_, 14 if long else 90)); V = np.clip(V * (1 - t_) + Nk * t_, 0, 255)
     if i == 'maya':   # the cold light painted along the edge of the cheek on the far side
         eye_ = np.hypot((v[:, 0] - min(spots[1][0][0], spots[2][0][0])) / .062, (Y - ey_) / .04) < 1; g_ = np.clip(3 * smooth(v, f, ((C[:, 2] > 1.35 * Sk[:, 2]) & (C.sum(1) > 1.05 * Sk.sum(1)) & (v[:, 0] < .354) & ~eye_) * 1., 5), 0, 1); w = w * (1 - g_); V = V * (1 - g_)[:, None] + (soft * shade[:, None]) * g_[:, None]
-    for a_, b_, x, y, m_ in WIPE.get(i, ()): g_ = (1 - sm(.7, 1.1, np.hypot((v[:, 0] - x) / a_, (Y - y) / b_))) * (v[:, 2] > zc - .1); w = w * (1 - g_); V = V * (1 - g_)[:, None] + ((Sk if m_ > 0 else Hr) * shade[:, None]) * g_[:, None]; hair = hair * (1 - g_) + g_ * (m_ < 0)
+    if i in COLD:   # the same light on others, on both sides
+        no_ = np.minimum.reduce([np.hypot((v[:, 0] - x) / .085, (Y - y) / .06) for (x, y), _, _ in spots[1:]] + [np.hypot((v[:, 0] - mx_) / .13, (Y - my_) / .07)]) < 1; base = soft * shade[:, None]; g_ = np.clip(2.5 * smooth(v, f, ((C[:, 2] > 1.18 * base[:, 2]) & (C.sum(1) > 1.06 * base.sum(1)) & (U(v[:, 0]) > .7) & ~no_ & (on < .3)) * 1., 8), 0, 1); w = w * (1 - g_); V = V * (1 - g_)[:, None] + base * g_[:, None]
+    for a_, b_, x, y, m_ in WIPE.get(i, ()): g_ = (1 - sm(.7, 1.1, np.hypot((v[:, 0] - x) / a_, (Y - y) / b_))) * (v[:, 2] > zc - .1); tint = isinstance(m_, tuple); g_ = g_ * (1 - hair) * (1 - w) if tint else g_; w = w * (1 - g_); V = V * (1 - g_)[:, None] + ((np.array(m_) if tint else Sk if m_ > 0 else Hr) * shade[:, None]) * g_[:, None]; hair = hair if tint else hair * (1 - g_) + g_ * (m_ < 0)
     if long:   # the white shine of the painted hair stays where it is when the head turns: keep only a little of it
         lum_ = C.sum(1) / (Hr.sum(1) + 1); hot = hair * sm(1.25, 1.8, lum_) * (1 - np.maximum(eyes, brow)); hot = smooth(v, f, hot, 3); w = w * (1 - hot); V = V * (1 - hot)[:, None] + (Hr * (shade * (1 + .28 * np.clip(lum_ - 1, 0, 1.6)))[:, None]) * hot[:, None]
+    if long:   # the inside of the hair behind the neck is in the dark
+        g_ = smooth(v, f, ((v[:, 2] < cz + .02) & (n[:, 2] > .1) & (np.abs(v[:, 0] - nx) < .27) & (Y > chin - .14) & (hair > .5)) * 1., 5); V = V * (1 - .68 * g_)[:, None]; w = w * (1 - g_)
     # no seam: where the portrait ends, the colours beside it take its tone, and lose it slowly further on
-    rim = (w > .25) & (w < .97) & (on < .05) & (np.abs(smooth(v, f, hair, 4) - np.round(hair)) < .02); kind = np.round(hair) > .5; good = rim & np.where(kind, FD(dark) < .5, FD(skin) < .45); Vs = smooth(v, f, V, 3); lr = np.clip(np.log((C + 12) / (Vs + 12)), -.7, .7); same = coo_matrix(A); keep_ = kind[same.row] == kind[same.col]; A2 = coo_matrix((same.data[keep_], (same.row[keep_], same.col[keep_])), A.shape).tocsr(); L2 = diags(np.asarray(A2.sum(1)).ravel()) - A2; M = L2 + diags(good * 6 + 1.2e-3)
+    rim = (w > .25) & (w < .97) & (on < .05) & (np.abs(smooth(v, f, hair, 4) - np.round(hair)) < .02); kind = np.round(hair) > .5; good = rim & np.where(kind, FD(dark) < .5, FD(skin) < .45); Vs = smooth(v, f, V, 3); good &= (i not in SKIN) | (C.sum(1) < 1.12 * Vs.sum(1)); lr = np.clip(np.log((C + 12) / (Vs + 12)), -.7, .7); same = coo_matrix(A); keep_ = kind[same.row] == kind[same.col]; A2 = coo_matrix((same.data[keep_], (same.row[keep_], same.col[keep_])), A.shape).tocsr(); L2 = diags(np.asarray(A2.sum(1)).ravel()) - A2; M = L2 + diags(good * 6 + (6e-3 if i in SKIN else 1.2e-3))
     tone = np.stack([cg(M, good * 6. * lr[:, k], rtol=1e-4, maxiter=500, M=diags(1 / M.diagonal()))[0] for k in range(3)], 1); V = np.clip((V + 12) * np.exp(tone * (1 - sm(.3, .8, on))[:, None]) - 12, 0, 255)
     if i in FRAME: bump = ((v - smooth(v, f, v, 40)) * n).sum(1) > .0022; arm = bump & (np.abs(Y - ey_ + .012) < .032) & (U(v[:, 0]) > .72) & (v[:, 2] > zc - .03); g_ = smooth(v, f, (arm | (thin & (U(v[:, 0]) > .5) & (U(v[:, 0]) < .97) & (np.abs(Y - ey_) < .1) & (v[:, 2] > zc - .02))) * 1., 1)[:, None]; g_ = np.clip(g_ * 1.7, 0, 1); w = w * (1 - g_[:, 0]); V = V * (1 - g_) + np.array(FRAME[i]) * (.9 + .5 * lum)[:, None] * g_; V = V.clip(0, 255)
     # ---- light enough for a phone
@@ -148,7 +158,7 @@ def bake(i, faces=11000):
         free = nd.distance_transform_edt(np.pad(~hit, 1))[1:-1, 1:-1]; 
         for x, y, zr, turn in RING[i]: p, no, uv, t, own = ring(p, no, uv, t, own, free, np.array([x, 1 - y, zc + zr]), turn)
     own = own.round().clip(0, 255).astype('u1'); os.makedirs(OUT, exist_ok=True); Image.fromarray(np.vstack([own[..., :3], np.repeat(own[..., 3:], 3, 2)])).save(OUT + i + '.webp', quality=88, method=6)
-    os.makedirs('bake', exist_ok=True); np.savez(f'bake/{i}.npz', pos=p, nor=no, uv=uv, tri=t); json.dump(dict(neck=[float(nx), float(1 - cut), float(cz - .012)], wide=float(nw)), open(f'bake/{i}.json', 'w')); save(i); print(i, len(p), len(t), 'R1', round(R1, 3), 'cz', round(cz, 3), flush=True)
+    os.makedirs('bake', exist_ok=True); np.savez(f'bake/{i}.npz', pos=p, nor=no, uv=uv, tri=t); json.dump(dict(neck=[float(nx), float(1 - min(cut, chin + NECK)), float(cz - .012)], wide=float(nw)), open(f'bake/{i}.json', 'w')); save(i); print(i, len(p), len(t), 'R1', round(R1, 3), 'cz', round(cz, 3), flush=True)
 OUT = HERE + '/../../src/client/three/body/heads/'; TEX = 512
 def ring(p, no, uv, t, own, free, c, turn, A=.050, B=.078, r=.0068, m=30, k=8):
     """an oval gold ring hanging from c; its own colours: a strip of the picture that no triangle uses"""
