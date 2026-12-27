@@ -29,6 +29,19 @@ D={
 19:((163,208,50,42,3),(313,230,48,42,3),(214,362,104,52),'man with light brown hair',(200,105,90)),
 20:((127,200,48,32,0),(258,200,48,32,0),(191,320,66,32),'bald black man with a beard',(190,95,95)),
 }
+CALM={11:.35,12:.55}   # men whose nose and cheeks were painted too red: how much of it goes
+def whole(n):
+    im=Image.open(SRC%n).convert('RGB').resize((896,896),Image.LANCZOS)
+    if n==12:   # hard edges of the shade on his jaw, and dots on the chin
+        import low
+        m=Image.new('L',(W,W),0); d=ImageDraw.Draw(m); q=lambda *p:d.polygon([(96+a,412+b) for a,b in p],fill=255)
+        q((80,50),(108,52),(126,110),(134,186),(118,180),(92,146),(74,108)); q((296,72),(322,48),(330,95),(312,132),(284,172),(262,186),(270,120)); d.ellipse([96+128,412+132,96+272,412+184],fill=255)
+        t=np.asarray(m)>127; im.paste(low.flow(im.crop((*A,A[0]+W,A[1]+W)),t,~t),A)
+    if n not in CALM: return im
+    a=np.asarray(im).astype(float); x,y,p,q=px(D[n][2]); y-=q; yy,xx=np.mgrid[0:896,0:896]; xx=xx-A[0]; yy=yy-A[1]
+    m=np.exp(-(((xx-x)/(p*1.7))**2+((yy-y)/(q*2.4))**2)**2)                     # nose and cheeks
+    red=a[...,0]/np.maximum(a[...,1],1); k=np.clip((red-1.3)/.35,0,1)*np.clip((a[...,1]-70)/50,0,1)*np.clip((a[...,0]-150)/30,0,1)*m*CALM[n]
+    t=np.stack([a[...,0]*.985,a[...,0]/1.29,a[...,0]/1.55],-1); im2=a*(1-k[...,None])+t*k[...,None]; return Image.fromarray(im2.clip(0,255).astype('uint8'))
 def px(p): x,y,a,b=p[:4]; return (198+x*1.25-A[0],170+y*1.25-A[1],a*1.25,b*1.25)
 def ell(size,p,grow=1.0,blur=0):
     x,y,a,b=p; m=Image.new('L',size,0); ImageDraw.Draw(m).ellipse([x-a*grow,y-b*grow,x+a*grow,y+b*grow],fill=255)

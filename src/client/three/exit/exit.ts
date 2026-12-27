@@ -130,6 +130,8 @@ export class Exit {
     rim.position.set(-3, 4, -3);
     s.add(this.spot, this.spot.target, rim, new THREE.HemisphereLight(0xfff1dc, 0x1a140c, 0.35), this.bolt);
     glow(this.beam.mesh.material);
+    // only the far side of the cone: the near side drew a pale ring on foreheads
+    this.beam.mesh.material.side = THREE.BackSide;
     glow(this.sparks.points.material as THREE.Material);
     s.add(this.beam.mesh, this.sparks.points);
 
@@ -257,11 +259,11 @@ export class Exit {
       legs[side + 'Foot'] = -(thigh + knee) * 0.7;
     }
     const sigh = Math.sin((t - SLUMP) * 2.6) * 0.03 * slump;
-    legs.Spine = slump * 0.2 - hurt * 0.25 + sigh;
-    legs.Spine1 = slump * 0.18;
+    legs.Spine = slump * 0.13 - hurt * 0.25 + sigh;
+    legs.Spine1 = slump * 0.1;
     bot.bend = legs;
     bot.root.position.set(this.x, -(1 - Math.cos(A)) * LEG * Math.abs(Math.sin(this.step)) * walk - slump * 0.006, -hurt * 0.35);
-    bot.look.x = grief * 0.18 + slump * (0.62 - back * 0.4) - hurt * 0.5;
+    bot.look.x = grief * 0.18 + slump * (0.2 - back * 0.12) - hurt * 0.5;
     bot.look.y = grief * Math.sin((t - GRIEF) * 8.5) * 0.42 + back * 1.15;
 
     for (const [h, q] of [[L, 1], [R, -1]] as const) {
@@ -379,7 +381,7 @@ export class Exit {
     this.spot.target.position.set(this.x, 0.9, 0);
     this.spot.intensity = 2.4 * mix(1, 0.75, grey) * dark;
     this.beam.mesh.position.x = this.x * 0.7;
-    this.beam.point(this.x, 0, 0, Math.min(1, come) * mix(0.8, 0.45, grey) * dark);
+    this.beam.point(this.x, 0, 0, Math.min(1, come) * mix(1.4, 0.8, grey) * dark);
     this.host.style.opacity = String(dark);
     sparks.update(dt);
   }
