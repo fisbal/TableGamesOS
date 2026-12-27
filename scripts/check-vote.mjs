@@ -64,9 +64,9 @@ for (const p of all) {
     const bar = document.querySelector('.topbar-game');
     const right = Math.max(...[...bar.querySelectorAll('button')].filter((b) => b.offsetWidth).map((b) => b.getBoundingClientRect().right));
     const title = document.querySelector('.game-title');
-    return { right, w: innerWidth, cut: title.scrollWidth - title.clientWidth };
+    return { right, w: innerWidth, cut: Math.max(title.scrollWidth - title.clientWidth, Math.ceil(document.querySelector('.title-code').getBoundingClientRect().right - title.getBoundingClientRect().right - 0.5)) };
   });
-  ok(over.right <= over.w && over.cut <= 0, `${p.label}: top bar fits (${Math.round(over.right)}/${over.w}, title cut ${over.cut}px)`);
+  ok(over.right <= over.w && over.cut <= 0, `${p.label}: top bar fits (${Math.round(over.right)}/${over.w}, code cut ${over.cut}px)`);
 }
 
 const start = async (p) => {
