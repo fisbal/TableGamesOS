@@ -36,14 +36,24 @@ export function loadHead(id: string): Promise<THREE.BufferGeometry> {
   return p;
 }
 
-/** `map` = the portrait, with today's eyes and mouth */
-export function headPaint(map: THREE.Texture) {
+/**
+ * `map` = the portrait, with today's eyes and mouth; `neck` = where the neck starts in the collar.
+ * `userData.back` turns the foot of the neck back to where the body holds it, so that the neck bends instead of leaning out of its collar.
+ */
+export function headPaint(map: THREE.Texture, neck: [number, number, number]) {
+  const back = { value: new THREE.Matrix3() }, foot = { value: new THREE.Vector3(...neck) };
   const m = new THREE.MeshBasicMaterial({ map, toneMapped: false, side: THREE.DoubleSide });
+  m.userData.back = back.value;
   m.onBeforeCompile = (s) => {
+    s.uniforms.back = back;
+    s.uniforms.foot = foot;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 own; varying vec4 vOwn; varying float vTurn; varying vec2 vPic;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 own; varying vec4 vOwn; varying float vTurn; varying vec2 vPic; uniform mat3 back; uniform vec3 foot;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vOwn = own; vPic = position.xy;
+        vec3 arm = position - foot;
+        float bend = (1.0 - smoothstep(0.02, 0.12, arm.y)) * (1.0 - smoothstep(0.14, 0.18, length(arm.xz)));
+        transformed = foot + mix(arm, back * arm, bend);
         // the light stays where it is while the head turns: only the difference counts
         vec3 L = normalize(vec3(-0.45, 0.6, 0.66));
         vTurn = dot(normalize(mat3(modelMatrix) * normal), L) - dot(normal, L);`);

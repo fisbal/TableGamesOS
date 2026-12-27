@@ -68,7 +68,7 @@ const SIZE = 512, V = () => new THREE.Vector3();
 /** the picture's side in metres, and where the bottom of the painted neck sits: height and depth from the neck bone */
 const PIC = 0.55, SEAT: Record<Sex, [number, number]> = { him: [-0.035, -0.006], her: [-0.03, -0.006] };
 const a = V(), b = V(), c = V(), t = V(), d = V(), p = V(), e = V(), u = V(), v = V();
-const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), wq = new THREE.Quaternion(), eu = new THREE.Euler();
+const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), wq = new THREE.Quaternion(), eu = new THREE.Euler(), wq2 = new THREE.Quaternion(), m4 = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), RAD = Math.PI / 180;
 const BENT = ['Spine', 'Spine1', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
 const SWAY = ['Hips', 'Spine', 'Spine1', 'Neck', 'Head'] as const;
@@ -192,7 +192,7 @@ export class Figure {
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 8;
     const [nx, ny, nz] = this.spec.neck;
-    this.face = new THREE.Mesh(o.shape, headPaint(this.map));
+    this.face = new THREE.Mesh(o.shape, headPaint(this.map, [nx!, ny!, nz!]));
     this.face.scale.setScalar(PIC);
     this.face.position.set(-nx * PIC, -ny * PIC, -nz * PIC);
     this.face.castShadow = true;
@@ -332,6 +332,9 @@ export class Figure {
       q.setFromEuler(eu);
     }
     this.head.quaternion.copy(q);
+    // the foot of the neck stays with the body: from the head's directions to the neck's
+    n.getWorldQuaternion(wq2).premultiply(pq).premultiply(q.invert());
+    (this.face.material.userData.back as THREE.Matrix3).setFromMatrix4(m4.makeRotationFromQuaternion(wq2));
   }
 
   /** Turns a bone around one of the figure's own axes. */
