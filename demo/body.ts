@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { AVATARS } from '../src/shared/avatars';
 import { Figure, loadPerson } from '../src/client/three/body/figure';
+import { readAndroid } from '../src/client/three/body/android';
 import { litScene, tuned } from '../src/client/three/body/scene';
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => +(q.get(k) ?? d);
 const W = num('w', 240), H = num('h', 420), zoom = num('zoom', 1);
@@ -11,9 +12,10 @@ const { scene } = litScene(r), g = document.getElementById('g')!;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShadowMaterial({ opacity: 0.35 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 g.style.gridTemplateColumns = `repeat(${num('cols', 10)}, ${W}px)`;
+const android = q.get('android') ? readAndroid(await (await fetch('/@fs/home/user/tablegamesos/src/client/three/body/android.bin')).arrayBuffer()) : undefined;
 const ats = (q.get('at') ?? '0').split(',').map(Number);
 for (const id of q.get('ids')?.split(',') ?? AVATARS.map((a) => a.id)) for (const at of ats) {
-  const f = new Figure(await loadPerson(id));
+  const f = new Figure({ ...(await loadPerson(id)), android });
   scene.add(f.root);
   f.root.rotation.y = num('yaw', 0);
   f.gait(num('walk', 0), num('run', 0));

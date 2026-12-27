@@ -8,6 +8,7 @@ import { avatarDef, AVATARS, type AvatarDef } from '../../../shared/avatars';
 import { facePic, FACES, headPic, PATCH, picture, type Face } from '../../ui/portraits';
 import { canvas, clamp, mix } from '../podium/kit';
 import { WARDROBE, type Outfit } from './wardrobe';
+import { androidPaint, type Android } from './android';
 import heads from './heads.json';
 import peopleData from './people.bin?inline';
 import casualFolds from './casual-folds.webp?inline';
@@ -104,7 +105,7 @@ function knit() {
   return t;
 }
 
-export interface Person { def: AvatarDef; pics: Pics; stock: Stock }
+export interface Person { def: AvatarDef; pics: Pics; stock: Stock; android?: Android }
 const known = (word?: string) => avatarDef(word) ?? AVATARS[0]!;
 export async function loadPerson(word?: string): Promise<Person> {
   const def = known(word);
@@ -118,7 +119,7 @@ const GAIT = {
   run: { hip: [38, 30, 12, -8, -20, -17, 6, 34, 50, 47], knee: [18, 38, 36, 20, 20, 52, 92, 108, 78, 34], foot: [6, 14, 18, 4, -16, -18, -8, 0, 4, 6] },
 };
 /** Metres covered by one full cycle, and its seconds: feet must not slide. */
-export const STRIDE = { walk: 1.36, run: 2.5 }, CYCLE = { walk: 0.9667, run: 0.7 };
+export const STRIDE = { walk: 1.48, run: 2.72 }, CYCLE = { walk: 0.9667, run: 0.7 };
 function wave(v: number[], t: number) {
   const n = v.length, x = (((t % 1) + 1) % 1) * n, i = Math.floor(x), f = x - i;
   const [p, q, r, s] = [v[(i + n - 1) % n]!, v[i]!, v[(i + 1) % n]!, v[(i + 2) % n]!];
@@ -126,8 +127,8 @@ function wave(v: number[], t: number) {
 }
 
 const SIZE = 512, V = () => new THREE.Vector3();
-/** the picture's side, and the whole figure's size, so that everybody is about 1.8 m tall */
-const PIC = 0.66, FIT: Record<Sex, number> = { him: 0.9, her: 0.94 };
+/** the picture's side, and how far the painted neck goes down into the body, in metres */
+const PIC = 0.66, SUNK: Record<Sex, number> = { him: 0.145, her: 0.082 };
 const a = V(), b = V(), c = V(), t = V(), d = V(), p = V(), e = V(), u = V(), v = V();
 const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), wq = new THREE.Quaternion(), eu = new THREE.Euler();
 const X = new THREE.Vector3(1, 0, 0), RAD = Math.PI / 180;
@@ -205,12 +206,16 @@ export class Figure {
     });
     for (const n of ['ForeArm', 'Hand']) for (const s of ['Left', 'Right']) this.long.set(s + n, this.bone(s + n).position.clone());
     this.hipsAt.copy(this.bone('Hips').position);
-    this.body.scale.setScalar(FIT[sex]);
     this.root.add(this.body);
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(this.list);
-    for (const [part, mat] of this.dress(wear, tex)) {
-      const m = new THREE.SkinnedMesh(geometry(part, sex), mat);
+    const paint = o.android && androidPaint(this.spec.cloth);
+    if (paint) this.mats.push(...Object.values(paint));
+    const pieces: [THREE.BufferGeometry, THREE.Material][] = paint
+      ? (['shell', 'white', 'core', 'glow'] as const).map((k) => [o.android![sex][k], paint[k]])
+      : this.dress(wear, tex).map(([part, mat]) => [geometry(part, sex), mat]);
+    for (const [geo, mat] of pieces) {
+      const m = new THREE.SkinnedMesh(geo, mat);
       m.bind(this.skeleton, new THREE.Matrix4());
       m.frustumCulled = false;
       m.castShadow = m.receiveShadow = true;
@@ -265,7 +270,6 @@ export class Figure {
     this.face.renderOrder = 2;
     this.face.userData.keep = true;
     this.head.add(this.face);
-    this.head.scale.setScalar(1 / FIT[sex]);
     this.body.add(this.head);
     this.chest = this.bone('Spine2');
     this.neck = this.bone('Neck');
@@ -405,6 +409,9 @@ export class Figure {
     const n = this.bone('Neck');
     n.getWorldPosition(a);
     this.body.worldToLocal(a);
+    this.body.getWorldQuaternion(pq).invert();
+    n.getWorldQuaternion(q).premultiply(pq);
+    a.add(b.set(0, -SUNK[this.def.she ? 'her' : 'him'], 0).applyQuaternion(q));
     this.bone('Head').getWorldQuaternion(q);
     this.body.getWorldQuaternion(pq);
     q.premultiply(pq.invert());
