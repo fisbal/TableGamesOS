@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import type { Ev, OAction, OView } from '../../../games/finalo/logic';
@@ -150,16 +151,19 @@ export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: B
         case 'call': {
           const b = boxOf(e.by === you ? root.querySelector('.fo-me-head') : seat(e.by));
           rays(b);
+          sfx('great', { vol: 0.8 });
           burst(b, GOLD, 70, 1.5, 120);
           tell(t('finalo.say.call', { name: playerName(e.by) }), 'gold');
           break;
         }
         case 'caught':
+          sfx('bad', { wait: 120 });
           shake(root, 0.8);
           burst(boxOf(e.who === you ? root.querySelector('.fo-me-head') : seat(e.who)), ['#ff8d7d', '#ffd9d2'], 40, 1.2);
           tell(t('finalo.say.caught', { name: playerName(e.who) }), 'bad');
           break;
         case 'doubt':
+          sfx('slam');
           shake(root, 1.2);
           burst(boxOf(root.querySelector('.fo-table')), e.ok ? ['#ff8d7d', '#ffd9d2', '#fff'] : GOLD, 60, 1.6);
           wait = 500;
@@ -192,6 +196,7 @@ export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: B
     dealt.current = v.round;
     const deck = root.querySelector('[data-zone=deck]');
     root.querySelectorAll('[data-zone=hand] .fo-card').forEach((el, i) => flyTo(deck, el, { delay: i * 75, duration: 480, spin: 200 }));
+    sfx('deal');
     const seats = [...root.querySelectorAll('[data-seat]')];
     for (let i = 0; i < 3; i++) seats.forEach((el, k) => setTimeout(() => flyLabel('', deck, el, 'fo-fly'), i * 180 + k * 45));
   }, [v.round, summary, coach]);

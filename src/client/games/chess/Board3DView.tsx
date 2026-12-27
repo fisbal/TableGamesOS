@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import type { CView, Kind, Move } from '../../../games/chess/logic';
@@ -65,6 +66,8 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
   }, [board, sel, targets, last, v.check, v.board]);
 
   useEffect(() => board?.setView(view), [board, view]);
+  // check: a bell, once the piece has landed
+  useEffect(() => void (v.check !== null && !v.end && sfx('gong', { wait: 620, vol: 0.55 })), [v.history.length]);
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, left: listRef.current.scrollWidth, behavior: 'smooth' });
   }, [v.history.length]);
@@ -88,6 +91,7 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
         }
       }
       const next = legal.some((m) => m.from === sq) && sq !== sel ? sq : null;
+      if (next !== null) sfx('pick');
       live.current.sel = next;
       setSel(next);
     };

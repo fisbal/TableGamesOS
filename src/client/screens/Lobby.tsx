@@ -11,6 +11,7 @@ import { AvatarChooser } from '../ui/AvatarChooser';
 import { keepAvatar, keepOptions } from '../ui/mine';
 import { LevelBars, LevelPicker } from '../ui/Level';
 import { LangSwitch } from '../ui/LangSwitch';
+import { SoundButton } from '../sound/SoundButton';
 import { Rules } from '../ui/Rules';
 
 const PUBLIC_URL = 'https://fisbal.github.io/TableGamesOS/';
@@ -84,6 +85,7 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
           <Brand small />
         </div>
         <div className="topbar-actions">
+          <SoundButton />
           <LangSwitch />
           <span className="chat-slot" id="chat-slot" />
         </div>

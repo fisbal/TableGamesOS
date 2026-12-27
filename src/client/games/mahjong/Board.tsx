@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import { kindOf, type MAction, type MView } from '../../../games/mahjong/logic';
@@ -92,16 +93,19 @@ export function MahjongBoard({ snap, send }: BoardProps) {
     const tile = v.tiles.find((x) => x.id === id);
     if (!tile || !live) return;
     if (!tile.free) {
+      sfx('no', { vol: 0.6 });
       if (!calm()) els.current.get(id)?.animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], 240);
       return;
     }
     const other = v.tiles.find((x) => x.id === sel);
     if (sel === id) return setSel(null);
     if (other?.free && kindOf(other.face!) === kindOf(tile.face!)) {
+      sfx('match', { wait: 260 });
       meet(els.current.get(id)!, els.current.get(sel!)!);
       setSel(null);
       return act({ t: 'pair', a: sel!, b: id });
     }
+    sfx('tile');
     setSel(id);
   };
 

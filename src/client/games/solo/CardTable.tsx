@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { CardBack, CardFace } from './PlayingCard';
 import { calm } from './Solo';
@@ -80,16 +81,20 @@ export function CardTable({
 
   useEffect(() => {
     if (!cw || dealt === deal) return;
+    sfx('deal');
     const id = setTimeout(() => setDealt(deal), 60);
     return () => clearTimeout(id);
   }, [deal, cw, dealt]);
 
   // a card on the move passes over the others
+  const lastDeal = useRef(-1);
   useLayoutEffect(() => {
+    let went = false;
     for (const c of cards) {
       const key = `${c.x.toFixed(1)},${c.y.toFixed(1)}`;
       const el = els.current.get(c.uid);
       if (el && prev.current.get(c.uid) !== key && !drag) {
+        went = true;
         el.style.zIndex = String(500 + c.z);
         // one timer a card: an older one would sink this card early, under a neighbour still gliding
         clearTimeout(sink.current.get(c.uid));
@@ -97,6 +102,8 @@ export function CardTable({
       }
       prev.current.set(c.uid, key);
     }
+    if (went && lastDeal.current === deal) sfx('card', { wait: 90 });
+    if (dealt === deal) lastDeal.current = deal;
   });
 
   const down = (e: PointerEvent, uid: number) => {
@@ -123,7 +130,9 @@ export function CardTable({
     press.current = null;
     if (!p || p.id !== e.pointerId) return;
     if (!drag) {
-      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 12 && !onTap(p.uid) && !calm())
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) >= 12 || onTap(p.uid)) return;
+      sfx('no', { vol: 0.6 });
+      if (!calm())
         els.current.get(p.uid)?.firstElementChild?.animate([{ translate: '0' }, { translate: '-5px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], 260);
       return;
     }

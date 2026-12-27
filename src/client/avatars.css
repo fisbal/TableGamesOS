@@ -103,7 +103,7 @@
   .ava-modal { padding-inline: 18px; }
   .modal .ava-foot { flex-wrap: nowrap; gap: 8px; }
   .ava-foot .btn { flex: 1; min-width: 0; }
-  .ava-foot .btn[data-testid=ava-speech] { flex: 0 0 auto; }
+  .ava-foot .btn[data-testid=mute] { flex: 0 0 auto; }
   .modal .ava-foot .btn { padding-inline: 10px; font-size: .88rem; white-space: nowrap; }
 }
 

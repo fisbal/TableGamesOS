@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { sfx } from '../../sound/sound';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import { boxOf, colOf, PEERS, rowOf, type UAction, type UView } from '../../../games/sudoku/logic';
 import { useI18n } from '../../i18n';
@@ -69,6 +70,15 @@ export function SudokuBoard({ snap, send }: BoardProps) {
       }
     return out;
   }, [v.grid]);
+  const before = useRef({ deal: v.deal, done: done.size, errors: v.errors, moves: v.moves });
+  useEffect(() => {
+    const b = before.current;
+    before.current = { deal: v.deal, done: done.size, errors: v.errors, moves: v.moves };
+    if (b.deal !== v.deal) return;
+    if (v.errors > b.errors) sfx('no');
+    else if (done.size > b.done) sfx('clear2');
+    else sfx('pencil');
+  }, [v.grid, v.notes]);
   const digit = sel >= 0 ? v.grid[sel] : 0;
   const why = v.hint && t('sudoku.why.' + v.hint.why, { n: v.hint.value });
   const message = !live ? null : why ? why : notes ? t('sudoku.notesOn') : v.moves === 0 ? t('sudoku.start') : null;

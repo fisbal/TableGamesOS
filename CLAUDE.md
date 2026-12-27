@@ -68,3 +68,8 @@
   who draws. Players who shout on the same number share the prize; the next `draw` closes it. Robots differ by how often they miss a number (`EYES`). Bag, barrels and tokens are ray traced by
   `scripts/render-loto.py`; the 90 calls are in `calls.ts`. Length: `node --import tsx scripts/sim-loto.mjs`. Live check: `scripts/check-loto.mjs` (test switch: localStorage `tgos.lotoms`).
   Playable preview against robots: `PAGE=loto npx vite build -c demo/vite.config.ts`.
+- Music and effects (Martin, 2026-12-26; all our own, nothing that belongs to somebody else): `src/client/sound/`. `sfx('dice')` and `music('disco')` in `sound.ts`; the notes are written in `scripts/sound/music.py`, the
+  effects made in `scripts/sound/effects.py` (run them again after a change; instruments = Fluid R3, MIT). A dance piece starts two beats before the first step and ends on the beat after it: keep `BEAT` and `BEATS` equal in
+  `dance.ts` and `music.py`. The shared helpers already sound (`flyTo`, `flyLabel`, `slam(.., sound)`, `rays`, `fountain`, `shake`): in a new game add only what they do not cover, and call `sfx` before any reduced-motion test.
+  `GameScreen` rings "your turn", except in games that show the last move first. Everything gets quiet by itself in a voice call (`hush`). Listening page: `PAGE=sounds npx vite build -c demo/vite.config.ts`. Live check: `scripts/check-sound.mjs`
+  (`window.heard` = what was played).

@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import type { DView } from '../../../games/checkers/logic';
@@ -79,6 +80,7 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
       const { path, myTurn, legal } = live.current;
       if (!myTurn || board.busy) return;
       const set = (p: number[]) => {
+        if (p.length) sfx('pick');
         live.current.path = p;
         setPath(p);
       };

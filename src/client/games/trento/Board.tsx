@@ -5,6 +5,7 @@ import { DICE, GAIN, GOAL, STEPS, comboOf, power, sum } from '../../../games/tre
 import { useI18n } from '../../i18n';
 import { AVATAR_COLORS } from '../../ui/Avatar';
 import { flyLabel } from '../../ui/fly';
+import { sfx } from '../../sound/sound';
 import { GOLD, boxOf, burst, fountain, jolt, rays, shake, slam, wave } from '../finalo/fx';
 import { tierOf } from '../../../shared/dice';
 import { Die, TIER_SPARKS, TierDie, useDicePictures } from '../../ui/Die';
@@ -141,6 +142,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     const thrown = v.rollId !== old.rollId;
     if (thrown) {
       setRolling(true);
+      sfx(v.phase === 'pick' ? (v.roll.length > 1 ? 'dice' : 'die') : v.shown?.kind === 'sum' ? 'die' : (v.shown?.dice.length ?? 6) > 1 ? 'dice' : 'die');
       later(LAND, () => setRolling(false));
     }
     let end = thrown ? LAND : 0;
@@ -148,13 +150,13 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       const at = end;
       if (e.k === 'under') {
         later(at, () => {
-          slam(String(e.total), boxOf(tray), '#5f7f9a');
+          slam(String(e.total), boxOf(tray), '#5f7f9a', 0, 'thud');
           if (e.saved) return tell(t(e.by === you ? 'trento.say.savedYou' : 'trento.say.saved', { name: name(e.by) }), 'gold');
           tell(t(e.by === you ? 'trento.say.underYou' : 'trento.say.under', { name: name(e.by), n: e.lost }), 'bad');
         });
         if (e.saved) {
           later(at + 500, () => {
-            slam('🧊', boxOf(seat(e.by)), '#4aa8d8');
+            slam('🧊', boxOf(seat(e.by)), '#4aa8d8', 0, 'ice');
             burst(boxOf(seat(e.by)), ICE, 60, 1.6);
           });
           end = at + 1300;
@@ -172,13 +174,14 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       if (e.k === 'even')
         later(at, () => {
           rays(boxOf(tray));
-          slam('30', boxOf(tray), '#c9962a');
+          slam('30', boxOf(tray), '#c9962a', 0, 'great');
           burst(boxOf(tray), GOLD, 60, 1.4);
           tell(t('trento.say.even'), 'gold');
         });
       if (e.k === 'charge')
         later(at, () => {
           slam(String(e.total), boxOf(tray), '#d63a1e');
+          sfx('fire', { wait: 150 });
           wave(boxOf(tray), '#ff7a35', 2.2, 200);
           burst(boxOf(tray), FIRE, 80, 1.6, 200);
           shake(el, 1.3, 230);
@@ -197,7 +200,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         end += e.k === 'guard' || e.die ? 1000 : 150;
         later(end, () => {
           wave(boxOf(seat(e.who)), '#ffd75a', 2, 0);
-          slam('🛡️', boxOf(seat(e.who)), '#c9962a');
+          slam('🛡️', boxOf(seat(e.who)), '#c9962a', 0, 'shield');
           if (e.k === 'block') shake(el, 0.9);
           burst(boxOf(seat(e.who)), TIER_SPARKS[5]!, 50, 1.4);
           tell(t('trento.say.' + e.k + (e.k === 'block' && e.die ? 'Die' : ''), { name: name(e.who) }), 'gold');
@@ -211,7 +214,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         if (big)
           later(end + pause, () => {
             rays(boxOf(tray));
-            slam(t('trento.slam.' + e.why), boxOf(tray), '#c9962a');
+            slam(t('trento.slam.' + e.why), boxOf(tray), '#c9962a', 0, 'great');
             burst(boxOf(tray), TIER_SPARKS[5]!, 110, 1.9);
             shake(el, 0.8);
             tell(t(`trento.say.${e.why}`, { name: name(e.who), n: e.n }), 'gold');
@@ -229,7 +232,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         end += 500;
         later(end, () => {
           const b = boxOf(seat(e.who));
-          slam('🎁', b, '#c9962a');
+          slam('🎁', b, '#c9962a', 0, 'gift');
           fountain(b, ['#e0463a', '#ffd75a', '#6fe0a0', '#6cc6ff'], 60);
           tell(t(`trento.gift.${e.who === you ? 'you' : 'they'}.${e.what}`, { name: name(e.who), n: e.n }), 'gold');
         });
@@ -241,7 +244,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       if (e.k === 'fury') {
         end += 700;
         later(end, () => {
-          slam('×' + e.n, boxOf(tray), '#d63a1e');
+          slam('×' + e.n, boxOf(tray), '#d63a1e', 0, 'fury');
           wave(boxOf(tray), '#ff7a35', 2.4);
           burst(boxOf(tray), FIRE, 90, 1.8);
           shake(el, 1.2);
@@ -339,7 +342,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   /** with a number of rounds, the most points wins: a crown shows who is ahead */
   const now = v.players.filter((p) => !p.out).map((p) => points.get(p.id) ?? p.points);
   const lead = v.rules.rounds && Math.min(...now) < Math.max(...now) ? Math.max(...now) : 0;
-  const toggle = (i: number) => setPicked((x) => (x.includes(i) ? x.filter((k) => k !== i) : [...x, i]));
+  const toggle = (i: number) => (sfx('pick'), setPicked((x) => (x.includes(i) ? x.filter((k) => k !== i) : [...x, i])));
   const choosing = mine && !busy && v.phase === 'attack' && !v.attack!.who;
   const might = power(v);
   const canHit = new Set(choosing ? v.targets : []);
@@ -348,6 +351,9 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const ask = v.phase === 'block' && !busy ? v.ask! : null;
   const myBlock = ask?.who === you && !over;
   const isBot = !!snap.players.find((p) => p.id === v.turnId)?.bot;
+  // not while the last move is still being shown
+  const called = (mine && !busy && v.phase === 'start') || (myBlock && !busy);
+  useEffect(() => void (called && sfx('turn')), [called]);
 
   const status = over || lastDie
     ? ' '

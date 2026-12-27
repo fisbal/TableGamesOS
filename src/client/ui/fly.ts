@@ -1,9 +1,12 @@
+import { sfx } from '../sound/sound';
+
 /**
  * Flies a copy of `target` from `from` to where `target` sits, along a soft arc,
  * then reveals the real element. Used for every card / token move so each
  * player sees where things come from, including other players' moves.
  */
 export function flyTo(from: Element | null, target: Element | null, opts: { duration?: number; delay?: number; spin?: number } = {}) {
+  if (from && target) sfx('card', { wait: (opts.delay ?? 0) + (opts.duration ?? 520) * 0.6 });
   if (!from || !target || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const a = from.getBoundingClientRect();
   const b = target.getBoundingClientRect();
@@ -57,6 +60,8 @@ export function flyTo(from: Element | null, target: Element | null, opts: { dura
 
 /** Floats a small label (e.g. "+400") from one element to another. */
 export function flyLabel(text: string, from: Element | null, to: Element | null, cls = 'fly-label') {
+  // a card seen from its back, points lost, points won
+  if (from && to) /-fly|-pass/.test(cls) ? sfx('flip', { wait: /-fly/.test(cls) ? 250 : 0 }) : / bad/.test(cls) ? sfx('bad', { vol: 0.75, gap: 300 }) : sfx('gain', { gap: 120 });
   if (!from || !to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const a = from.getBoundingClientRect();
   const b = to.getBoundingClientRect();

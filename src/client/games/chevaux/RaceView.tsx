@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import { EXIT_MS, HIT_MS, HOME_MS, HOP_MS, ROLL_MS, STABLE, cellOf, hasShelters, homeAt, homeCount, type CAction, type CView, type Move } from '../../../games/chevaux/logic';
@@ -98,11 +99,13 @@ export default function RaceView({ snap, send, playerName: fullName, playerColor
       if (e.k === 'roll') {
         setThrown({ by: e.by, die: e.die, n: v.seq });
         setRolling(true);
+        sfx('die');
         later(ROLL_MS - 60, () => setRolling(false));
         at += ROLL_MS;
       } else if (e.k === 'move') {
         const by = e.by;
         later(at, () => {
+          if (e.from === STABLE) sfx('whoosh');
           board.move(by, e.horse, e.from, e.to);
           if (e.from === STABLE && !v.ev.some((x) => x.k === 'hit')) tell(by === you ? t('chevaux.say.outYou') : t('chevaux.say.out', { name: name(by) }));
         });
@@ -149,6 +152,8 @@ export default function RaceView({ snap, send, playerName: fullName, playerColor
   /* ---------- playing ---------- */
   const act = (a: CAction) => send({ t: 'action', action: a });
   const choosing = mine && !busy && v.phase === 'move';
+  const called = mine && !busy && v.phase !== 'move';
+  useEffect(() => void (called && sfx('turn')), [called]);
   useEffect(() => board?.setTurn(over || busy ? null : (v.players.find((p) => p.id === v.turnId)?.arm ?? null)), [board, over, busy, v.turnId, v.players]);
   useEffect(() => {
     if (!board) return;

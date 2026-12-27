@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Beat, Show } from '../three/podium/show';
 import { useI18n } from '../i18n';
+import { music, preloadMusic, sfx, stopMusic } from '../sound/sound';
 import '../podium.css';
 
 const load = () => import('../three/podium/show');
 /** Fetches the show during the game, so that it starts at once at the end. */
-export const preloadPodium = () => void load().catch(() => {});
+export const preloadPodium = () => {
+  preloadMusic('intro', 'bronze', 'silver', 'cup', 'winner');
+  void load().catch(() => {});
+};
+/** The piece for each moment. Beats come a little after the moment itself: 0.1 s for the cup, 0.25 s for the rest. */
+export function score(b: Beat, place: number) {
+  if (b.k === 'intro') music('intro');
+  else if (b.k === 'medal') music(place === 2 ? 'silver' : 'bronze', 0, 0.4);
+  else if (b.k === 'cup') music('cup', 0, 0.6);
+  else if (b.k === 'raise') music('winner', 0, 0.15);
+}
 
 export interface PodiumEntry {
   id: string;
@@ -41,6 +52,13 @@ export function EndStage({ data, live, wait = 1100, children }: { data: PodiumDa
     const id = setTimeout(() => setOpen(true), wait);
     return () => clearTimeout(id);
   }, [open]);
+  // without the 3D show, the winner still gets the fanfare
+  const flat = open && live && !!data?.entries.length && (failed || calm());
+  useEffect(() => {
+    if (!flat) return;
+    const song = music('winner');
+    return () => song.stop(0.4);
+  }, [flat]);
   if (!open) return null;
   if (!data?.entries.length || failed)
     return (
@@ -75,6 +93,8 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
   const skipped = useRef(false);
   const skip = () => {
     skipped.current = true;
+    stopMusic(0.5);
+    sfx('great');
     setBeat({ k: 'results' });
     show.current?.skip();
   };
@@ -96,7 +116,11 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
                 plate: [t(`${data.gameId}.name`), new Date().toLocaleDateString(lang === 'fr' ? 'fr-CA' : 'en-CA', { day: 'numeric', month: 'long', year: 'numeric' })],
               },
               still,
-              onBeat: (b) => !off && !skipped.current && setBeat(b),
+              onBeat: (b) => {
+                if (off || skipped.current) return;
+                setBeat(b);
+                score(b, b.k === 'medal' ? top[b.i]!.place : 1);
+              },
             }),
       )
       .then((s) => {
@@ -115,6 +139,7 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
     return () => {
       off = true;
       clearTimeout(late);
+      if (!still) stopMusic(0.5);
       show.current?.dispose();
       show.current = null;
     };

@@ -15,8 +15,11 @@ import { FacesProvider } from './ui/Avatar';
 import { BragShow, preloadBrag, type BragItem } from './ui/Brag';
 import { myAvatar, myOptions } from './ui/mine';
 import { SpeakingNow, type VoiceKit } from './ui/Voice';
+import { hush, preloadMusic, sfx, startSound } from './sound/sound';
 import { LiveVoice } from './voice/live';
 import { ClipPlayer } from './voice/clips';
+
+startSound();
 
 export function App() {
   const { t } = useI18n();
@@ -61,6 +64,23 @@ export function App() {
     setVoice(null);
     setVoiceErr(null);
   }, []);
+
+  // people come first: music and effects are quieter while anybody talks
+  useEffect(() => {
+    if (!voice) return;
+    const see = () => {
+      hush('call', voice.live.get().mode !== 'off');
+      const c = voice.clips.get();
+      hush('clip', !!c.id && !c.loading);
+    };
+    const a = voice.live.subscribe(see), b = voice.clips.subscribe(see);
+    return () => {
+      a();
+      b();
+      hush('call', false);
+      hush('clip', false);
+    };
+  }, [voice]);
 
   const events = useCallback(
     () => ({
@@ -170,6 +190,18 @@ export function App() {
     const id = setTimeout(() => faces.split(' ').forEach(preloadBrag), 3000);
     return () => clearTimeout(id);
   }, [playing, faces]);
+
+  // a message while the chat is closed, and somebody new at the table
+  const lastSaid = snap?.chat.filter((m) => m.from && m.from !== snap.you).at(-1)?.id ?? 0;
+  const seated = snap?.status === 'lobby' ? snap.players.length : 0;
+  const was = useRef({ code: '', said: 0, seated: 0 });
+  useEffect(() => {
+    const w = was.current, code = snap?.code ?? '';
+    was.current = { code, said: lastSaid, seated };
+    if (!code || w.code !== code) return;
+    if (lastSaid > w.said && !chatRef.current) sfx('chat');
+    if (w.seated && seated > w.seated) sfx('join');
+  }, [snap?.code, lastSaid, seated]);
 
   // Installed Android app: keep running in the background while at a table (the host's phone runs it).
   const soloGame = !!(snap && clientGame(snap.gameId)?.solo);

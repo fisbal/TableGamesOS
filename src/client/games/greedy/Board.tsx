@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { countUp, flyLabel } from '../../ui/fly';
+import { sfx } from '../../sound/sound';
 import type { BoardProps } from '../registry';
 import type { GView, Variant } from '../../../games/greedy/logic';
 import { scoreDice, stepsFor } from '../../../games/greedy/logic';
@@ -80,7 +81,10 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
   const [flash, setFlash] = useState<{ text: string; tone: 'bad' | 'good' | 'gold'; key: number } | null>(null);
 
   useEffect(() => setSel([]), [snap.rev]);
+  const threw = useRef(v.rollId);
   useEffect(() => {
+    if (threw.current !== v.rollId) sfx(v.roll.length === 1 ? 'die' : 'dice', { wait: 60 });
+    threw.current = v.rollId;
     setRolling(true);
     const id = setTimeout(() => setRolling(false), 1050);
     return () => clearTimeout(id);
@@ -124,6 +128,7 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
     let f: typeof flash = null;
     if (e.kind === 'bust')
       f = { text: e.playerId === snap.you ? t('greedy.bustMe', { pts: fmt(e.lost, lang) }) : t('greedy.bust', { name: playerName(e.playerId), pts: fmt(e.lost, lang) }), tone: 'bad', key: snap.rev };
+    if (e.kind === 'hot') sfx('great');
     if (e.kind === 'hot') f = { text: t('greedy.hot', { n: v.rules.dice }), tone: 'gold', key: snap.rev };
     if (e.kind === 'final') f = { text: t('greedy.final', { name: playerName(e.playerId), target: fmt(v.rules.target, lang) }), tone: 'gold', key: snap.rev };
     if (e.kind === 'bank') f = { text: t('greedy.banked', { name: playerName(e.playerId), pts: fmt(e.points, lang) }), tone: 'good', key: snap.rev };
@@ -136,7 +141,7 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
   const selPts = useMemo(() => (sel.length ? scoreDice(sel.map((i) => v.roll[i]), v.rules.variant) : 0), [sel, v]);
   const bustRoll = v.phase === 'start' && v.lastEvent?.kind === 'bust' ? v.lastEvent.roll : null;
   const tray = bustRoll ?? v.roll;
-  const toggle = (i: number) => setSel((s) => (s.includes(i) ? s.filter((x) => x !== i) : [...s, i]));
+  const toggle = (i: number) => (sfx('pick'), setSel((s) => (s.includes(i) ? s.filter((x) => x !== i) : [...s, i])));
   const leader = Math.max(...v.players.map((p) => p.score));
   const left = v.diceLeft - sel.length;
   const remaining = v.phase === 'choose' ? (left > 0 ? left : v.rules.hotDice ? v.rules.dice : 0) : v.diceLeft;

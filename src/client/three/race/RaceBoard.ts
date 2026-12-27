@@ -2,6 +2,7 @@
  * The Petits Chevaux table in 3D: an inlaid wooden board (a square one with four arms, a round one with up to ten),
  * raised staircases, a stable for each player and the horses. It only draws: the game tells it which move to play.
  */
+import { sfx } from '../../sound/sound';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -217,6 +218,7 @@ export class RaceBoard {
         m.rotation.z = Math.cos(Math.PI * k) * 0.2 * Math.min(1, lift * 3);
       }, () => {
         m.rotation.z = 0;
+        sfx('hoof', { gap: 30 });
         next?.();
       });
     };
@@ -244,6 +246,8 @@ export class RaceBoard {
 
   /** A horse that was caught flies back to its stable, head over heels. */
   sendBack(id: string, horse: number) {
+    sfx('hit', { vol: 0.8 });
+    sfx('fall', { wait: 120 });
     const p = this.rider(id), m = this.mesh(id, horse);
     p.horses[horse] = -1;
     const { pos, yaw } = this.place(p, horse, -1);
@@ -261,6 +265,7 @@ export class RaceBoard {
 
   /** The sixth step: a leap to the middle, a proud turn, then back to the stable on a golden base. */
   comeHome(id: string, horse: number) {
+    sfx('great', { wait: 250 });
     const p = this.rider(id), m = this.mesh(id, horse);
     const a = m.position.clone(), top = new THREE.Vector3(0, riseOf(STEPS) + 0.14, 0), y0 = m.rotation.y;
     const back = this.place(p, horse, this.lap - 1 + STEPS);

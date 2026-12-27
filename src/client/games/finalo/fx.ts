@@ -3,6 +3,8 @@
  * game. Purely visual: nothing here can be tapped or holds up a move.
  * One canvas for all particles, removed when the last one fades.
  */
+import { sfx } from '../../sound/sound';
+
 const COLOURS = ['#ff6d86', '#ffc14d', '#35d3d0', '#a68bff'];
 export const GOLD = ['#fff3c4', '#f6dc86', '#d8ae3c', '#ffb84d'];
 export const paint = (c: number) => (c < 0 ? COLOURS : [COLOURS[c]!, COLOURS[c]!, '#fff6df']);
@@ -93,6 +95,7 @@ export function burst(at: Box | null, colours: string[], n = 26, power = 1, wait
 }
 /** Paper and stars thrown up, falling slowly. */
 export function fountain(at: Box | null, colours: string[], n = 110) {
+  sfx('pop', { gap: 400 });
   if (!at) return;
   add(
     Array.from({ length: n }, () => {
@@ -127,6 +130,7 @@ export function wave(at: Box | null, colour: string, size = 1, wait = 0) {
 }
 /** Golden rays turning behind a player. */
 export function rays(at: Box | null, wait = 0) {
+  sfx('shine', { wait, gap: 500 });
   if (!at || calm()) return;
   const el = overlay('fo-rays', at);
   run(el, [{ transform: 'translate(-50%,-50%) scale(.2) rotate(0deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1) rotate(50deg)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%) scale(1.15) rotate(150deg)', opacity: 0 }], 1500, wait, 'ease-out');
@@ -138,6 +142,7 @@ const SIGNS = {
 };
 /** A big sign over the table: Pause drops on the skipped player, the U-turn spins the way play now goes. */
 export function sign(kind: keyof typeof SIGNS, at: Box | null, dir = 1, wait = 0) {
+  sfx('whoosh', { wait });
   if (!at || calm()) return;
   const el = overlay('fo-sign is-' + kind, at, SIGNS[kind]);
   if (kind === 'turn') {
@@ -145,8 +150,9 @@ export function sign(kind: keyof typeof SIGNS, at: Box | null, dir = 1, wait = 0
     run(el, [{ transform: `translate(-50%,-50%) scale(.3) rotate(${-200 * dir}deg)`, opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1) rotate(0deg)', opacity: 1, offset: 0.4 }, { transform: `translate(-50%,-50%) scale(1.35) rotate(${260 * dir}deg)`, opacity: 0 }], 1150, wait, 'ease-in-out');
   } else run(el, [{ transform: 'translate(-50%,-50%) scale(3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.92)', opacity: 1, offset: 0.28 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%,-50%) scale(.8)', opacity: 0 }], 1150, wait);
 }
-/** "+4" slams on the table. */
-export function slam(text: string, at: Box | null, colour: string, wait = 0) {
+/** "+4" slams on the table; `sound` = what it sounds like. */
+export function slam(text: string, at: Box | null, colour: string, wait = 0, sound = 'slam') {
+  sfx(sound, { wait: wait + 110 });
   if (!at || calm()) return;
   const el = overlay('fo-slam', at);
   el.textContent = text;
@@ -155,6 +161,7 @@ export function slam(text: string, at: Box | null, colour: string, wait = 0) {
 }
 /** The table shakes under a heavy card. */
 export function shake(el: Element | null, force = 1, wait = 0) {
+  sfx('thud', { wait, vol: Math.min(1, 0.35 + force * 0.4) });
   if (!el || calm()) return;
   const p = [0, -9, 8, -6, 5, -3, 2, 0].map((d, i) => ({ transform: `translate(${d * force}px, ${(i % 2 ? 4 : -3) * force * (1 - i / 7)}px)` }));
   el.animate(p, { duration: 420, delay: wait, easing: 'linear' });

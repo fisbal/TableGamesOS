@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { BoardProps } from '../registry';
 import type { SView, Shape, Vow, SAction } from '../../../games/surpass/logic';
@@ -239,6 +240,7 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
     const r = v.lastRound;
     if (r && r.round > seenRound.current) {
       seenRound.current = r.round;
+      sfx('gong', { vol: 0.8 });
       setSummary(r);
       for (const l of r.lines) {
         const seat = rootRef.current?.querySelector(`[data-seat="${l.id}"] .sp-score`);
@@ -260,6 +262,7 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
     if (last.kind === 'play') {
       root.querySelectorAll('[data-zone=pile] .scard').forEach((el, i) => flyTo(from, el, { delay: i * 45, duration: 480 }));
       if (last.shape?.kind === 'eclipse') {
+        sfx('eclipse', { wait: 250 });
         root.classList.remove('is-eclipse');
         void root.offsetWidth;
         root.classList.add('is-eclipse');
