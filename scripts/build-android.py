@@ -139,7 +139,7 @@ def design(sex):
         put(bone, 'white', foot.both(over).both(part, .003).cut(ankle, .004) if bone == 'LeftFoot' else foot.both(over).both(part, .003), L); put(bone, 'shell', foot.grow(.004).both(half((0, .0005, 0), (0, -1, 0)), .003).both(sole).both(part, .003), L)
     put('LeftFoot', 'core', ball(T + [0, .006, 0], .036), L)
     # neck
-    put('Neck', 'core', rod(J('Neck') - [0, .05, 0], J('Head') + [0, -.01, -.012], .045 * k, .04 * k), C)
+    put('Neck', 'core', rod(J('Neck') - [0, .05, 0], J('Neck') - [0, .035, 0], .045 * k, .042 * k), C)  # the painted head brings its own neck
     return out
 
 MATS = ('shell', 'white', 'core', 'glow'); made = {}

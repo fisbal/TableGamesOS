@@ -5,9 +5,10 @@
  */
 import * as THREE from 'three';
 import { avatarDef, AVATARS, type AvatarDef } from '../../../shared/avatars';
-import { facePic, FACES, headPic, PATCH, picture, type Face } from '../../ui/portraits';
+import { facePic, FACES, painting, PATCH, picture, type Face } from '../../ui/portraits';
 import { canvas, clamp, mix } from '../podium/kit';
 import { androidPaint, readAndroid, type Android, type Sex } from './android';
+import { headPaint, loadHead } from './head';
 import heads from './heads.json';
 import androidData from './android.bin?inline';
 
@@ -42,12 +43,12 @@ export function loadStock(): Promise<Android> {
   }));
 }
 
-export interface Person { def: AvatarDef; pics: Pics; stock: Android }
+export interface Person { def: AvatarDef; pics: Pics; stock: Android; shape: THREE.BufferGeometry }
 const known = (word?: string) => avatarDef(word) ?? AVATARS[0]!;
 export async function loadPerson(word?: string): Promise<Person> {
   const def = known(word);
-  const [s, ...all] = await Promise.all([loadStock(), picture(headPic(def.id)), ...FACES.map((f) => picture(facePic(def.id, f)))]);
-  return { def, stock: s, pics: Object.fromEntries((['smile', ...FACES] as const).map((k, i) => [k, all[i]!])) as Pics };
+  const [s, shape, ...all] = await Promise.all([loadStock(), loadHead(def.id), picture(painting(def.id)), ...FACES.map((f) => picture(facePic(def.id, f)))]);
+  return { def, stock: s, shape, pics: Object.fromEntries((['smile', ...FACES] as const).map((k, i) => [k, all[i]!])) as Pics };
 }
 
 // ---- how people walk and run: angles in degrees over one step cycle, from the heel strike of that leg
@@ -64,8 +65,8 @@ function wave(v: number[], t: number) {
 }
 
 const SIZE = 512, V = () => new THREE.Vector3();
-/** the picture's side, and how far the painted neck goes down into the body, in metres */
-const PIC = 0.66, SUNK: Record<Sex, number> = { him: 0.145, her: 0.082 };
+/** the picture's side in metres, and where the bottom of the painted neck sits: height and depth from the neck bone */
+const PIC = 0.55, SEAT: Record<Sex, [number, number]> = { him: [-0.035, -0.006], her: [-0.03, -0.006] };
 const a = V(), b = V(), c = V(), t = V(), d = V(), p = V(), e = V(), u = V(), v = V();
 const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), wq = new THREE.Quaternion(), eu = new THREE.Euler();
 const X = new THREE.Vector3(1, 0, 0), RAD = Math.PI / 180;
@@ -184,24 +185,17 @@ export class Figure {
       }
     }
 
-    // the painted head, a little rounded so that it does not look like a card when it turns
+    // the painted head
     const [cv, ctx] = canvas(SIZE, SIZE);
     this.ctx = ctx;
     this.map = new THREE.CanvasTexture(cv);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 8;
-    const g = new THREE.PlaneGeometry(PIC, PIC, 20, 20), at0 = g.getAttribute('position') as THREE.BufferAttribute;
-    const [nx, ny] = this.spec.neck as [number, number];
-    g.translate((0.5 - nx) * PIC, (ny - 0.5) * PIC, 0);
-    for (let i = 0; i < at0.count; i++) {
-      const x = at0.getX(i) / 0.2, y = (at0.getY(i) - 0.27) / 0.26;
-      // the collar comes forward, over the chest of the body's own clothes
-      const low = clamp((0.05 - at0.getY(i)) / 0.11);
-      at0.setZ(i, mix(0.075 * Math.max(-0.6, 1 - x * x - 0.45 * Math.min(1, y * y)), 0.075 - 0.12 * x * x, low * low * (3 - 2 * low)));
-    }
-    this.face = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.map, transparent: true, alphaTest: 0.03, toneMapped: false, shadowSide: THREE.DoubleSide }));
+    const [nx, ny, nz] = this.spec.neck;
+    this.face = new THREE.Mesh(o.shape, headPaint(this.map));
+    this.face.scale.setScalar(PIC);
+    this.face.position.set(-nx * PIC, -ny * PIC, -nz * PIC);
     this.face.castShadow = true;
-    this.face.renderOrder = 2;
     this.face.userData.keep = true;
     this.head.add(this.face);
     this.body.add(this.head);
@@ -318,29 +312,26 @@ export class Figure {
     this.face.material.color.setScalar(this.lit);
   }
 
-  /** The head sits on the neck and leans with it, but always shows its face: it follows half of the turn. */
+  /** The head sits on the neck and moves with it. With someone to `watch` it turns towards them as far as a neck can. */
   private carry() {
-    const n = this.bone('Neck');
+    const n = this.bone('Neck'), [up, out] = SEAT[this.def.she ? 'her' : 'him'];
     n.getWorldPosition(a);
     this.body.worldToLocal(a);
     this.body.getWorldQuaternion(pq).invert();
     n.getWorldQuaternion(q).premultiply(pq);
-    a.add(b.set(0, -SUNK[this.def.she ? 'her' : 'him'], 0).applyQuaternion(q));
-    this.bone('Head').getWorldQuaternion(q);
-    this.body.getWorldQuaternion(pq);
-    q.premultiply(pq.invert());
-    eu.setFromQuaternion(q, 'YXZ');
+    a.add(b.set(0, up, out).applyQuaternion(q));
     this.head.position.copy(a);
-    let yaw = clamp(eu.y, -1.2, 1.2), tilt = eu.z;
+    this.bone('Head').getWorldQuaternion(q);
+    q.premultiply(pq);
     if (this.watch) {
+      eu.setFromQuaternion(q, 'YXZ');
       this.root.worldToLocal(b.copy(this.watch));
-      const eye = Math.atan2(b.x - a.x, b.z - a.z), off = Math.atan2(Math.sin(yaw - eye), Math.cos(yaw - eye));
-      yaw = eye + 0.5 * Math.tanh(off / 0.6);
-      tilt = eu.z * Math.cos(eye) + eu.x * Math.sin(eye);
+      const eye = Math.atan2(b.x - a.x, b.z - a.z), off = Math.atan2(Math.sin(eye - eu.y), Math.cos(eye - eu.y));
+      // the more they are to the side, the more it looks back; nobody turns their head right round
+      eu.set(eu.x, eu.y + 0.95 * Math.tanh(off * 0.62) * (1 - 0.6 * clamp((Math.abs(off) - 2) / 1.1)), eu.z, 'YXZ');
+      q.setFromEuler(eu);
     }
-    this.head.rotation.set(clamp(eu.x, -0.5, 0.5) * 0.8, yaw, clamp(tilt, -0.6, 0.6), 'YXZ');
-    // in front of the neck and of the collar behind it
-    this.head.translateZ(0.085).translateY(0.035);
+    this.head.quaternion.copy(q);
   }
 
   /** Turns a bone around one of the figure's own axes. */
@@ -508,14 +499,13 @@ export class Figure {
 
   /** World place of the mouth or the crown of the head. */
   spot(what: 'mouth' | 'crown', out: THREE.Vector3) {
-    const [nx, ny] = this.spec.neck as [number, number], [mx, my] = this.spec.mouth as [number, number];
+    const [nx, ny] = this.spec.neck, [mx, my] = this.spec.mouth as [number, number];
     this.head.updateWorldMatrix(true, false);
-    return this.head.localToWorld(what === 'mouth' ? out.set((mx - nx) * PIC, (ny - my) * PIC, 0.08) : out.set(0, (ny - 0.07) * PIC, 0));
+    return this.head.localToWorld(what === 'mouth' ? out.set((mx - nx) * PIC, (1 - my - ny) * PIC, 0.17) : out.set(0, (0.95 - ny) * PIC, 0));
   }
 
   dispose() {
     this.map.dispose();
-    this.face.geometry.dispose();
     this.face.material.dispose();
     this.skeleton.dispose();
     for (const m of this.mats) m.dispose();
