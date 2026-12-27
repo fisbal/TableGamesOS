@@ -5,6 +5,8 @@
  * safe; over 30 you attack: roll six dice for the number of points above 30, and
  * every die that shows it takes that many points from a rival, for as long as it
  * keeps coming. At 0 you are out.
+ * Or in several heats: the last player standing wins the heat, everybody starts again, and
+ * the most heats win the game.
  * Points also come back: for exactly 30, for six of a kind or a straight, and for
  * knocking somebody out. Better dice bring a surprise gift each time.
  */
@@ -21,9 +23,9 @@ export const LUCK = 0.5;
 
 /** Points won: exactly 30; six of a kind or a straight (never a loss, whatever the total); a rival knocked out; a gift of points. */
 export const GAIN = { even: 5, six: 10, straight: 10, out: 5, gift: 5 } as const;
-/** Points come back, so a long game heats up (last player standing only): from these rounds on, each hit counts double, then triple. */
+/** Points come back, so a long game heats up: from these rounds on, each hit counts double, then triple. */
 export const FURY = [6, 10] as const;
-export const power = (s: Pick<TState, 'rules' | 'round'>) => (s.rules.rounds ? 1 : 1 + FURY.filter((r) => s.round >= r).length);
+export const power = (s: Pick<TState, 'round'>) => 1 + FURY.filter((r) => s.round >= r).length;
 /** What a gift can be: points, throwing the dice on the table once more, or ice that saves from the next loss under 30. */
 export type Gift = 'points' | 'reroll' | 'ice';
 /** What six dice make besides their total. */
@@ -35,7 +37,7 @@ export function comboOf(d: number[]): 'six' | 'straight' | null {
 export interface Rules {
   /** who gets hit: the attacker's choice, or always the next player */
   aim: 'choose' | 'next';
-  /** 0 = until one player is left; otherwise the number of rounds */
+  /** 0 = until one player is left; otherwise the number of heats, each won by the last player standing */
   rounds: number;
   /** points everyone starts with */
   start: number;
@@ -50,8 +52,12 @@ export interface TPlayer {
   /** gifts in hand: a second throw, and ice against the next loss under 30 */
   reroll?: boolean;
   ice?: boolean;
-  /** 0 = still playing; otherwise 1 for the first one out, 2 for the second… */
+  /** 0 = still playing (in this heat); otherwise 1 for the first one out, 2 for the second… */
   out: number;
+  /** heats won */
+  wins?: number;
+  /** watches the deciding heat */
+  sit?: boolean;
   /** left the table for good */
   left?: boolean;
 }
@@ -68,6 +74,8 @@ export type Ev =
   | { k: 'gift'; who: string; what: Gift; n: number }
   | { k: 'reroll'; by: string }
   | { k: 'fury'; n: number }
+  /** a heat is over and the next one begins */
+  | { k: 'heat'; n: number; who: string; decider: boolean }
   | { k: 'dice'; who: string; tier: number }
   | { k: 'out'; who: string; by: string | null };
 
@@ -79,6 +87,8 @@ export interface TState {
   /** index of the first player: a round ends when play comes back there */
   first: number;
   round: number;
+  /** which heat this is (missing = the first one) */
+  heat?: number;
   /** 'block' = play waits for somebody who can block */
   phase: 'start' | 'pick' | 'attack' | 'block';
   /** dice rolled and still to choose from */
@@ -100,16 +110,19 @@ export type TView = TState & {
   turnId: string;
   /** players who can be attacked now */
   targets: string[];
-  /** when somebody has just gone out: how long the end of the game waits for them to leave the table (ms) */
+  /** at the end: how long the winners' show waits for the last move to be seen, and for whoever has just gone out to leave the table (ms) */
   endWait?: number;
+  /** why it ended, for the results */
+  end?: { reason: 'heats' };
   /** best first; `sort` puts players who are out in the order they went */
   standings: { id: string; score: number; sort: number }[] | null;
 };
 
 /** What the table shows one after the other (Board.tsx): the robots wait for it, in ms. */
-const SHOW_MS: Partial<Record<Ev['k'], number>> = { dice: 1500, guard: 1300, block: 1300, extra: 1500, gain: 1300, gift: 1700, reroll: 300, fury: 1500 };
+const SHOW_MS: Partial<Record<Ev['k'], number>> = { dice: 1500, guard: 1300, block: 1300, extra: 1500, gain: 1300, gift: 1700, reroll: 300, fury: 1500, heat: 4800 };
 /** Length of the scene shown when somebody goes out. */
 export const EXIT_MS = 6400;
+const extraMs = (s: TState) => s.ev.reduce((ms, e) => ms + (SHOW_MS[e.k] ?? 0), 0);
 const leaving = (s: TState) => s.ev.some((e) => e.k === 'out' && !s.players.find((p) => p.id === e.who)!.left);
 const throwDice = (n: number, rng: Rng) => Array.from({ length: n }, () => 1 + Math.floor(rng() * 6));
 export const sum = (d: number[]) => d.reduce((a, b) => a + b, 0);
@@ -122,7 +135,7 @@ function clone(s: TState): TState {
 export function rulesFrom(o: Record<string, string | number>): Rules {
   const rounds = Number(o.rounds);
   const start = Number(o.start);
-  return { aim: o.aim === 'next' ? 'next' : 'choose', rounds: [5, 10].includes(rounds) ? rounds : 0, start: [20, 30, 50].includes(start) ? start : GOAL };
+  return { aim: o.aim === 'next' ? 'next' : 'choose', rounds: [3, 5, 10].includes(rounds) ? rounds : 0, start: [20, 30, 50].includes(start) ? start : GOAL };
 }
 
 /** The next player still in the game after place `i`. */
@@ -176,8 +189,48 @@ function earn(s: TState, p: TPlayer, stars: number, rng: Rng) {
   }
 }
 
-function lastOne(s: TState): boolean {
+/** One player left: the heat is over. The next one begins, or the game ends after the last. */
+function endHeat(s: TState): boolean {
+  if (!s.rules.rounds) return false;
   const left = alive(s);
+  if (left.length > 1) return false;
+  const here = s.players.filter((p) => !p.left);
+  if (here.length < 2) return false;
+  const won = left[0]!;
+  won.wins = (won.wins ?? 0) + 1;
+  const heat = s.heat ?? 1;
+  const most = Math.max(...here.map((p) => p.wins ?? 0));
+  const ahead = here.filter((p) => (p.wins ?? 0) === most);
+  s.phase = 'start';
+  s.roll = [];
+  s.kept = [];
+  s.attack = null;
+  s.ask = null;
+  if (heat >= s.rules.rounds && ahead.length === 1) {
+    s.winner = [ahead[0]!.id];
+    return true;
+  }
+  // level after the last heat: those in front play one more between themselves
+  const decider = heat >= s.rules.rounds;
+  s.heat = heat + 1;
+  s.round = 1;
+  for (const p of here) {
+    p.points = s.rules.start;
+    p.sit = decider && !ahead.includes(p);
+    p.out = 0;
+    if (p.sit) (p.points = 0), (p.out = 1);
+  }
+  // each heat is opened by the next player
+  do s.first = (s.first + 1) % s.players.length;
+  while (s.players[s.first]!.out);
+  s.turn = s.first;
+  s.ev.push({ k: 'heat', n: s.heat, who: won.id, decider });
+  return true;
+}
+
+function lastOne(s: TState): boolean {
+  if (endHeat(s)) return true;
+  const left = s.rules.rounds ? s.players.filter((p) => !p.left) : alive(s);
   if (left.length > 1) return false;
   s.winner = left.map((p) => p.id);
   s.phase = 'start';
@@ -199,13 +252,8 @@ function nextTurn(s: TState) {
     s.turn = (s.turn + 1) % s.players.length;
     if (s.turn !== s.first) continue;
     s.round++;
-    if (!s.rules.rounds && (FURY as readonly number[]).includes(s.round)) s.ev.push({ k: 'fury', n: power(s) });
+    if ((FURY as readonly number[]).includes(s.round)) s.ev.push({ k: 'fury', n: power(s) });
   } while (s.players[s.turn]!.out);
-  if (s.rules.rounds && s.round > s.rules.rounds) {
-    s.round = s.rules.rounds;
-    const best = Math.max(...alive(s).map((p) => p.points));
-    s.winner = alive(s).filter((p) => p.points === best).map((p) => p.id);
-  }
 }
 
 /** An extra die has come: everybody with a block may stop it, one after the other from the player after `from`. */
@@ -323,7 +371,7 @@ export const trento: GameModule<TState, TAction, TView> = {
   minPlayers: 2,
   maxPlayers: 10,
   // time to see the dice land and the hits arrive, and a player go
-  botMs: (s) => 1500 + (leaving(s) ? EXIT_MS : s.phase === 'pick' ? 0 : 500) + s.ev.reduce((ms, e) => ms + (SHOW_MS[e.k] ?? 0), 0),
+  botMs: (s) => 1500 + (leaving(s) ? EXIT_MS : s.phase === 'pick' ? 0 : 500) + extraMs(s),
   options: [
     robotLevel,
     {
@@ -332,6 +380,7 @@ export const trento: GameModule<TState, TAction, TView> = {
       default: 0,
       choices: [
         { value: 0, label: 'opt.rounds.0' },
+        { value: 3, label: 'opt.rounds.3' },
         { value: 5, label: 'opt.rounds.5' },
         { value: 10, label: 'opt.rounds.10' },
       ],
@@ -444,14 +493,17 @@ export const trento: GameModule<TState, TAction, TView> = {
 
   // open information: every die is on the table
   view(s) {
-    const sort = (p: TPlayer) => (p.out ? p.out - 100 : p.points);
+    const heats = s.rules.rounds > 0;
+    const sort = (p: TPlayer) => (heats ? (p.wins ?? 0) : p.out ? p.out - 100 : p.points);
     return {
       ...s,
       turnId: s.players[s.turn]!.id,
       targets: targets(s),
-      endWait: leaving(s) ? EXIT_MS + 1500 : undefined,
+      // the trophy never cuts the last move short
+      endWait: s.winner ? (leaving(s) ? EXIT_MS + 1500 : 2400) + extraMs(s) : undefined,
+      end: s.winner && heats ? { reason: 'heats' } : undefined,
       standings: s.winner
-        ? s.players.filter((p) => !p.left || s.winner!.includes(p.id)).map((p) => ({ id: p.id, score: p.points, sort: sort(p) })).sort((a, b) => b.sort - a.sort)
+        ? s.players.filter((p) => !p.left || s.winner!.includes(p.id)).map((p) => ({ id: p.id, score: heats ? (p.wins ?? 0) : p.points, sort: sort(p) })).sort((a, b) => b.sort - a.sort)
         : null,
     };
   },
@@ -466,10 +518,11 @@ export const trento: GameModule<TState, TAction, TView> = {
     const p = s.players[i]!;
     p.left = true;
     s.seq++;
-    if (p.out) return s;
+    if (p.out) return lastOne(s), s;
     knockOut(s, p, null);
     p.block = false;
-    if (i === s.turn || alive(s).length < 2) nextTurn(s);
+    if (lastOne(s)) return s;
+    if (i === s.turn) nextTurn(s);
     else if (s.ask?.who === playerId && s.ask.what === 'die') askDie(s, i);
     else if (s.attack?.who === playerId) {
       // the target walked away: the attack goes on against somebody else
@@ -577,7 +630,7 @@ export function trentoBot(s: TState, playerId: string, rng: Rng): TAction | null
     const low = list.reduce((a, b) => (b.points < a.points ? b : a));
     const high = list.reduce((a, b) => (b.points > a.points ? b : a));
     // Hard finishes off whoever is within reach, otherwise wears down the strongest
-    return { t: 'strike', who: (level === 3 && !s.rules.rounds && low.points <= s.attack!.face * 2 * power(s) ? low : high).id };
+    return { t: 'strike', who: (level === 3 && low.points <= s.attack!.face * 2 * power(s) ? low : high).id };
   }
   if (s.phase === 'start') return { t: 'roll' };
   const order = s.roll.map((_, i) => i).sort((a, b) => s.roll[b]! - s.roll[a]!);

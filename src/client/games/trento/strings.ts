@@ -4,8 +4,9 @@ export const trentoStrings = {
     pitch: 'Six dice, one number: 30. Fall short and you bleed points; go over and you attack. Last shield standing wins.',
     'opt.rounds': 'End of the game',
     'opt.rounds.0': 'Last player standing',
-    'opt.rounds.5': '5 rounds, most points',
-    'opt.rounds.10': '10 rounds, most points',
+    'opt.rounds.3': '3 rounds',
+    'opt.rounds.5': '5 rounds',
+    'opt.rounds.10': '10 rounds',
     'opt.aim': 'Who gets attacked',
     'opt.aim.choose': 'The attacker chooses',
     'opt.aim.next': 'The next player',
@@ -20,7 +21,19 @@ export const trentoStrings = {
     theirTurn: '{name} is playing',
     thinking: '{name} is playing…',
     striking: '{name} attacks with {n}s!',
-    round: 'Round {n} of {of}',
+    heat: 'Round {n} of {of}',
+    decider: 'Deciding round',
+    heatWon: '{name} wins the round!',
+    heatYou: 'You win the round!',
+    heatNext: 'Round {n} of {of}: everybody starts again!',
+    heatTie: 'A tie at the top! One deciding round.',
+    wins: 'Rounds won: {n}',
+    sit: 'Watching',
+    watchHeat: 'You are out. You are back for the next round!',
+    watchSit: 'Deciding round: watch how it ends!',
+    'exit.back': 'Back for the next round',
+    'exit.last': 'It was the last round',
+    'end.heats': 'The most rounds won',
     kept: 'Dice kept',
     need: '{n} more to reach 30, with {d} dice',
     need1: '{n} more to reach 30, with 1 die',
@@ -36,7 +49,6 @@ export const trentoStrings = {
     stop: 'Stop at {n}',
     all: 'Pick them all',
     best: 'Keep the best',
-    lead: 'Has the most points',
     attack: 'Attack {name}!',
     again: 'Again! {n} dice',
     aim: 'Tap a player’s shield to attack.',
@@ -106,7 +118,8 @@ export const trentoStrings = {
       'Your dice — they start white and change when you play well: coloured, ice, fire, light, then gold. Reaching 30, hitting and knocking players out move them on.\n' +
       'Gifts — each new kind of dice before gold brings a surprise: 5 points 🎁, a second chance 🔁 (throw all the dice on the table again, once) or protective ice 🧊 (your next loss under 30 is cancelled).\n' +
       'Gold — once your dice are golden, luck sometimes adds a die to your attack; when two players have gold it can also give a block. It works once, against an attack on you or the extra die of another player: you are asked each time, and you choose when to use it.\n' +
-      'The end — the last player standing wins. From round 6 hits count double, and from round 10 triple. The host can choose a game of 5 or 10 rounds instead: the most points wins, and hits stay simple.\n' +
+      'The end — the last player standing wins. After five turns each, hits count double, and after nine, triple.\n' +
+      '3, 5 or 10 rounds — the last player standing wins the round, then everybody starts again with the same points and keeps their dice and gifts. The most rounds won wins the game, and only then comes the trophy. A tie at the top is settled by a deciding round.\n' +
       'Options — the attacker chooses the target, or always hits the next player; start with 20, 30 or 50 points.',
   },
   fr: {
@@ -114,8 +127,9 @@ export const trentoStrings = {
     pitch: 'Six dés, un seul nombre : 30. En dessous, vous perdez des points ; au-dessus, vous attaquez. Le dernier bouclier debout gagne.',
     'opt.rounds': 'Fin de la partie',
     'opt.rounds.0': 'Dernier joueur debout',
-    'opt.rounds.5': '5 tours, le plus de points',
-    'opt.rounds.10': '10 tours, le plus de points',
+    'opt.rounds.3': '3 manches',
+    'opt.rounds.5': '5 manches',
+    'opt.rounds.10': '10 manches',
     'opt.aim': 'Qui se fait attaquer',
     'opt.aim.choose': 'L’attaquant choisit',
     'opt.aim.next': 'Le joueur suivant',
@@ -130,7 +144,19 @@ export const trentoStrings = {
     theirTurn: '{name} joue',
     thinking: '{name} joue…',
     striking: '{name} attaque avec des {n} !',
-    round: 'Tour {n} sur {of}',
+    heat: 'Manche {n} sur {of}',
+    decider: 'Manche décisive',
+    heatWon: '{name} gagne la manche !',
+    heatYou: 'Vous gagnez la manche !',
+    heatNext: 'Manche {n} sur {of} : tout le monde repart !',
+    heatTie: 'Égalité en tête ! Une manche décisive.',
+    wins: 'Manches gagnées : {n}',
+    sit: 'Regarde',
+    watchHeat: 'Vous êtes éliminé. Vous revenez à la prochaine manche !',
+    watchSit: 'Manche décisive : regardez la fin !',
+    'exit.back': 'De retour à la prochaine manche',
+    'exit.last': 'C’était la dernière manche',
+    'end.heats': 'Le plus de manches gagnées',
     kept: 'Dés gardés',
     need: 'Encore {n} pour atteindre 30, avec {d} dés',
     need1: 'Encore {n} pour atteindre 30, avec 1 dé',
@@ -146,7 +172,6 @@ export const trentoStrings = {
     stop: 'S’arrêter à {n}',
     all: 'Tout prendre',
     best: 'Garder les meilleurs',
-    lead: 'A le plus de points',
     attack: 'Attaquer {name} !',
     again: 'Encore ! {n} dés',
     aim: 'Touchez le bouclier du joueur à attaquer.',
@@ -216,7 +241,8 @@ export const trentoStrings = {
       'Vos dés — ils sont blancs au départ et changent quand vous jouez bien : couleur, glace, feu, lumière, puis or. Atteindre 30, toucher et éliminer les font avancer.\n' +
       'Cadeaux — chaque nouvelle sorte de dés avant l’or apporte une surprise : 5 points 🎁, une seconde chance 🔁 (relancer une fois tous les dés sur la table) ou une glace protectrice 🧊 (votre prochaine perte sous 30 est annulée).\n' +
       'L’or — avec des dés d’or, la chance ajoute parfois un dé à votre attaque ; dès que deux joueurs ont l’or, elle peut aussi donner un blocage. Il sert une seule fois, contre une attaque ou contre le dé de plus d’un autre joueur : on vous le demande à chaque fois, et vous choisissez le moment.\n' +
-      'La fin — le dernier joueur debout gagne. À partir du tour 6, les coups comptent double, et triple à partir du tour 10. L’hôte peut aussi choisir une partie en 5 ou 10 tours : le plus de points gagne, et les coups restent simples.\n' +
+      'La fin — le dernier joueur debout gagne. Après cinq tours de table, les coups comptent double, et après neuf, triple.\n' +
+      '3, 5 ou 10 manches — le dernier joueur debout gagne la manche, puis tout le monde repart avec les mêmes points et garde ses dés et ses cadeaux. Le plus de manches gagnées remporte la partie, et le trophée arrive seulement là. Une égalité en tête se règle par une manche décisive.\n' +
       'Options — l’attaquant choisit sa cible, ou frappe toujours le joueur suivant ; on commence avec 20, 30 ou 50 points.',
   },
 };
