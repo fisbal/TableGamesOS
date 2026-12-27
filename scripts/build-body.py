@@ -1,6 +1,6 @@
 """Builds the players' bodies: a man and a woman, their clothes, shoes and hands, on one skeleton.
 Everything comes from MakeHuman's assets (base mesh, targets, clothes, rig weights), CC0 1.0: github.com/makehumancommunity/makehuman, LICENSE.md part C.
-Usage: python3 scripts/build-body.py <makehuman checkout>/makehuman/data <makehuman-data>/data src/client/three/body
+Usage: python3 scripts/build-body.py <makehuman checkout>/makehuman/data <makehuman-data>/data art/body
 (the second folder is /usr/share/makehuman/data of Ubuntu's makehuman-data package, for clothes and rigs)"""
 import json, os, struct, sys
 import numpy as np

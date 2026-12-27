@@ -1,5 +1,5 @@
 /**
- * A player's person, whole: our own body (scripts/build-body.py) in clothes that match the picture, with the painted head.
+ * A player's person, whole: an android body of our own (scripts/build-android.py) in the colour of the clothes in the picture, with the painted head.
  * The body stands, walks and runs by itself; arms are posed on top by a small two-bone solver, so hands can hold a cup, wave or clap.
  * In the resting figure every bone has the same axes as the figure: x to its left, y up, z forwards.
  */
@@ -7,19 +7,11 @@ import * as THREE from 'three';
 import { avatarDef, AVATARS, type AvatarDef } from '../../../shared/avatars';
 import { facePic, FACES, headPic, PATCH, picture, type Face } from '../../ui/portraits';
 import { canvas, clamp, mix } from '../podium/kit';
-import { WARDROBE, type Outfit } from './wardrobe';
-import { androidPaint, type Android } from './android';
+import { androidPaint, readAndroid, type Android, type Sex } from './android';
 import heads from './heads.json';
-import peopleData from './people.bin?inline';
-import casualFolds from './casual-folds.webp?inline';
-import casualSoft from './casual-soft.webp?inline';
-import shirtFolds from './shirt-folds.webp?inline';
-import shirtSoft from './shirt-soft.webp?inline';
-import elegantFolds from './elegant-folds.webp?inline';
-import elegantSoft from './elegant-soft.webp?inline';
+import androidData from './android.bin?inline';
 
 type Side = 'Left' | 'Right';
-type Sex = 'him' | 'her';
 type P3 = [number, number, number];
 type Pics = Record<'smile' | Face, HTMLImageElement>;
 export type Mood = 'smile' | 'grin' | 'talk' | 'kiss' | 'wink' | 'sad' | 'shut';
@@ -37,75 +29,20 @@ export interface ArmPose {
 }
 
 // ---- what is loaded once
-type Span = [number, number];
-interface Part { pos: Record<Sex, Span>; nor: Record<Sex, Span>; uv?: Span; skin: Span; weight: Span; index: Span }
-interface Body { bones: string[]; parents: number[]; at: Record<Sex, P3[]>; tips: Record<Sex, Record<string, P3>>; parts: Record<string, Part> }
-interface Stock { body: Body; geometry(part: string, sex: Sex): THREE.BufferGeometry; tex: Record<string, THREE.Texture> }
-let stock: Promise<Stock> | null = null;
-export function loadStock(): Promise<Stock> {
+let stock: Promise<Android> | null = null;
+export function loadStock(): Promise<Android> {
   return (stock ??= (async () => {
-    const raw = atob(peopleData.slice(peopleData.indexOf(',') + 1));
+    const raw = atob(androidData.slice(androidData.indexOf(',') + 1));
     const bytes = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    const n = new DataView(bytes.buffer).getUint32(0, true), start = 4 + n;
-    const body = JSON.parse(new TextDecoder().decode(bytes.subarray(4, start))) as Body;
-    const made = new Map<string, THREE.BufferGeometry>();
-    const geometry = (part: string, sex: Sex) => {
-      const key = part + sex, old = made.get(key);
-      if (old) return old;
-      const p = body.parts[part]!, g = new THREE.BufferGeometry(), at = (s: Span) => start + s[0];
-      const pos = new Int16Array(bytes.buffer, at(p.pos[sex]), p.pos[sex][1]);
-      g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos, (v) => v / 16000), 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes.buffer, at(p.nor[sex]), p.nor[sex][1]).slice(), 3, true));
-      if (p.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(bytes.buffer, at(p.uv), p.uv[1]).slice(), 2, true));
-      g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(bytes.buffer, at(p.skin), p.skin[1]).slice(), 4));
-      g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(bytes.buffer, at(p.weight), p.weight[1]).slice(), 4, true));
-      g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes.buffer, at(p.index), p.index[1]).slice(), 1));
-      made.set(key, g);
-      return g;
-    };
-    const tex: Record<string, THREE.Texture> = { knit: knit() };
-    await Promise.all(Object.entries({ casualFolds, casualSoft, shirtFolds, shirtSoft, elegantFolds, elegantSoft }).map(async ([k, url]) => {
-      const t = new THREE.Texture(await picture(url));
-      if (k.endsWith('Soft')) t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4;
-      t.needsUpdate = true;
-      tex[k] = t;
-    }));
-    return { body, geometry, tex };
+    return readAndroid(bytes.buffer);
   })().catch((e) => {
     stock = null;
     throw e;
   }));
 }
 
-/** The stitches of a sweater, as a height map. */
-function knit() {
-  const [c, g] = canvas(64, 64);
-  g.fillStyle = '#555';
-  g.fillRect(0, 0, 64, 64);
-  for (let y = -1; y < 5; y++) for (let x = 0; x < 4; x++) for (const s of [-1, 1]) {
-    g.save();
-    g.translate(x * 16 + 8 + s * 3.7, y * 16 + 8);
-    g.rotate(s * -0.42);
-    const f = g.createRadialGradient(0, 0, 0, 0, 0, 9);
-    f.addColorStop(0, '#fff');
-    f.addColorStop(1, 'rgba(85,85,85,0)');
-    g.fillStyle = f;
-    g.scale(0.5, 1);
-    g.beginPath();
-    g.arc(0, 0, 9, 0, 7);
-    g.fill();
-    g.restore();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(46, 46);
-  t.anisotropy = 4;
-  return t;
-}
-
-export interface Person { def: AvatarDef; pics: Pics; stock: Stock; android?: Android }
+export interface Person { def: AvatarDef; pics: Pics; stock: Android }
 const known = (word?: string) => avatarDef(word) ?? AVATARS[0]!;
 export async function loadPerson(word?: string): Promise<Person> {
   const def = known(word);
@@ -190,7 +127,7 @@ export class Figure {
     this.pics = o.pics;
     this.clock = phase * 2.1;
     this.blinkAt = this.clock + 1.2;
-    const { body, geometry, tex } = o.stock, sex: Sex = o.def.she ? 'her' : 'him', wear = WARDROBE[o.def.id]!;
+    const body = o.stock, sex: Sex = o.def.she ? 'her' : 'him';
     this.spec = (heads as unknown as Record<string, Figure['spec']>)[o.def.id]!;
     const at = body.at[sex];
     body.bones.forEach((name, i) => {
@@ -209,13 +146,10 @@ export class Figure {
     this.root.add(this.body);
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(this.list);
-    const paint = o.android && androidPaint(this.spec.cloth);
-    if (paint) this.mats.push(...Object.values(paint));
-    const pieces: [THREE.BufferGeometry, THREE.Material][] = paint
-      ? (['shell', 'white', 'core', 'glow'] as const).map((k) => [o.android![sex][k], paint[k]])
-      : this.dress(wear, tex).map(([part, mat]) => [geometry(part, sex), mat]);
-    for (const [geo, mat] of pieces) {
-      const m = new THREE.SkinnedMesh(geo, mat);
+    const paint = androidPaint(this.spec.cloth);
+    this.mats.push(...Object.values(paint));
+    for (const k of ['shell', 'white', 'core', 'glow'] as const) {
+      const m = new THREE.SkinnedMesh(body.parts[sex][k], paint[k]);
       m.bind(this.skeleton, new THREE.Matrix4());
       m.frustumCulled = false;
       m.castShadow = m.receiveShadow = true;
@@ -278,26 +212,6 @@ export class Figure {
     this.draw();
     this.update(0);
     for (const s of ['Left', 'Right'] as const) this.root.worldToLocal(this.bone(s + 'Foot').getWorldPosition(this.ankles[s]));
-  }
-
-  private dress(o: Outfit, tex: Record<string, THREE.Texture>): [string, THREE.Material][] {
-    const cloth = (color: THREE.ColorRepresentation, x: THREE.MeshPhysicalMaterialParameters = {}) => {
-      const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.82, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.4), side: THREE.DoubleSide, ...x });
-      this.mats.push(m);
-      return m;
-    };
-    const worn = (kind: 'casual' | 'shirt' | 'elegant') => ({ map: tex[kind + 'Soft'], normalMap: tex[kind + 'Folds'], normalScale: new THREE.Vector2(0.9, 0.9) });
-    const skin = new THREE.MeshPhysicalMaterial({ color: this.spec.skin, roughness: 0.55, sheen: 0.25, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.5 });
-    this.mats.push(skin);
-    const top = o.top ?? this.spec.cloth;
-    const parts: [string, THREE.Material][] = [
-      ['hands', skin], ['neck', skin],
-      [o.kind, o.kind === 'sweater' ? cloth(top, { map: tex.casualSoft, bumpMap: o.knit === false ? null : tex.knit, bumpScale: 1.1, sheen: 0.6 }) : cloth(top, worn(o.kind === 'shirt' ? 'shirt' : 'elegant'))],
-      [o.shoe, cloth(o.shoes, { roughness: o.shoe === 'shoes' ? 0.35 : 0.6, sheen: 0 })],
-    ];
-    if (o.skirt) parts.push(['skirt', cloth(o.legs, worn('elegant'))], ['legs', o.tights ? cloth(o.tights, { roughness: 0.6 }) : skin]);
-    else parts.push(['jeans', cloth(o.legs, worn('casual'))]);
-    return parts;
   }
 
   bone(name: string) {
@@ -561,7 +475,7 @@ export class Figure {
     if (palm !== undefined) this.palm[s] = palm && new THREE.Vector3(...palm);
   }
 
-  /** Darker clothes and hands, for places with strong lamps. */
+  /** Darker body, for places with strong lamps. */
   dim(k: number) {
     for (const m of this.mats) (m as THREE.MeshPhysicalMaterial).color.multiplyScalar(k);
   }

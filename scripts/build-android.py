@@ -1,15 +1,16 @@
 """
-Our own android body, drawn here with formulas (signed distances), on the skeleton of people.bin: src/client/three/body/android.bin
-Run (numpy, scipy, scikit-image): python scripts/build-android.py src/client/three/body
+Our own android body, drawn here with formulas (signed distances), on the skeleton of art/body/people.bin (scripts/build-body.py): src/client/three/body/android.bin
+Run (numpy, scipy, scikit-image, fast-simplification): python scripts/build-android.py art/body src/client/three/body
 Only the middle and the left side are designed; the right side is the mirror. Every piece hangs on one bone, as in a real machine.
 Materials: shell (the colour of the person's clothes), white, core (dark joints), glow (small lights).
 """
 import json, struct, sys
 import numpy as np
 from scipy.interpolate import PchipInterpolator
+import fast_simplification
 from skimage.measure import marching_cubes
-OUT = sys.argv[1]; STEP = float(sys.argv[2]) if len(sys.argv) > 2 else .0045
-raw = open(OUT + '/people.bin', 'rb').read(); n = struct.unpack('<I', raw[:4])[0]; H = json.loads(raw[4:4 + n]); BONES = H['bones']
+IN, OUT = sys.argv[1:3]; STEP = .003; KEEP = float(sys.argv[3]) if len(sys.argv) > 3 else .042
+raw = open(IN + '/people.bin', 'rb').read(); n = struct.unpack('<I', raw[:4])[0]; H = json.loads(raw[4:4 + n]); BONES = H['bones']
 nz = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 def smax(a, b, k): h = np.clip(.5 + .5 * (a - b) / k, 0, 1); return b + (a - b) * h + k * h * (1 - h)
 def smin(a, b, k): return -smax(-a, -b, k)
@@ -65,12 +66,12 @@ def design(sex):
     w = sh - .018 if not she else sh - .028; chest = loft((0, y0, .0), (0, y1, -.008), [
         (0, w * .70, .083 * k, .082 * k), (.22, w * .80, .1 * k, .094 * k), (.52, w * .97, (.122 if not she else .128) * k, .108 * k), (.74, w * 1.0, .112 * k, .108 * k), (.92, w * .84, .078 * k, .088 * k), (1.0, w * .64, .055 * k, .07 * k)], power=2.5, r=.035)
     socket = ball(J('Arm') + [.022, -.022, 0], .076 * k); chest = chest.cut(socket, .008)
-    ye = y0 + (y1 - y0) * (.60 if not she else .74); emblem = np.array([0, ye, .2]); hole = disc(emblem, (0, 0, 1), .029, .2)
+    ye = y0 + (y1 - y0) * .47; emblem = np.array([0, ye, .2]); hole = disc(emblem, (0, 0, 1), .029, .2)
     # the lower flanks are white, the rest is coloured
     line = lambda p: (p[..., 1] - (y0 + .062) - np.abs(p[..., 0]) * .55) * .87
     low = Sdf(line, [-9] * 3, [9] * 3); up = Sdf(lambda p: -line(p) + .003, [-9] * 3, [9] * 3)
     mid = lambda p: np.where(p[..., 2] < 0, p[..., 0], 1.)
-    yoke = lambda p: np.where(p[..., 2] > 0, (np.abs(p[..., 0]) * .55 + (p[..., 1] - ye) - .078 * k) * .87, 1.)
+    yoke = lambda p: np.where(p[..., 2] > 0, (np.abs(p[..., 0]) * .55 + (p[..., 1] - y0) - (.25 if not she else .24)) * .87, 1.)
     face = chest.grow(.004).both(up, .003).seam(mid).seam(yoke); put('Spine2', 'shell', Sdf(face.f, chest.lo - .01, chest.hi + .01).cut(hole, .003), C)
     put('Spine2', 'white', Sdf(chest.both(low, .003).f, chest.lo, [chest.hi[0], y0 + .2, chest.hi[2]]), C)
     # inside the hole: a dark plate with the light
@@ -142,11 +143,23 @@ def design(sex):
     return out
 
 MATS = ('shell', 'white', 'core', 'glow'); made = {}
-def mesh(sdf, step):
+def mesh(sdf, step, name):
     lo, hi = sdf.lo - 2 * step, sdf.hi + 2 * step; N = np.ceil((hi - lo) / step).astype(int) + 1; ax = [lo[i] + np.arange(N[i]) * step for i in range(3)]
     P = np.stack(np.meshgrid(*ax, indexing='ij'), -1); v = sdf.f(P)
     if v.min() >= 0: return None
     p, f, _, _ = marching_cubes(v, 0, spacing=(step,) * 3, allow_degenerate=True); p = p + lo; e = step * .4
+    q, f = fast_simplification.simplify(p.astype('f4'), f.astype('i4'), target_count=max(120 if 'Hand' in name and name != 'LeftHand' else 340, int(len(f) * KEEP)), agg=4); p = q.astype(float)
+    # back onto the exact surface
+    grad = lambda p: (lambda G: G / np.maximum(np.linalg.norm(G, axis=1, keepdims=True), 1e-9))(np.stack([sdf.f(p + e * np.eye(3)[i]) - sdf.f(p - e * np.eye(3)[i]) for i in range(3)], -1))
+    snap = lambda p: p - np.clip(sdf.f(p), -.001, .001)[:, None] * grad(p); p = snap(p)
+    # a triangle folded over its neighbour would be a pinhole: spread its corners
+    E_ = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]], f[:, [1, 0]], f[:, [2, 1]], f[:, [0, 2]]])
+    for _ in range(12):
+        c = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); g = grad(p); out = np.sign((c * g[f[:, 0]]).sum(1).sum())
+        bad = np.unique(f[((c * (g[f[:, 0]] + g[f[:, 1]] + g[f[:, 2]])).sum(1) * out <= 0)])
+        if not len(bad): break
+        mean = np.zeros_like(p); np.add.at(mean, E_[:, 0], p[E_[:, 1]]); mean /= np.maximum(np.bincount(E_[:, 0], minlength=len(p)), 1)[:, None]
+        m = mean.copy(); q = p.copy(); q[bad] = .4 * p[bad] + .6 * m[bad]; p = np.where(np.isin(np.arange(len(p)), bad)[:, None], snap(q), p)
     G = np.stack([sdf.f(p + e * np.eye(3)[i]) - sdf.f(p - e * np.eye(3)[i]) for i in range(3)], -1); G /= np.maximum(np.linalg.norm(G, axis=1, keepdims=True), 1e-9)
     # triangles must look outwards
     c = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); f = f[:, ::-1] if (c * G[f[:, 0]]).sum() < 0 else f
@@ -154,7 +167,7 @@ def mesh(sdf, step):
 for sex in ('him', 'her'):
     acc = {m: ([], [], [], [], []) for m in MATS}; count = dict.fromkeys(MATS, 0)
     for bone, mat, sdf, side, step, to in design(sex):
-        r = mesh(sdf, step)
+        r = mesh(sdf, step, bone)
         if r is None: print('empty', bone, mat); continue
         p, G, f = r
         if not side: assert bone in BONES
@@ -162,11 +175,12 @@ for sex in ('him', 'her'):
             b = bone.replace('Left', 'Right') if s < 0 else bone; q = p * [s, 1, 1]; g = G * [s, 1, 1]; ff = f if s > 0 else f[:, ::-1]
             a = acc[mat]; a[0].append(q); a[1].append(g); a[2].append(ff + count[mat]); b2 = to[0].replace('Left', 'Right') if to and s < 0 else to[0] if to else b
             a[3].append(np.tile([BONES.index(b), BONES.index(b2)], (len(q), 1))); a[4].append(np.clip((p - to[1]) @ (to[2] - to[1]) / ((to[2] - to[1]) @ (to[2] - to[1])) * 12 - 11, 0, 1) if to else np.zeros(len(q))); count[mat] += len(q)
-    made[sex] = {m: [np.concatenate(x) for x in a] for m, a in acc.items()}; print(sex, count, 'triangles', sum(len(a[2]) for a in made[sex].values()))
+    assert max(count.values()) < 65536; made[sex] = {m: [np.concatenate(x) for x in a] for m, a in acc.items()}; print(sex, count, 'triangles', sum(len(a[2]) for a in made[sex].values()))
 blob = b''
 def put(a):
     global blob
     blob += b'\0' * (-len(blob) % 4); o = len(blob); blob += a.tobytes(); return [o, a.size]
-head = {sex: {m: {'pos': put(np.round(a[0] * 16000).astype('<i2')), 'nor': put(np.round(a[1] * 127).astype('i1')), 'bone': put(a[3].astype('u1')), 'part': put(np.round(a[4] * 255).astype('u1')), 'index': put(a[2].astype('<u4').ravel())} for m, a in made[sex].items()} for sex in made}
+head = {sex: {m: {'pos': put(np.round(a[0] * 16000).astype('<i2')), 'nor': put(np.round(a[1] * 127).astype('i1')), 'bone': put(a[3].astype('u1')), 'part': put(np.round(a[4] * 255).astype('u1')), 'index': put(a[2].astype('<u2').ravel())} for m, a in made[sex].items()} for sex in made}
+head = {'bones': BONES, 'parents': H['parents'], 'at': H['at'], 'tips': H['tips'], 'parts': head}
 j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
 open(OUT + '/android.bin', 'wb').write(struct.pack('<I', len(j)) + j + blob); print('android.bin', (4 + len(j) + len(blob)) // 1024, 'KB')

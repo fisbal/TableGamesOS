@@ -38,8 +38,9 @@
 - Painted people (Martin chose them on 2026-12-26 after refusing our 3D heads: never go back to those): twenty to choose from (`src/shared/avatars.ts`), on the home page and in
   the lobby. `<Avatar>` finds the face from the seat colour. Pictures in `src/client/ui/people`: `<id>.webp` (cut-out portrait), `.small`, and `.blink .wink .kiss .sad` = only the
   eyes and the mouth, laid over the portrait (`PATCH`, `BADGE` in `src/client/ui/portraits.ts`). In the page: `<Painted>`.
-  In 3D scenes (podium, Trento exit, show after a great move) they have full bodies of our own (Martin wanted the bodies kept, 2026-12-26): `Figure` in `src/client/three/body/figure.ts`, the painted head
-  (`<id>.head.webp`, `scripts/paint/heads.py`) on a body built by `scripts/build-body.py` from MakeHuman's CC0 assets, dressed like the portrait (`wardrobe.ts`). No Mixamo files. The round badge is only the fallback on slow devices.
+  In 3D scenes (podium, Trento exit, show after a great move) the painted head (`<id>.head.webp`, `scripts/paint/heads.py`) sits on an android body of our own (Martin, 2026-12-26: "I like android body but
+  with the head we have"; never a badge without a body): `Figure` in `src/client/three/body/figure.ts`, `android.ts` (materials; the coloured parts take the colour of the painted clothes), `android.bin` drawn by formulas in
+  `scripts/build-android.py` on the skeleton of `art/body/people.bin`. No Mixamo files. The dressed human bodies of 1.0.463 are kept in `art/body` and `scripts/build-body.py`. The round badge is only the fallback on slow devices.
   They are made in `scripts/paint/` (README there), originals in `art/painted`. An old choice such as `stella-5` still means `stella`; never rename an id.
   After a very good move the player's person shows off (`src/client/ui/Brag.tsx`, 3D in `src/client/three/body/brag.ts`: walk, words, two-finger kiss, then one of five dances from `dance.ts` at random): a new game needs its rule in `src/games/brag.ts`, using only what the whole table
   sees. The host spaces the shows out (`BRAG_GAP_MS`). Preview pages: `PAGE=avatars` or `PAGE=moves npx vite build -c demo/vite.config.ts` (every move of everybody); the 3D scenes on the demo server: `/stand.html?a=rex,luna,gusto`,
