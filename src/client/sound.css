@@ -29,3 +29,8 @@
 }
 /* the narrowest phones: back, sound, language, microphone and chat leave no room for the logo of the lobby */
 @media (max-width: 350px) { .lobby .topbar .brand { display: none; } }
+/* a tablet with the microphone open: the title needs a little of the room between the buttons */
+@media (min-width: 641px) and (max-width: 900px) {
+  .topbar-game .topbar-actions { gap: 5px; }
+  .topbar-game .topbar-actions .btn-small { padding-inline: 10px; }
+}
