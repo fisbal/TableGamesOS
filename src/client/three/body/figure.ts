@@ -485,13 +485,15 @@ export class Figure {
     if (since > 0.13) this.blinkAt = this.clock + 2.1 + ((this.clock * 7.3) % 1.7);
     const m = this.wanted, blink = since > 0 && since <= 0.13;
     const f: 'smile' | Face = m === 'kiss' || m === 'sad' || m === 'wink' ? m : m === 'shut' || blink ? 'blink' : 'smile';
-    const talk = m === 'talk' ? Math.round(this.open * 5) : 0, key = f + talk;
+    const talk = m === 'talk' ? Math.round(this.open * 5) : 0, lids = m === 'sad' && blink, key = f + talk + lids;
     if (key === this.shown) return;
     this.shown = key;
     const g = this.ctx;
     g.clearRect(0, 0, SIZE, SIZE);
     g.drawImage(this.pics.smile, 0, 0, SIZE, SIZE);
     if (f !== 'smile') g.drawImage(this.pics[f], PATCH.x * SIZE, PATCH.y * SIZE, PATCH.w * SIZE, PATCH.w * SIZE);
+    // sad people keep their eyes open, so they blink too
+    if (lids) g.drawImage(this.pics.blink, PATCH.x * SIZE, PATCH.y * SIZE, PATCH.w * SIZE, PATCH.w * SIZE);
     if (talk) {
       // the chin goes down with the words
       const y = this.spec.mouth[1]! * SIZE, by = talk * 1.5;

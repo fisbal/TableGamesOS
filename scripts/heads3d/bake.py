@@ -18,7 +18,7 @@ SKIN = dict(maya=(140, 76, 51))   # the side of the face, where the middle of th
 COLD = ('ziggy', 'ace', 'gusto', 'coco')
 NECK = .064   # how much neck shows under the chin at most, whatever the portrait shows
 SQUARE = dict(ace=.55, milo=.65)   # a square jaw: how much of the usual curve
-FRAME = dict(ace=(38, 32, 36), milo=(44, 38, 40))   # glasses, where the picture does not show them
+FRAME = dict(rex=(46, 36, 40), ace=(38, 32, 36), milo=(44, 38, 40))   # glasses, where the picture does not show them
 HER = {k: j < 10 for j, k in enumerate(IDS)}; S = 512; sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 def normals(v, f):
     n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); o = np.stack([np.bincount(f.ravel(), np.repeat(n[:, k], 3), len(v)) for k in range(3)], 1); return o / (np.linalg.norm(o, axis=1, keepdims=True) + 1e-12)
@@ -143,7 +143,11 @@ def bake(i, faces=11000):
     # no seam: where the portrait ends, the colours beside it take its tone, and lose it slowly further on
     rim = (w > .25) & (w < .97) & (on < .05) & (np.abs(smooth(v, f, hair, 4) - np.round(hair)) < .02); kind = np.round(hair) > .5; good = rim & np.where(kind, FD(dark) < .5, FD(skin) < .45); Vs = smooth(v, f, V, 3); good &= (i not in SKIN) | (C.sum(1) < 1.12 * Vs.sum(1)); lr = np.clip(np.log((C + 12) / (Vs + 12)), -.7, .7); same = coo_matrix(A); keep_ = kind[same.row] == kind[same.col]; A2 = coo_matrix((same.data[keep_], (same.row[keep_], same.col[keep_])), A.shape).tocsr(); L2 = diags(np.asarray(A2.sum(1)).ravel()) - A2; M = L2 + diags(good * 6 + (6e-3 if i in SKIN else 1.2e-3))
     tone = np.stack([cg(M, good * 6. * lr[:, k], rtol=1e-4, maxiter=500, M=diags(1 / M.diagonal()))[0] for k in range(3)], 1); V = np.clip((V + 12) * np.exp(tone * (1 - sm(.3, .8, on))[:, None]) - 12, 0, 255)
-    if i in FRAME: bump = ((v - smooth(v, f, v, 40)) * n).sum(1) > .0022; arm = bump & (np.abs(Y - ey_ + .012) < .032) & (U(v[:, 0]) > .72) & (v[:, 2] > zc - .03); g_ = smooth(v, f, (arm | (thin & (U(v[:, 0]) > .5) & (U(v[:, 0]) < .97) & (np.abs(Y - ey_) < .1) & (v[:, 2] > zc - .02))) * 1., 1)[:, None]; g_ = np.clip(g_ * 1.7, 0, 1); w = w * (1 - g_[:, 0]); V = V * (1 - g_) + np.array(FRAME[i]) * (.9 + .5 * lum)[:, None] * g_; V = V.clip(0, 255)
+    if i in FRAME: bump = ((v - smooth(v, f, v, 40)) * n).sum(1) > .0022; arm = bump & (np.abs(Y - ey_ + .012) < .032) & (U(v[:, 0]) > .72) & (v[:, 2] > zc - .03)
+    if i == 'rex': d_ = v[:, 0] - (ex_ + mx_) / 2; e_ = np.abs(Y - ey_) < .09   # not his ears
+    if i in FRAME: g_ = smooth(v, f, (arm | (thin & (U(v[:, 0]) > .5) & (U(v[:, 0]) < .97) & (np.abs(Y - ey_) < .1) & (v[:, 2] > zc - .02))) * 1., 1)[:, None]; g_ = np.clip(g_ * 1.7, 0, 1)
+    if i == 'rex': g_ = g_ * (~e_ | ((d_ < .77 * d_[e_].max()) & (d_ > .78 * d_[e_].min())))[:, None]
+    if i in FRAME: w = w * (1 - g_[:, 0]); V = V * (1 - g_) + np.array(FRAME[i]) * (.9 + .5 * lum)[:, None] * g_; V = V.clip(0, 255)
     # ---- light enough for a phone
     pv, pf = fs.simplify(v.astype('f4'), f.astype('i4'), target_count=faces, agg=3); tree = cKDTree(v); nr = tree.query(pv)[1]; pf = wind(pv, n[nr], pf)
     # its colours go in a picture of their own (w under them), wound round the head: far finer than the triangles
