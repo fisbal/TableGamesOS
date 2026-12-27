@@ -99,7 +99,7 @@ async function run(size) {
 
   if (GAME === 'trento') {
     // The last choices must be the ones the game is played with: 5 rounds, next player only, 50 points.
-    await p.locator('.opt').nth(0).locator('.chip').nth(1).click();
+    await p.locator('.opt').nth(0).locator('.chip').nth(2).click();
     await p.locator('.opt').nth(1).locator('.chip').nth(1).click();
     await p.locator('.opt').nth(2).locator('.chip').nth(2).click();
   }

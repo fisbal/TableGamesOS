@@ -97,7 +97,11 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const handOf = () => new Map<string, { reroll?: boolean; ice?: boolean }>(v.players.map((p) => [p.id, { reroll: p.reroll, ice: p.ice }]));
   const [hands, setHands] = useState(handOf);
   const [say, setSay] = useState<{ key: number; text: string; tone: string } | null>(null);
-  const [exits, setExits] = useState<{ id: string; place: number; face: number }[]>([]);
+  const [exits, setExits] = useState<{ id: string; place: number; face: number; note?: string }[]>([]);
+  /** between two heats: who won, and the score */
+  const [heat, setHeat] = useState<{ who: string; n: number; decider: boolean } | null>(null);
+  const heats = v.rules.rounds;
+  const wins = (p: TView['players'][number]) => p.wins ?? 0;
   const [coach, setCoach] = useState(() => {
     try {
       return !localStorage.getItem(COACH) ? 0 : localStorage.getItem(COACH_GIFTS) ? -1 : COACH_STEPS - 1;
@@ -128,6 +132,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     if (old.seq === v.seq) return;
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    setHeat(null);
     if (!el || v.seq !== old.seq + 1) {
       setBusy(false);
       setRolling(false);
@@ -228,6 +233,17 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         });
         end += 900;
       }
+      if (e.k === 'heat') {
+        // whoever fell leaves the table first
+        end += v.ev.some((x) => x.k === 'out' && !v.players.find((p) => p.id === x.who)?.left) ? 5600 : 600;
+        later(end, () => {
+          setHeat(e);
+          sfx('great');
+          fountain(boxOf(tray), GOLD, 80);
+        });
+        end += 3600;
+        later(end, () => (setHeat(null), settleNow()));
+      }
       if (e.k === 'gift') {
         end += 500;
         later(end, () => {
@@ -293,7 +309,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           burst(b, [...FIRE, '#fff'], 90, 2);
           wave(b, '#ff5a2a', 2.6);
           fountain(b, ['#d8ae3c', '#8a5f14', color(e.who)], 46);
-          setExits((x) => [...x, { id: e.who, place, face: face?.face ?? 0 }]);
+          setExits((x) => [...x, { id: e.who, place, face: face?.face ?? 0, note: !heats ? undefined : v.ev.some((x) => x.k === 'heat') || (v.heat ?? 1) < heats ? 'back' : 'last' }]);
         });
         end += 300;
       }
@@ -339,9 +355,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     const good = v.roll.flatMap((d, i) => (d >= 5 ? [i] : []));
     return good.length ? good : [v.roll.indexOf(Math.max(...v.roll))];
   };
-  /** with a number of rounds, the most points wins: a crown shows who is ahead */
-  const now = v.players.filter((p) => !p.out).map((p) => points.get(p.id) ?? p.points);
-  const lead = v.rules.rounds && Math.min(...now) < Math.max(...now) ? Math.max(...now) : 0;
+  /** the next heat is already dealt, but the table still shows the end of the last one */
+  const closing = busy && v.ev.some((e) => e.k === 'heat');
   const toggle = (i: number) => (sfx('pick'), setPicked((x) => (x.includes(i) ? x.filter((k) => k !== i) : [...x, i])));
   const choosing = mine && !busy && v.phase === 'attack' && !v.attack!.who;
   const might = power(v);
@@ -376,7 +391,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const seatOf = (p: TView['players'][number], big = false) => {
     const can = canHit.has(p.id);
     const Tag = (can ? 'button' : 'div') as 'button';
-    const gone = !!p.out && !(points.get(p.id) ?? 0);
+    const gone = (!!p.out || closing) && !(points.get(p.id) ?? 0);
     return (
       <Tag
         key={p.id}
@@ -399,14 +414,14 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           </span>
         )}
         <span className="tr-name">
-          {!!lead && !gone && points.get(p.id) === lead && (
-            <span className="tr-lead" role="img" title={t('trento.lead')} aria-label={t('trento.lead')} data-testid="tr-lead">
-              👑
+          {!!heats && wins(p) > 0 && (
+            <span className="tr-wins" role="img" title={t('trento.wins', { n: wins(p) })} aria-label={t('trento.wins', { n: wins(p) })} data-testid="tr-wins">
+              🏆{wins(p)}
             </span>
           )}
           {name(p.id)}
         </span>
-        {gone && <small>{t(p.left ? 'trento.gone' : 'trento.out')}</small>}
+        {gone && <small>{t(p.left ? 'trento.gone' : p.sit ? 'trento.sit' : 'trento.out')}</small>}
       </Tag>
     );
   };
@@ -418,7 +433,11 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       </div>
 
       <div className="tr-arena">
-        {v.rules.rounds > 0 && <span className="tr-round">{t('trento.round', { n: v.round, of: v.rules.rounds })}</span>}
+        {heats > 0 && !closing && (
+          <span className="tr-round" data-testid="tr-heat">
+            {(v.heat ?? 1) > heats ? t('trento.decider') : t('trento.heat', { n: v.heat ?? 1, of: heats })}
+          </span>
+        )}
         {might > 1 && !(busy && v.ev.some((e) => e.k === 'fury')) && (
           <span className="tr-round is-fury" data-testid="tr-fury">
             🔥 {t('trento.fury' + might)}
@@ -523,11 +542,32 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
               </>
             )}
             {choosing && <p className="tr-aim">{t('trento.aim')}</p>}
-            {!mine && !over && me.out > 0 && !busy && <p className="tr-aim">{t('trento.watch')}</p>}
+            {!mine && !over && me.out > 0 && !busy && <p className="tr-aim">{t(me.sit ? 'trento.watchSit' : heats && (v.heat ?? 1) < heats ? 'trento.watchHeat' : 'trento.watch')}</p>}
           </div>
         </div>
       )}
 
+      {heat && (
+        <div className="tr-heat" data-testid="tr-heat-card" role="status">
+          <div className="tr-heat-card">
+            <span className="tr-heat-cup">🏆</span>
+            <h3>{t(heat.who === you ? 'trento.heatYou' : 'trento.heatWon', { name: name(heat.who) })}</h3>
+            <ol>
+              {v.players
+                .filter((p) => !p.left)
+                .sort((a, b) => wins(b) - wins(a))
+                .map((p) => (
+                  <li key={p.id} className={p.id === heat.who ? 'is-won' : ''}>
+                    <i style={{ background: color(p.id) }} />
+                    <span>{name(p.id)}</span>
+                    <b>{wins(p)}</b>
+                  </li>
+                ))}
+            </ol>
+            <p>{heat.decider ? t('trento.heatTie') : t('trento.heatNext', { n: heat.n, of: heats })}</p>
+          </div>
+        </div>
+      )}
       {exits[0] && (
         <ExitScene
           key={exits[0].id}
@@ -535,7 +575,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           avatar={snap.players.find((p) => p.id === exits[0]!.id)?.avatar}
           face={exits[0].face}
           title={exits[0].id === you ? t('trento.exit.you') : t('trento.exit', { name: name(exits[0].id) })}
-          note={t('trento.exit.place', { n: exits[0].place + (lang === 'fr' ? 'e' : (['', '', 'nd', 'rd'][exits[0].place] ?? 'th')) })}
+          note={exits[0].note ? t('trento.exit.' + exits[0].note) : t('trento.exit.place', { n: exits[0].place + (lang === 'fr' ? 'e' : (['', '', 'nd', 'rd'][exits[0].place] ?? 'th')) })}
           onDone={() => setExits((x) => x.slice(1))}
         />
       )}

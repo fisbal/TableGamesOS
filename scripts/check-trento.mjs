@@ -49,7 +49,7 @@ async function step(p) {
   const s = await p.evaluate(() => {
     const has = (id) => !!document.querySelector(`[data-testid=${id}]`);
     return {
-      over: !!document.querySelector('[data-over]'), coach: has('coach'), roll: has('tr-roll'), reroll: has('tr-reroll'), keep: has('tr-keep') || has('tr-best'), strike: has('tr-strike'), block: has('tr-block'), target: has('tr-target'), exit: has('tr-exit'),
+      over: !!document.querySelector('[data-over]'), heat: has('tr-heat-card'), coach: has('coach'), roll: has('tr-roll'), reroll: has('tr-reroll'), keep: has('tr-keep') || has('tr-best'), strike: has('tr-strike'), block: has('tr-block'), target: has('tr-target'), exit: has('tr-exit'),
       rolling: !!document.querySelector('.is-rolling'),
       say: document.querySelector('[data-testid=tr-say]')?.className.match(/is-(\w+)/)?.[1],
       dice: [...document.querySelectorAll('button.tr-die')].map((d) => +d.dataset.value),
@@ -57,6 +57,7 @@ async function step(p) {
   });
   if (s.over) return 'end';
   const tap = (sel, o = {}) => p.click(sel, { force: true, timeout: 1500, ...o });
+  if (s.heat && count.wantHeat) return 'heat';
   if (s.coach) return await shot(p, 'coach'), await tap('[data-testid=coach-next]'), 'ui';
   if (s.exit) return await shot(p, 'exit', 500), 'wait';
   if (s.say && s.say !== 'plain') await shot(p, 'say-' + s.say, 250);
@@ -81,6 +82,7 @@ async function play(pages, label, { until = 'end', seconds = 500 } = {}) {
   const t0 = Date.now();
   let at = Date.now(), text = '';
   for (const k of Object.keys(count)) delete count[k];
+  if (until === 'heat') Object.defineProperty(count, 'wantHeat', { value: 1, configurable: true });
   while (Date.now() - t0 < seconds * 1000) {
     for (const p of pages) {
       const k = await step(p).catch((e) => {
@@ -89,7 +91,7 @@ async function play(pages, label, { until = 'end', seconds = 500 } = {}) {
       });
       if (k !== 'wait') count[k] = (count[k] ?? 0) + 1;
     }
-    if (count.end || (typeof until === 'number' && (count.keep ?? 0) >= until)) break;
+    if (count.end || (until === 'heat' && count.heat) || (typeof until === 'number' && (count.keep ?? 0) >= until)) break;
     const now = await pages[0].evaluate(() => document.querySelector('.tr')?.innerText + [...document.querySelectorAll('.tr-die')].map((d) => d.dataset.value).join(''));
     if (now !== text) (text = now), (at = Date.now());
     if (Date.now() - at > 30000) {
@@ -99,7 +101,7 @@ async function play(pages, label, { until = 'end', seconds = 500 } = {}) {
     await pages[0].waitForTimeout(100);
   }
   console.log(`trento ${label}:`, JSON.stringify(count));
-  if (until === 'end' && !count.end) throw new Error(`trento ${label}: the game did not finish`);
+  if ((until === 'end' && !count.end) || (until === 'heat' && !count.heat)) throw new Error(`trento ${label}: the game did not finish`);
 }
 
 const only = process.env.ONLY;
@@ -119,35 +121,34 @@ if (!only || only === 'pc') {
   await shot(phone, 'end', 500);
 }
 if (!only || only === 'rounds') {
-  // Most points after 5 rounds: two devices, the best dice kept with the button, the right winner, the same options after
-  // a replay and at the next table.
+  // Heats: two devices play until the first one is over (FULL=1: to the trophy), the best dice kept with the button.
   const a = await open({ width: 360, height: 780 }, true, 'rounds-host');
   const b = await open({ width: 390, height: 844 }, true, 'rounds-friend');
-  const code = await host(a, 0, /^(5 tours|5 rounds)/, /^50 \(/);
+  const code = await host(a, 0, /^3 (manches|rounds)/, /^20 \(/);
   await b.fill('[data-testid=code]', code);
   await b.click('[data-testid=join]');
   await a.click('[data-testid=start]');
   await Promise.all([a, b].map((p) => p.waitForSelector('.tr', { timeout: 15000 })));
   useBest = true;
-  await play([a, b], 'two phones, 5 rounds');
+  const cards = [a, b].map((p) => p.waitForSelector('[data-testid=tr-heat-card]', { timeout: 400000 }).then(() => shot(p, 'heat', 500)));
+  await play([a, b], 'two phones, heats', { until: process.env.FULL ? 'end' : 'heat', seconds: 1500 });
+  await Promise.all(cards);
   for (const p of [a, b]) {
-    await p.waitForSelector('[data-testid=standings]', { timeout: 20000 });
-    const points = await p.evaluate(() => [...document.querySelectorAll('[data-testid=standings] b')].map((x) => +x.textContent));
-    const round = await p.evaluate(() => document.querySelector('.tr-round')?.textContent);
-    console.log('result', p.label, points, round);
-    if (!(points.length === 2 && points[0] >= points[1])) errors.push(`${p.label}: the most points did not win (${points})`);
-    if (points[1] > 0 && !/5\D+5/.test(round)) errors.push(`${p.label}: ended early (${round})`);
+    if (process.env.FULL) {
+      await p.waitForSelector('[data-testid=standings]', { timeout: 30000 });
+      const won = await p.evaluate(() => [...document.querySelectorAll('[data-testid=standings] b')].map((x) => +x.textContent));
+      console.log('result', p.label, won);
+      if (!(won[0] > won[1] && won[0] + won[1] >= 3)) errors.push(`${p.label}: heats won ${won}`);
+      await shot(p, 'end', 500);
+    } else {
+      await p.waitForSelector('[data-testid=tr-heat-card]', { state: 'detached', timeout: 15000 });
+      await p.waitForSelector('[data-testid=tr-heat]');
+      const now = await p.evaluate(() => [document.querySelector('[data-testid=tr-heat]').textContent, ...[...document.querySelectorAll('.tr-shield b')].map((x) => x.textContent)].join(' '));
+      console.log('after the first heat:', p.label, now);
+      if (!/2 (sur|of) 3 20 20/.test(now)) errors.push(`${p.label}: the second heat did not start afresh (${now})`);
+      await shot(p, 'second');
+    }
   }
-  await shot(a, 'end', 500);
-  const on = () => a.evaluate(() => [...document.querySelectorAll('.opt .chip.is-on')].map((c) => c.textContent).join('|'));
-  await a.click('[data-testid=again]');
-  await a.waitForSelector('.opt');
-  const again = await on();
-  if (!/^5 (tours|rounds).*50/.test(again)) errors.push(`replay lost the options: ${again}`);
-  await a.goto(URL);
-  await a.click('[data-testid=create-trento]');
-  await a.waitForSelector('.opt');
-  if ((await on()) !== again) errors.push(`the next table lost the options: ${await on()}`);
 }
 if (!only || only === 'gifts') {
   // Points won and gifts: a saved table is changed so that each one comes with the next move.
@@ -167,6 +168,9 @@ if (!only || only === 'gifts') {
     ['ice', [6, 6, 6, 4], [3, 1], { stars: 0, ice: true }, {}, [30], FR ? /glace/i : /ice/i],
     ['hand', [6, 6, 6, 4], [3, 1], { stars: 0, block: true, reroll: true, ice: true }, {}, [], /./],
     ['fury', [6, 6, 6, 4], [3, 1], { stars: 0, ice: true }, { round: 5, first: 1 }, [30], FR ? /double/i : /double/i],
+    // in heats, falling to 0 brings the next heat, and the trophy only after the last one
+    ['heat', [1, 1, 1, 1], [1, 2], { points: 3, wins: 1 }, { heat: 2, rounds: 5 }, [30], /.*/],
+    ['last', [1, 1, 1, 1], [1, 2], { points: 3 }, { heat: 5, rounds: 5 }, [0], /.*/],
   ]) {
     await p.goto('about:blank');
     await p.goto(URL + 'manifest.webmanifest').catch(() => {});
@@ -175,8 +179,10 @@ if (!only || only === 'gifts') {
       const room = JSON.parse(localStorage.getItem(k));
       const me = room.state.players.findIndex((x) => x.id === room.hostId);
       const n = room.state.players.length;
-      room.state.players.forEach((x, i) => Object.assign(x, { points: 30, out: 0, stars: 0, block: false, reroll: false, ice: false }, i === me ? mine : {}));
+      room.state.players.forEach((x, i) => Object.assign(x, { points: 30, out: 0, stars: 0, block: false, reroll: false, ice: false, wins: 0, sit: false }, i === me ? mine : {}));
       Object.assign(room.state, { round: 1, turn: me, first: me, phase: 'pick', kept, roll, attack: null, ask: null, shown: null, winner: null, ev: [] }, more);
+      room.state.rules.rounds = more.rounds ?? 0;
+      delete room.state.rounds;
       if (more.first) room.state.first = (me + 1) % n;
       Object.assign(room, { status: 'playing', winners: null });
       localStorage.setItem(k, JSON.stringify(room));
@@ -199,11 +205,29 @@ if (!only || only === 'gifts') {
     await p.click('[data-testid=tr-keep]');
     const seen = [];
     for (const t0 = Date.now(); Date.now() - t0 < 7000; await p.waitForTimeout(40)) {
+      if (await p.$('[data-testid=tr-exit]')) await shot(p, name + '-exit', 700);
       const say = await p.evaluate(() => document.querySelector('[data-testid=tr-say]')?.textContent);
       if (say && !seen.includes(say)) seen.push(say), await shot(p, `${name}-${seen.length}`, 250);
       if (seen.some((x) => words.test(x)) && Date.now() - t0 > (name === 'fury' ? 4000 : 5000)) break;
     }
-    const now = await p.evaluate(() => +document.querySelector('.tr-seat.is-me .tr-shield b').textContent);
+    if (name === 'heat') {
+      for (const t0 = Date.now(); Date.now() - t0 < 25000 && !(await p.$('[data-testid=tr-heat-card]')); await p.waitForTimeout(60))
+        if (await p.$('[data-over]')) errors.push('heat: the trophy came before the last heat');
+      await p.waitForSelector('[data-testid=tr-heat-card]', { timeout: 100 });
+      await shot(p, 'heat-card', 600);
+      await p.waitForSelector('[data-testid=tr-heat-card]', { state: 'detached' });
+      await shot(p, 'heat-next', 300);
+    }
+    if (name === 'last') {
+      await p.waitForSelector('[data-over]', { timeout: 30000 });
+      await p.waitForSelector('[data-testid=end]', { timeout: 30000 });
+      await shot(p, 'last-end', 400);
+      // the options are still there for a replay
+      await p.click('[data-testid=again]');
+      await p.waitForSelector('.opt');
+      continue;
+    }
+    const now = await p.evaluate(() => +document.querySelector('.tr-seat.is-me .tr-shield b').textContent.replace('✕', '0'));
     console.log(name, now, seen);
     if (!points.includes(now)) errors.push(`${name}: ${now} points instead of ${points}`);
     if (name === 'fury' && !(await p.$('[data-testid=tr-fury]'))) errors.push('fury: no sign that hits count double');
@@ -212,7 +236,7 @@ if (!only || only === 'gifts') {
 }
 if (!only || only === 'tablet') {
   const tab = await open({ width: 820, height: 1180 }, true, 'tablet');
-  await host(tab, 9, /^(5 tours|5 rounds)/);
+  await host(tab, 9, /^(5 manches|5 rounds)/);
   await tab.click('[data-testid=start]');
   await tab.waitForSelector('.tr', { timeout: 15000 });
   await play([tab], 'tablet, 10 players', { until: Number(process.env.TURNS || 4) });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trento, trentoBot, bestKeep, FURY, GAIN, HITS, type TState } from './logic';
+import { trento, trentoBot, bestKeep, EXIT_MS, FURY, GAIN, HITS, type TState } from './logic';
 import { seeded } from '../../shared/rng';
 import { ranking } from '../../client/ui/ranking';
 
@@ -105,14 +105,14 @@ describe('Trento: points won and gifts', () => {
     expect(u).toMatchObject({ kept: [6], roll: [6, 5, 5, 4, 5], phase: 'pick' });
     expect(trento.apply(u, 'p0', { t: 'reroll' }, dice()).ok).toBe(false);
   });
-  it('a long game heats up: hits count double, then triple, but not with a number of rounds', () => {
+  it('a long game heats up: hits count double, then triple', () => {
     const hit = (round: number, o = {}) => {
       const s = start(2, { start: 50, ...o });
       s.round = round;
       return 50 - act(all(s, 6, 6, 6, 6, 5, 5), { t: 'strike' }, dice(4, 1, 1, 1, 1, 1)).players[1]!.points;
     };
     expect([1, FURY[0] - 1, FURY[0], FURY[1]].map((n) => hit(n))).toEqual([4, 4, 8, 12]);
-    expect(hit(10, { rounds: 10 })).toBe(4);
+    expect(hit(FURY[0], { rounds: 5 })).toBe(8);
   });
 });
 
@@ -233,16 +233,57 @@ describe('Trento: the end', () => {
     const r = ranking({ view: trento.view(s, null), winners: s.winner, players: people(3) as any });
     expect(r.map((x) => [x.id, x.place, x.score])).toEqual([['p0', 1, 30 + GAIN.six + GAIN.out], ['p1', 2, 0], ['p2', 3, 0]]);
   });
-  it('after the last round, most points wins', () => {
-    let s = start(2, { rounds: 5 });
-    for (let i = 0; i < 5; i++) {
-      expect([s.round, s.winner]).toEqual([i + 1, null]);
-      s = all(s, 6, 6, 6, 6, 4, 2);
-      s = all(s, 6, 6, 6, 6, 4, 1);
-    }
-    expect(s.winner).toEqual(['p0']);
-    // five times exactly 30, and the third gift is points: ice and a second throw are still in hand
-    expect(s.players.map((p) => p.points)).toEqual([30 + 5 * GAIN.even, 25]);
+  describe('in heats', () => {
+    /** p0 hits p1 (4 points left) down to 0, in this heat */
+    const fall = (heat: number, wins: number[], prep = (_s: TState) => {}) => {
+      const s = start(wins.length, { rounds: 3 });
+      s.heat = heat;
+      s.round = 5;
+      wins.forEach((w, i) => (s.players[i]!.wins = w));
+      s.players[1]!.points = 4;
+      prep(s);
+      return act(all(s, 6, 6, 6, 6, 5, 5), { t: 'strike', who: 'p1' }, dice(4, 1, 1, 1, 1, 1));
+    };
+    it('one player left wins the heat, and everybody starts again', () => {
+      const s = fall(1, [0, 0], (x) => (x.players[1]!.stars = 9));
+      expect(s).toMatchObject({ winner: null, heat: 2, round: 1, turn: 1, first: 1, phase: 'start' });
+      expect(s.players).toMatchObject([{ points: 30, out: 0, wins: 1 }, { points: 30, out: 0, wins: 0, stars: 9 }]);
+      expect(s.ev).toContainEqual({ k: 'heat', n: 2, who: 'p0', decider: false });
+      expect(trento.view(s, null).standings).toBeNull();
+    });
+    it('with three, a fall does not end the heat', () => {
+      const s = fall(1, [0, 0, 0]);
+      expect(s).toMatchObject({ winner: null, turn: 2, players: [{ wins: 0 }, { out: 1, points: 0 }, { points: 30 }] });
+      expect(s.heat).toBe(1);
+    });
+    it('all the heats are played, even when nobody can catch up; then the most heats win', () => {
+      expect(fall(2, [1, 0])).toMatchObject({ winner: null, heat: 3 });
+      const s = fall(3, [0, 2]);
+      expect(s.winner).toEqual(['p1']);
+      const v = trento.view(s, null);
+      expect(v.standings!.map((x) => [x.id, x.score])).toEqual([['p1', 2], ['p0', 1]]);
+      expect(v.end).toEqual({ reason: 'heats' });
+      expect(v.endWait).toBeGreaterThan(EXIT_MS);
+    });
+    it('a tie at the top: only those players play a deciding heat', () => {
+      const s = fall(3, [0, 1, 1, 0], (x) => {
+        for (const i of [2, 3]) Object.assign(x.players[i]!, { out: i, points: 0 });
+      });
+      expect(s).toMatchObject({ winner: null, heat: 4 });
+      expect(s.players).toMatchObject([{ points: 30, sit: false }, { points: 30 }, { points: 30 }, { points: 0, out: 1, sit: true }]);
+      expect(s.ev).toContainEqual({ k: 'heat', n: 4, who: 'p0', decider: true });
+      // the one who watches may leave; those who play may too, until one is left
+      let t = trento.onPlayerLeave!(s, 'p3', dice());
+      expect(t.winner).toBeNull();
+      t = trento.onPlayerLeave!(t, 'p1', dice());
+      expect(t.winner).toBeNull();
+      expect(trento.onPlayerLeave!(t, 'p2', dice()).winner).toEqual(['p0']);
+    });
+    it('leaving: the heat goes to the last one standing, and alone at the table the game is over', () => {
+      const s = trento.onPlayerLeave!(fall(1, [0, 0, 0]), 'p2', dice());
+      expect(s).toMatchObject({ winner: null, heat: 2, players: [{ wins: 1, points: 30 }, { points: 30, out: 0 }, { left: true, points: 0 }] });
+      expect(trento.onPlayerLeave!(s, 'p0', dice()).winner).toEqual(['p1']);
+    });
   });
   it('goes on when somebody leaves, whatever they were doing', () => {
     let s = all(start(4), 6, 6, 6, 6, 5, 5);
@@ -266,7 +307,7 @@ describe('Trento: robots', () => {
     expect(bestKeep([6, 1, 1, 1, 1, 1], [], 30)).toBe(1);
   });
   it.each([2, 3, 4, 5, 6, 7, 8, 9, 10])('%i players finish, in every rule set', (n) => {
-    for (const o of [{}, { rounds: 5 }, { rounds: 10, start: 20 }, { aim: 'next' }, { start: 50 }] as Record<string, string | number>[])
+    for (const o of [{}, { rounds: 3 }, { rounds: 5, start: 20 }, { aim: 'next' }, { start: 50 }] as Record<string, string | number>[])
       for (let g = 0; g < 6; g++) {
         const rng = seeded(n * 100 + g);
         let s = trento.setup(people(n), { ...o, level: (g % 3) + 1 }, rng);
@@ -279,7 +320,7 @@ describe('Trento: robots', () => {
           expect(JSON.stringify(s)).toBe(before);
           if (!r.ok) throw new Error(r.error);
           s = r.state;
-          expect(++moves).toBeLessThan(6000);
+          expect(++moves).toBeLessThan(9000);
         }
       }
   });

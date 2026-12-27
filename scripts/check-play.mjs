@@ -82,7 +82,8 @@ async function takeTurn(p) {
     if (await p.locator('[data-over]').count()) return;
     const src = p.locator('.mine .card.is-playable').first();
     if (!(await src.count())) break;
-    await src.click();
+    // On a slow machine this can still be the card just played, on its way out: look again.
+    if (!(await src.click({ timeout: 2000 }).then(() => true, () => false))) continue;
     const tgt = p.locator('.ladders .card.is-target').first();
     if (!(await tgt.count())) { await src.click(); break; }
     await tgt.click({ force: true });
