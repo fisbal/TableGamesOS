@@ -299,8 +299,9 @@ button { font: inherit; color: inherit; }
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 560px) { .topbar-game .brand-word { display: none; } .game-title { font-size: .85rem; } }
 
+/* clip: dice in the air must not make the page wider than the phone */
 .felt {
-  flex: 1; position: relative;
+  flex: 1; position: relative; overflow-x: clip;
   background:
     radial-gradient(ellipse 90% 70% at 50% 42%, #24694f 0%, #18493a 48%, #0f3026 80%, #0a2119 100%);
   box-shadow: inset 0 0 120px rgba(0,0,0,.55);

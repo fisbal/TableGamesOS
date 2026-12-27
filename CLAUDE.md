@@ -77,3 +77,5 @@
   `dance.ts` and `music.py`. The shared helpers already sound (`flyTo`, `flyLabel`, `slam(.., sound)`, `rays`, `fountain`, `shake`): in a new game add only what they do not cover, and call `sfx` before any reduced-motion test.
   `GameScreen` rings "your turn", except in games that show the last move first. Everything gets quiet by itself in a voice call (`hush`). Listening page: `PAGE=sounds npx vite build -c demo/vite.config.ts`. Live check: `scripts/check-sound.mjs`
   (`window.heard` = what was played).
+- Turning the phone: something wider than the page (Trento's and Greedy's dice in the air) at the moment of the turn used to leave the whole page zoomed in, title bar out of sight.
+  Keep `minimum-scale=1` in `index.html` and `overflow-x: clip` on `.felt`. Live check, every game: `scripts/check-rotate.mjs` (GAMES=, SIZE=).
