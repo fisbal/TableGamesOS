@@ -9,7 +9,10 @@ and seen from the front it is still exactly the painting he chose. He approved t
 2. `fit.py <ids>`: finds the turn and size that lay the shape exactly on the portrait. Writes `fit/<id>.json`.
 3. `bake.py <ids>`: fills the shape into a solid, cuts the clothes and the old neck away under the jaw and grows a clean neck out of the head, all one skin (Martin refused a separate neck: gaps showed
    when the head leaned). Long hair is drawn straight down from where the clothes begin. Then the colours: the painting in front, skin and hair flowing on to the sides and the back with one clean line
-   between them, without the light round the edge of the portrait; glasses (`FRAME`) and rings (`RING`) have a colour of their own. 11000 triangles, about 137 KB.
+   between them, without the light round the edge of the portrait; glasses (`FRAME`) have a colour of their own, Maya's rings (`RING`) are real rings added at the end,
+   and spots of a portrait that look wrong from the side are painted over (`WIPE`). Where the portrait ends, the colours beside it take its tone, so there is no seam. 11000 triangles; the colours are
+   not on the corners of the triangles (that gave torn edges) but in a picture wound round the head, `<id>.webp` (512 x 512, and under it how much of the portrait to use).
+   Needs `pip install xatlas`.
    Writes `src/client/three/body/heads/<id>.bin` and the neck in `heads.json`. `F` holds the measures of each face (chin, neck, width) for a new person.
    In the app the foot of the neck stays with the body and the rest follows the head (`back` in `head.ts`), so the neck bends inside the collar.
 

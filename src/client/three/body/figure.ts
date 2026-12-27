@@ -66,7 +66,7 @@ function wave(v: number[], t: number) {
 
 const SIZE = 512, V = () => new THREE.Vector3();
 /** the picture's side in metres, and where the bottom of the painted neck sits: height and depth from the neck bone */
-const PIC = 0.55, SEAT: Record<Sex, [number, number]> = { him: [-0.035, -0.006], her: [-0.03, -0.006] };
+const PIC = 0.55, SEAT: Record<Sex, [number, number]> = { him: [-0.013, -0.006], her: [-0.01, -0.006] };
 const a = V(), b = V(), c = V(), t = V(), d = V(), p = V(), e = V(), u = V(), v = V();
 const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), wq = new THREE.Quaternion(), eu = new THREE.Euler(), wq2 = new THREE.Quaternion(), m4 = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), RAD = Math.PI / 180;
@@ -192,7 +192,7 @@ export class Figure {
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 8;
     const [nx, ny, nz] = this.spec.neck;
-    this.face = new THREE.Mesh(o.shape, headPaint(this.map, [nx!, ny!, nz!]));
+    this.face = new THREE.Mesh(o.shape, headPaint(this.map, o.shape.userData.own as THREE.Texture, [nx!, ny!, nz!]));
     this.face.scale.setScalar(PIC);
     this.face.position.set(-nx * PIC, -ny * PIC, -nz * PIC);
     this.face.castShadow = true;
