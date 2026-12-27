@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { EndStage } from '../../ui/Podium';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ClientMsg, RoomSnapshot } from '../../../shared/types';
@@ -195,6 +196,7 @@ export function SoloEnd({ snap, live, send, onPeek }: { snap: RoomSnapshot; live
   // a win or a record earns the cup; otherwise just the numbers
   const me = snap.players.find((p) => p.id === snap.you);
   const cup = v.solo.won || isRecord;
+  useEffect(() => void (live && !cup && sfx('bad')), []);
   return (
     <EndStage live={live} data={cup ? { gameId: snap.gameId, you: snap.you, entries: [{ id: snap.you, name: me && me.name !== 'Solo' ? me.name : 'Bravo', place: 1, color: '#0a5cff', avatar: me?.avatar }] } : null}>
     <div className="modal end solo-end" role="dialog" aria-modal data-testid="end">

@@ -1,4 +1,5 @@
 /** Attack effects: fireballs from the dice to a shield. Built on the shared table effects. */
+import { sfx } from '../../sound/sound';
 import { boxOf, burst, jolt, wave } from '../finalo/fx';
 
 export const FIRE = ['#fff1b8', '#ffb340', '#ff6a2a', '#e0311d'];
@@ -13,6 +14,7 @@ export function fireball(from: Element | null | undefined, to: Element | null | 
   setTimeout(() => {
     const b = boxOf(to);
     if (!b || document.hidden) return;
+    sfx('fire', { vol: 0.8, gap: 90 });
     if (!calm()) {
       const el = document.createElement('div');
       el.className = 'tr-fire';
@@ -37,6 +39,7 @@ export function fireball(from: Element | null | undefined, to: Element | null | 
     }
     setTimeout(() => {
       const hit = boxOf(to);
+      sfx('hit', { gap: 90 });
       burst(hit, FIRE, 34, 1.15);
       wave(hit, '#ff7a35', 0.8);
       jolt(to as Element);

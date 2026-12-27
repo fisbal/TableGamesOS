@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flyTo } from '../../ui/fly';
 import type { BoardProps } from '../registry';
@@ -97,6 +98,8 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
     const m = v.lastMove;
     if (m?.kind === 'play' && m.cleared && m.ladder !== undefined) {
       setFlash({ ladder: m.ladder, key: snap.rev });
+      sfx('card');
+      sfx('clear2', { wait: 120 });
       const id = setTimeout(() => setFlash(null), 1600);
       return () => clearTimeout(id);
     }

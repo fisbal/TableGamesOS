@@ -1,0 +1,31 @@
+/* Sound settings: a small panel under the speaker of the top bar. */
+.sound-btn { flex: none; }
+.sound-btn.is-off { color: var(--muted); }
+.sound-back { position: fixed; inset: 0; z-index: 95; }
+.sound-panel { position: absolute; width: min(290px, calc(100vw - 20px)); max-height: calc(100dvh - 80px); overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 18px; border: 1px solid var(--gold); background: linear-gradient(180deg, #221d12, var(--surface)); box-shadow: var(--shadow); animation: rise .18s ease; }
+.sound-all { justify-content: center; gap: 10px; min-height: 48px; margin-bottom: 6px; }
+.sound-row { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 6px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+.sound-row:focus-visible { outline: 2px solid var(--gold-hi); }
+.sound-row:disabled, .sound-vol:has(:disabled) { opacity: .4; cursor: default; }
+.sound-switch { position: relative; width: 46px; height: 26px; border-radius: 99px; background: #0f0e0b; border: 1px solid var(--line); transition: background .15s; }
+.sound-switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.sound-switch.is-on { background: var(--gold-grad); }
+.sound-switch.is-on::after { transform: translateX(20px); background: #1a1405; }
+.sound-vol { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 6px; font-weight: 600; border-top: 1px solid var(--line-2); margin-top: 4px; }
+.sound-vol input { flex: 1; min-width: 0; height: 32px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.sound-vol input::-webkit-slider-runnable-track { height: 6px; border-radius: 9px; background: linear-gradient(90deg, #e8b64a calc(var(--v) * 100%), #0f0e0b 0); }
+.sound-vol input::-moz-range-track { height: 6px; border-radius: 9px; background: linear-gradient(90deg, #e8b64a calc(var(--v) * 100%), #0f0e0b 0); }
+.sound-vol input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.sound-vol input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--gold-hi); }
+@media (prefers-reduced-motion: reduce) { .sound-panel { animation: none; } }
+/* the bar of a game is full on a phone: every button as narrow as its picture allows */
+@media (max-width: 640px) {
+  .topbar-game .sound-btn { padding-inline: 9px; }
+  .topbar-game .topbar-actions { gap: 4px; }
+}
+@media (max-width: 400px) {
+  .topbar-game .sound-btn { padding-inline: 6px; }
+  .topbar-game:has(.people-btn) .game-title { font-size: .7rem; letter-spacing: 0; }
+}
+/* the narrowest phones: back, sound, language, microphone and chat leave no room for the logo of the lobby */
+@media (max-width: 350px) { .lobby .topbar .brand { display: none; } }

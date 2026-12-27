@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import type { Card, LAction, LView, Stage, Win } from '../../../games/loto/logic';
@@ -161,6 +162,7 @@ export function LotoBoard({ snap, send, playerName: fullName, playerColor }: Boa
   useEffect(() => {
     if (shown === v.drawn.length) return;
     if (v.drawn.length < shown) return setShown(v.drawn.length);
+    sfx('barrel');
     const id = setTimeout(() => {
       setShown(v.drawn.length);
       const n = v.drawn.at(-1)!;
@@ -182,6 +184,7 @@ export function LotoBoard({ snap, send, playerName: fullName, playerColor }: Boa
       if (e.k !== 'win') continue;
       const mine = e.win.id === you;
       const box = boxOf(mine ? root.querySelector('.lo-stage') : root.querySelector(`[data-seat="${e.win.id}"]`));
+      sfx('great');
       rays(box);
       wave(box, '#f6dc86', 1.4, 100);
       burst(box, GOLD, 60, 1.3, 120);
@@ -196,12 +199,14 @@ export function LotoBoard({ snap, send, playerName: fullName, playerColor }: Boa
     if (!playing || marks.has(n)) return;
     // the number is still rolling: nobody can have read it
     if (!v.drawn.slice(0, shown).includes(n)) {
+      sfx('no');
       setBad(n);
       setNote(t('loto.notCalled', { n }));
       navigator.vibrate?.(40);
       return;
     }
     burst(boxOf(el), ['#fff6da', '#ffffff', '#f6dc86'], 9, 0.45);
+    sfx('token');
     act({ t: 'mark', n });
   };
 

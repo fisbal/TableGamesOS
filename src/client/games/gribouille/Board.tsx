@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import type { Entry, GAction, GView } from '../../../games/gribouille/logic';
@@ -50,6 +51,8 @@ function useCountdown(snap: BoardProps['snap'], v: GView) {
 
 function Pencil({ left, share, label }: { left: number; share: number; label: string }) {
   const low = left < 10_000;
+  const sec = Math.ceil(left / 1000);
+  useEffect(() => void (sec > 0 && sec <= 5 && sfx('tick')), [sec]);
   return (
     <div className={'gr-clock' + (low ? ' is-low' : '')} role="timer" aria-label={label}>
       <span className="gr-clock-body" style={{ width: `calc(22px + (100% - 58px) * ${share.toFixed(4)})` }}>
@@ -106,6 +109,7 @@ function Sheet({ v, ink, can, tool, onFull, onInk }: { v: GView; ink: InkBook; c
   const down = (e: React.PointerEvent) => {
     if (!can || line.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
+    sfx('pencil', { gap: 160 });
     const { x, y } = at(e);
     if (tool.kind === 'fill') return void add(['f', tool.colour, Math.max(0, Math.min(SHEET.w - 1, x)), Math.max(0, Math.min(SHEET.h - 1, y))]);
     if (!add(['s', tool.kind === 'erase' ? PAPER : tool.colour, tool.size, x, y])) return;
@@ -219,11 +223,13 @@ export function GribouilleBoard({ snap, send, live, playerName: fullName, player
     seen.current = { n: v.feed.at(-1)?.n ?? 0, turn: v.turn, phase: v.phase };
     for (const e of v.feed) {
       if (e.n <= from || e.k !== 'ok') continue;
+      sfx(e.by === you ? 'great' : 'good');
       const box = boxOf(seat(e.by));
       burst(box, GOLD, e.by === you ? 60 : 26, e.by === you ? 1.4 : 0.9);
       wave(box, '#6fe0a0', 1);
       if (e.by === you) burst(boxOf(root.current?.querySelector('.gr-word')), ['#6fe0a0', '#fff6df', '#ffd75a'], 50, 1.3, 120);
     }
+    if (v.phase === 'show' && old.phase === 'draw') sfx('gong', { wait: 150 });
     if (v.phase === 'show' && old.phase === 'draw' && v.why === 'all') fountain({ x: innerWidth / 2, y: innerHeight * 0.7, w: 10, h: 10 }, ['#e23b34', '#f9cf2b', '#1f8f4d', '#57bdf0', '#7a46c2'], 120);
   }, [snap.rev]);
 

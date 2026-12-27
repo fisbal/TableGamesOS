@@ -5,6 +5,7 @@ import { cleanName, NAME_MAX } from '../../net/host';
 import { lastSession } from '../../net/peer';
 import { savedSolo } from '../../net/solo';
 import { LangSwitch } from '../ui/LangSwitch';
+import { SoundButton } from '../sound/SoundButton';
 import { Brand } from '../ui/Brand';
 import { AvatarChooser } from '../ui/AvatarChooser';
 import { keepAvatar, myAvatar } from '../ui/mine';
@@ -69,7 +70,10 @@ export function Home({
     <div className="home">
       <header className="topbar">
         <Brand />
-        <LangSwitch />
+        <div className="topbar-actions">
+          <SoundButton />
+          <LangSwitch />
+        </div>
       </header>
 
       <section className="hero">

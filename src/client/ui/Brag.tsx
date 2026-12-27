@@ -1,17 +1,46 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { avatarDef } from '../../shared/avatars';
 import { useI18n } from '../i18n';
 import { Painted } from './Painted';
-import { pickDance } from '../three/body/dance';
+import { BEAT, pickDance, type DanceName } from '../three/body/dance';
+import { music, preloadMusic, sfx, type Playing } from '../sound/sound';
+import { MuteButton } from '../sound/SoundButton';
 import { warmPerson, type Face } from './portraits';
 import type { Brag } from '../three/body/brag';
-import { canSpeak, setVoice, speak, voiceOn } from './speech';
+import { canSpeak, onVoice, setVoice, speak, voiceOn } from './speech';
 import '../avatars.css';
 
 const load = () => import('../three/body/brag');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Fetches someone ahead of time, so that the show starts at once. */
 export const preloadBrag = (who: string | undefined) => void (who && (calm() ? warmPerson(who) : load().then((m) => m.loadPerson(who))).catch(() => {}));
+
+/** A piece starts two beats before the first step (LEAD in scripts/sound/music.py), while the kiss is still in the air. */
+const LEAD = 2 * BEAT;
+/** What is heard with the walk, the kiss and the dance. */
+export function bragSound(dance: DanceName) {
+  let song: Playing | null = null, due = 0;
+  preloadMusic(dance);
+  return {
+    /** finger snaps, one a step, until `s` seconds */
+    walk(s: number) {
+      sfx('whoosh');
+      for (let at = 0.3; at < s - 0.1; at += 0.483) sfx('snap', { wait: at * 1000, gap: 100 });
+    },
+    /** `party` = seconds from here to the dance */
+    kiss(party: number, fling: number) {
+      sfx('kiss', { wait: 380 });
+      sfx('stars', { wait: (fling + 0.15) * 1000 });
+      due = performance.now() + party * 1000;
+      song = music(dance, party - LEAD);
+    },
+    /** the first step: a device that fell behind gets its music in time again */
+    party() {
+      if (!song || Math.abs(performance.now() - due) > 130) song = music(dance, -LEAD);
+    },
+    stop: (fade = 0.35) => song?.stop(fade),
+  };
+}
 
 export interface BragItem {
   key: string | number;
@@ -58,6 +87,8 @@ function WalkShow({ item, onDone, canHide, onFail }: { item: BragItem; onDone():
     if (!def) return calls.current.onDone();
     let off = false;
     let show: Brag | null = null;
+    let gone = false;
+    const dance = pickDance(item.key), sound = bragSound(dance);
     const fail = () => !off && ((off = true), calls.current.onFail());
     const late = setTimeout(() => !show && fail(), 7000);
     load()
@@ -65,11 +96,16 @@ function WalkShow({ item, onDone, canHide, onFail }: { item: BragItem; onDone():
         m.Brag.create(host.current!, {
           avatar: item.avatar,
           from: item.from,
-          dance: pickDance(item.key),
+          dance,
           onBeat: (b) => {
             if (off) return;
-            if (b === 'gone') return calls.current.onDone();
+            if (b === 'gone') {
+              gone = true; // the last chord rings on
+              return calls.current.onDone();
+            }
             setBeat(b);
+            if (b === 'kiss' && show) sound.kiss(show.beats.party - show.beats.kiss, show.beats.fling - show.beats.kiss);
+            if (b === 'party') sound.party();
             if (b === 'say') speak(line, lang, def.she, def.pitch);
           },
           onSlow: fail,
@@ -86,8 +122,9 @@ function WalkShow({ item, onDone, canHide, onFail }: { item: BragItem; onDone():
       .then((s) => {
         clearTimeout(late);
         show = s;
-        if (off) s.dispose();
-        else (host.current as any).brag = s; // for the live checks
+        if (off) return s.dispose();
+        sound.walk(s.beats.say);
+        (host.current as any).brag = s; // for the live checks
       })
       .catch((e) => {
         console.warn('3D show unavailable', e);
@@ -97,6 +134,7 @@ function WalkShow({ item, onDone, canHide, onFail }: { item: BragItem; onDone():
     return () => {
       off = true;
       clearTimeout(late);
+      if (!gone) sound.stop();
       show?.dispose();
     };
     // one show per item
@@ -134,18 +172,21 @@ function FlatShow({ item, onDone, canHide }: { item: BragItem; onDone(): void; c
     if (!def) return done.current();
     let off = false;
     const ids: number[] = [];
+    const sound = bragSound(pickDance(item.key));
     const at = (ms: number, f: () => void) => ids.push(window.setTimeout(f, ms));
     const go = () => {
       if (off || ready_) return;
       ready_ = true;
       setReady(true);
       if (still) {
+        sfx('great');
         speak(line, lang, def.she, def.pitch);
         return at(3200, () => done.current());
       }
       for (const [ms, b, f] of PLAN)
         at(ms, () => {
           if (b) setBeat(b);
+          if (b === 'kiss') sound.kiss(1.55, 0.7);
           setFace(f);
           if (b === 'say') speak(line, lang, def.she, def.pitch);
         });
@@ -156,6 +197,7 @@ function FlatShow({ item, onDone, canHide }: { item: BragItem; onDone(): void; c
     at(4000, go); // a very slow line: start anyway
     return () => {
       off = true;
+      sound.stop(0.7);
       ids.forEach(clearTimeout);
     };
     // one show per item
@@ -202,7 +244,7 @@ function BragTools({ onDone }: { onDone(): void }) {
   const { t } = useI18n();
   return (
     <div className="brag-tools">
-      <SpeechButton />
+      <MuteButton />
       <button type="button" className="btn btn-ghost btn-small" onClick={onDone} aria-label={t('ava.close')} title={t('ava.close')} data-testid="brag-hide">
         ✕
       </button>
@@ -213,10 +255,10 @@ function BragTools({ onDone }: { onDone(): void }) {
 /** Turns the voice on and off. Shown only where the device can speak. */
 export function SpeechButton({ className = '' }: { className?: string }) {
   const { t } = useI18n();
-  const [on, setOn] = useState(voiceOn);
+  const on = useSyncExternalStore(onVoice, voiceOn);
   if (!canSpeak()) return null;
   return (
-    <button type="button" className={'btn btn-ghost btn-small ' + className} aria-label={t(on ? 'ava.mute' : 'ava.unmute')} title={t(on ? 'ava.mute' : 'ava.unmute')} onClick={() => (setVoice(!on), setOn(!on))} data-testid="ava-speech">
+    <button type="button" className={'btn btn-ghost btn-small ' + className} aria-label={t(on ? 'ava.mute' : 'ava.unmute')} title={t(on ? 'ava.mute' : 'ava.unmute')} onClick={() => setVoice(!on)} data-testid="ava-speech">
       {on ? '🔊' : '🔇'} <span className="lbl-long">{t(on ? 'ava.voiceOn' : 'ava.voiceOff')}</span>
     </button>
   );

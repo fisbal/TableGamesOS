@@ -5,11 +5,13 @@ import { clientGame, type BoardProps } from '../games/registry';
 import { useI18n } from '../i18n';
 import { Brand } from '../ui/Brand';
 import { LangSwitch } from '../ui/LangSwitch';
+import { SoundButton } from '../sound/SoundButton';
 import { Rules } from '../ui/Rules';
 import { SoloEnd } from '../games/solo/Solo';
 import { Avatar, AVATAR_COLORS } from '../ui/Avatar';
 import { EndStage, preloadPodium } from '../ui/Podium';
 import { placeEmoji, ranking } from '../ui/ranking';
+import { sfx } from '../sound/sound';
 import { IdleNudge, PlayersPanel, VoteBanner } from '../ui/Vote';
 
 export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; link: RoomLink; live: BoardProps['live']; onLeave(): void }) {
@@ -43,6 +45,13 @@ export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; 
   const canVote = !cg.solo && snap.vote !== undefined && snap.status === 'playing';
   const winners = snap.winners ?? [];
   const ranks = useMemo(() => (snap.status === 'ended' ? ranking(snap) : []), [snap]);
+  // your turn: a small bell, after the last card has landed. These games ring it themselves, or everybody plays at once.
+  const myTurn = snap.status === 'playing' && !cg.solo && snap.activePlayers.length === 1 && snap.activePlayers[0] === snap.you && !['trento', 'chevaux', 'loto', 'gribouille'].includes(snap.gameId);
+  useEffect(() => {
+    if (!myTurn) return;
+    const id = setTimeout(() => sfx('turn'), 650);
+    return () => clearTimeout(id);
+  }, [myTurn]);
   const iWon = winners.includes(snap.you);
 
   return (
@@ -73,6 +82,7 @@ export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; 
             <span className="ico">?</span>
             <span className="lbl-long">{t('room.rules')}</span>
           </button>
+          <SoundButton />
           <LangSwitch />
           {!cg.solo && <span className="chat-slot" id="chat-slot" />}
         </div>

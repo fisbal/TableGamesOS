@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { BoardProps } from '../registry';
 import { canPlace, cellsAt, fullGroups, SHAPES, type BAction, type BView, type Piece } from '../../../games/blocks/logic';
@@ -52,6 +53,14 @@ export function BlocksBoard({ snap, send }: BoardProps) {
     prevScore.current = v.score;
   }, [v.score, lang]);
   useEffect(() => setPicked(null), [v.moves, v.deal]);
+  const before = useRef({ moves: v.moves, cleared: v.cleared });
+  useEffect(() => {
+    const b = before.current, n = v.cleared - b.cleared;
+    before.current = { moves: v.moves, cleared: v.cleared };
+    if (v.moves <= b.moves) return;
+    sfx('wood');
+    if (n > 0) sfx('clear' + Math.min(3, n), { wait: 110 });
+  }, [v.moves]);
   useEffect(() => {
     if (v.hint) setPicked(v.hint.slot);
   }, [v.hint]);

@@ -8,6 +8,7 @@
  */
 import type { ClientMsg, RoomSnapshot, RtcSignal, VoiceMode } from '../../shared/types';
 import { STUN } from '../../net/peer';
+import { hush } from '../sound/sound';
 import { MicError, meter, openMic } from './mic';
 
 export type Reach = 'linking' | 'live' | 'blocked';
@@ -133,6 +134,7 @@ export class LiveVoice {
   /** While a voice message is being recorded, the others do not hear it live as well. */
   hold(on: boolean) {
     this.held = on;
+    hush('rec', on);
     this.gate();
   }
 

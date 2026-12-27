@@ -6,6 +6,7 @@
  *
  * Squares: index = row * n + col, row 0 = the bottom edge from White's side (a1 = 0).
  */
+import { sfx } from '../sound/sound';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -513,7 +514,7 @@ export class Board3D {
         this.tween(520, (k) => {
           rook.position.lerpVectors(s, e, ease(k));
           rook.position.y = Math.sin(Math.PI * k) * 0.35;
-        }, undefined, true);
+        }, () => sfx('wood', { vol: 0.8 }), true);
       }
     }
     const legs = anim.path.slice(1);
@@ -531,8 +532,9 @@ export class Board3D {
         mover.position.y = Math.sin(Math.PI * e) * lift;
       }, () => {
         for (const c of passed.length ? passed : i === legs.length - 1 ? caps : []) {
-          if (c.m && !c.m.userData.gone) sinkAway(this, c.m);
+          if (c.m && !c.m.userData.gone) sinkAway(this, c.m), sfx('take');
         }
+        sfx('wood');
         if (i + 1 < legs.length) runLeg(i + 1);
         else {
           landBump(this, mover);

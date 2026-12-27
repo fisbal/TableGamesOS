@@ -1,3 +1,4 @@
+import { sfx } from '../../sound/sound';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import type { LView, Placement } from '../../../games/lettra/logic';
@@ -62,6 +63,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
     if (v.history.length > prevMoves.current) {
       const m = v.history[v.history.length - 1]!;
       if (m.kind === 'play' && m.tiles?.length && boardRef.current) {
+        if (m.by !== snap.you) m.tiles.forEach((_, i) => sfx('tile', { wait: i * 85 }));
         const el = boardRef.current.querySelector(`[data-sq="${m.tiles[m.tiles.length - 1]!.sq}"]`);
         const scoreEl = document.querySelector(`[data-score="${m.by}"]`);
         if (el && scoreEl) flyLabel(`+${m.score}`, el, scoreEl);
@@ -84,12 +86,14 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
     if (!myTurn || swapMode) return;
     const p = placedAt.get(sq);
     if (p) {
+      sfx('pick');
       setPending(pending.filter((x) => x.sq !== sq));
       return;
     }
     if (v.board[sq] || sel === null) return;
     const l = v.rack[sel]!;
     if (l === '?') return setBlankAt({ sq, from: sel });
+    sfx('tile');
     setPending([...pending, { sq, l, from: sel }]);
     // keep going with the next free tile selected, which makes typing words quick
     const nextFree = order.find((i) => i !== sel && !used.has(i));
@@ -116,6 +120,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
   };
 
   const shuffle = () => {
+    sfx('deal');
     const o = [...order];
     for (let i = o.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
