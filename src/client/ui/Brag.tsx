@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { avatarDef } from '../../shared/avatars';
 import { useI18n } from '../i18n';
 import { Painted } from './Painted';
+import { pickDance } from '../three/body/dance';
 import { warmPerson, type Face } from './portraits';
+import type { Brag } from '../three/body/brag';
 import { canSpeak, setVoice, speak, voiceOn } from './speech';
 import '../avatars.css';
 
-/** Fetches someone's faces ahead of time, so that they change without a flash. */
-export const preloadBrag = (who: string | undefined) => void (who && warmPerson(who).catch(() => {}));
+const load = () => import('../three/body/brag');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Fetches someone ahead of time, so that the show starts at once. */
+export const preloadBrag = (who: string | undefined) => void (who && (calm() ? warmPerson(who) : load().then((m) => m.loadPerson(who))).catch(() => {}));
 
 export interface BragItem {
   key: string | number;
@@ -35,8 +38,88 @@ const PLAN: [number, Beat | null, Face | null][] = [
 ];
 const END = 6350;
 
-/** Someone shows off over the page: they pop up, say they are the best, blow a kiss, wink, party and leave. Clicks go through. */
-export function BragShow({ item, onDone, canHide }: { item: BragItem; onDone(): void; canHide?: boolean }) {
+/** Someone shows off over the page: they walk in, say they are the best, blow a two-finger kiss, dance and run off. Clicks go through. */
+export function BragShow(o: { item: BragItem; onDone(): void; canHide?: boolean }) {
+  const [flat, setFlat] = useState(calm);
+  return flat ? <FlatShow {...o} /> : <WalkShow {...o} onFail={() => setFlat(true)} />;
+}
+
+function WalkShow({ item, onDone, canHide, onFail }: { item: BragItem; onDone(): void; canHide?: boolean; onFail(): void }) {
+  const { t, lang } = useI18n();
+  const host = useRef<HTMLDivElement>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  const [beat, setBeat] = useState('');
+  const def = avatarDef(item.avatar);
+  const line = t(def?.she ? 'ava.bestHer' : 'ava.bestHim');
+  const calls = useRef({ onDone, onFail });
+  calls.current = { onDone, onFail };
+
+  useEffect(() => {
+    if (!def) return calls.current.onDone();
+    let off = false;
+    let show: Brag | null = null;
+    const fail = () => !off && ((off = true), calls.current.onFail());
+    const late = setTimeout(() => !show && fail(), 7000);
+    load()
+      .then((m) =>
+        m.Brag.create(host.current!, {
+          avatar: item.avatar,
+          from: item.from,
+          dance: pickDance(item.key),
+          onBeat: (b) => {
+            if (off) return;
+            if (b === 'gone') return calls.current.onDone();
+            setBeat(b);
+            if (b === 'say') speak(line, lang, def.she, def.pitch);
+          },
+          onSlow: fail,
+          onHead: (x, y) => {
+            const el = bubble.current;
+            if (!el || off) return;
+            const w = el.offsetWidth / 2 + 8, W = host.current!.clientWidth;
+            const at = Math.min(W - w, Math.max(w, x));
+            el.style.transform = `translate(${at}px, ${y - 16}px) translate(-50%, -100%)`;
+            el.style.setProperty('--tip', `${x - at}px`);
+          },
+        }),
+      )
+      .then((s) => {
+        clearTimeout(late);
+        show = s;
+        if (off) s.dispose();
+        else (host.current as any).brag = s; // for the live checks
+      })
+      .catch((e) => {
+        console.warn('3D show unavailable', e);
+        clearTimeout(late);
+        fail();
+      });
+    return () => {
+      off = true;
+      clearTimeout(late);
+      show?.dispose();
+    };
+    // one show per item
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!def) return null;
+  return (
+    <div className="brag is-walk" data-testid="brag" data-avatar={def.id} data-beat={beat} style={{ ['--c' as any]: def.color }}>
+      <div className="brag-stage" ref={host} aria-hidden>
+        <div className={'brag-bubble' + (beat === 'say' || beat === 'kiss' ? ' is-on' : '')} ref={bubble}>
+          <small>{item.name}</small>
+          <b>{line}</b>
+        </div>
+      </div>
+      <span className="sr-only" role="status">{beat === 'say' ? `${item.name} : ${line}` : ''}</span>
+      {canHide && <BragTools onDone={onDone} />}
+    </div>
+  );
+}
+
+/** The same without 3D: the painted portrait pops up in its badge. For slow devices, and for people who want no movement. */
+function FlatShow({ item, onDone, canHide }: { item: BragItem; onDone(): void; canHide?: boolean }) {
   const { t, lang } = useI18n();
   const [still] = useState(calm);
   const [beat, setBeat] = useState<Beat>(still ? 'say' : 'in');
@@ -110,14 +193,19 @@ export function BragShow({ item, onDone, canHide }: { item: BragItem; onDone(): 
           </div>
         </div>
       )}
-      {canHide && (
-        <div className="brag-tools">
-          <SpeechButton />
-          <button type="button" className="btn btn-ghost btn-small" onClick={onDone} aria-label={t('ava.close')} title={t('ava.close')} data-testid="brag-hide">
-            ✕
-          </button>
-        </div>
-      )}
+      {canHide && <BragTools onDone={onDone} />}
+    </div>
+  );
+}
+
+function BragTools({ onDone }: { onDone(): void }) {
+  const { t } = useI18n();
+  return (
+    <div className="brag-tools">
+      <SpeechButton />
+      <button type="button" className="btn btn-ghost btn-small" onClick={onDone} aria-label={t('ava.close')} title={t('ava.close')} data-testid="brag-hide">
+        ✕
+      </button>
     </div>
   );
 }

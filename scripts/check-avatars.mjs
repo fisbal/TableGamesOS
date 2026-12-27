@@ -75,10 +75,14 @@ async function seesShow(p, id, says) {
   must((await p.locator('.brag-bubble').innerText()).includes(says), `${p.label}: "${says}"`);
   await shot(p, '5-show');
   if (p.moves) {
-    await p.waitForSelector('.brag.at-kiss .who-face.is-on', { timeout: 20000 });
+    await p.waitForSelector('.brag[data-beat=kiss]', { timeout: 20000 });
     await p.waitForTimeout(500);
     await shot(p, '6-kiss');
-    await p.waitForSelector('.brag.at-party', { timeout: 20000 });
+    await p.waitForSelector('.brag[data-beat=party]', { timeout: 20000 });
+    // full bodies, or the painted badge when this machine draws 3D too slowly
+    console.log(p.label, (await p.locator('.brag.is-walk').count()) ? 'saw them dance in 3D' : 'saw the badge (slow 3D)');
+    await p.waitForTimeout(900);
+    await shot(p, '7-dance');
   }
   await show.waitFor({ state: 'detached', timeout: 90000 });
 }

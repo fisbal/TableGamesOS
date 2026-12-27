@@ -30,8 +30,10 @@
 .who-pic .who-face { left: 16.518%; top: 16.741%; width: 66.964%; height: 66.964%; opacity: 0; transition: opacity .07s linear; }
 .who-pic .who-face.is-on { opacity: 1; }
 
-/* someone shows off after a very good move */
+/* someone shows off after a very good move: in 3D (.is-walk), or as a painted badge */
 .brag { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.brag-stage { position: absolute; inset: auto 0 0; height: min(74vh, 640px); height: min(74dvh, 640px); }
+.brag-stage canvas { display: block; }
 .brag-who { --w: min(74vw, 46vh, 400px); position: absolute; width: var(--w); height: var(--w); bottom: max(10px, env(safe-area-inset-bottom)); left: calc(50% - var(--w) / 2); animation: who-in .65s cubic-bezier(.2,1.35,.4,1) both; }
 @media (min-width: 900px) { .brag-who.is-left { left: 5vw; } .brag-who.is-right { left: auto; right: 5vw; } }
 .at-out .brag-who { animation: who-out .5s cubic-bezier(.6,-.3,.9,.6) both; }
@@ -68,6 +70,8 @@
 .brag-bubble::after { content: ''; position: absolute; left: 50%; bottom: -11px; width: 17px; height: 17px; margin-left: -9px; rotate: 45deg; background: #fffaf0; border: solid var(--c); border-width: 0 3px 3px 0; }
 .brag-bubble small { display: block; font-weight: 650; font-size: .82rem; color: #6d5a2c; }
 .brag-bubble b { font-family: var(--f-display); font-size: clamp(1.15rem, 4.6vw, 1.6rem); line-height: 1.15; }
+.is-walk .brag-bubble { left: 0; top: 0; bottom: auto; translate: none; }
+.is-walk .brag-bubble::after { left: calc(50% + clamp(-60px, var(--tip, 0px), 60px)); }
 .brag.is-still .brag-who, .brag.is-still .brag-sway, .brag.is-still .brag-move { animation: none; }
 
 .brag-tools { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(max(8px, env(safe-area-inset-top)) + 58px); display: flex; gap: 8px; pointer-events: auto; animation: fade .3s ease .4s both; }
@@ -106,3 +110,5 @@
 /* portraits at the table */
 .avatar-face { overflow: hidden; position: relative; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 75%, #fff), color-mix(in srgb, var(--c) 70%, #14120e)); box-shadow: 0 2px 6px rgba(0,0,0,.4), 0 0 0 2px var(--c); }
 .avatar-face img { position: absolute; width: 134%; height: 134%; left: -17%; top: -13%; max-width: none; display: block; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

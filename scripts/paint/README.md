@@ -10,3 +10,5 @@ Everything runs on a plain computer (4 processors, 16 GB), without a paid servic
    Then `paint.py` again with `jobs-faces.txt` and `jobs-sad.txt` (strength 0.4) makes the mouths look painted. Closed eyes are good without it.
    Marin (18): `marin.py` closes his smile under the moustache, because the general guides leave a smear.
 4. `pack.py` writes the pictures of the app in `src/client/ui/people` and a sheet to look at, `k.png`.
+5. `heads.py` takes the shoulders off (`<id>.head.webp`), and measures the neck, the skin and the colour of the clothes for the full bodies (`src/client/three/body/heads.json`).
+   The bodies come from `../build-body.py` (MakeHuman's assets, CC0); who wears what is in `src/client/three/body/wardrobe.ts`.

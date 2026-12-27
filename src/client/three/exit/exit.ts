@@ -1,28 +1,27 @@
 /**
- * A player goes out: their painted person appears on the table, the winning dice smash the shield, they shake
- * their head in disbelief, then waddle off under a small rain cloud, kicking a die on the way.
+ * A player goes out: their person appears on the table, the winning dice smash the shield, they hold their
+ * head in disbelief, then trudge off under a small rain cloud, kicking a die on the way.
  * The picture is see-through: the game stays visible behind it.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvas, disposeTree, enamel, metal, mix, outBack, outCubic, smooth, span, texture } from '../podium/kit';
-import { Bust, loadPerson } from '../painted/bust';
+import { Figure, loadPerson } from '../body/figure';
 import { Beam, Sparks } from '../podium/stage';
 
 export interface ExitOptions {
   /** the player's colour, for the shield */
   color: string;
-  /** the player's painted person */
+  /** the player's person */
   avatar?: string;
   /** what the dice that hit show; 0 = they lost their last points by themselves */
   face: number;
   onDone(): void;
 }
 
-const HIT = 0.95, GRIEF = 1.45, SLUMP = 3.05, WALK = 3.85, END = 6.4;
-/** where the dice hit */
-const MID = 0.66;
+const HIT = 0.95, GRIEF = 1.45, SLUMP = 3.05, TURN = 3.4, WALK = 3.85, END = 6.4;
+const LEG = 0.88;
 const V = () => new THREE.Vector3();
 
 /** Light added on top of a see-through picture must leave its transparency alone. */
@@ -67,7 +66,7 @@ export class Exit {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(28, 1, 0.1, 40);
-  private bot: Bust;
+  private bot: Figure;
   private shield = new THREE.Group();
   private shards: { m: THREE.Mesh; v: THREE.Vector3; s: THREE.Vector3 }[] = [];
   private dice: THREE.Mesh[] = [];
@@ -94,6 +93,8 @@ export class Exit {
   private ro: ResizeObserver;
   private o3 = new THREE.Object3D();
   private tmp = V();
+  /** the palms, when the hands hold the head */
+  private sides = [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 0, 0)];
 
   static async create(host: HTMLElement, o: ExitOptions) {
     return new Exit(host, o, await loadPerson(o.avatar));
@@ -132,7 +133,9 @@ export class Exit {
     glow(this.sparks.points.material as THREE.Material);
     s.add(this.beam.mesh, this.sparks.points);
 
-    this.bot = new Bust(person, o.avatar);
+    this.bot = new Figure(person, Math.random() * 3);
+    this.bot.watch = this.camera.position;
+    this.bot.dim(0.85);
     s.add(this.bot.root);
 
     // the shield, whole, and the pieces it will break into
@@ -199,12 +202,12 @@ export class Exit {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     const tan = Math.tan((this.camera.fov * Math.PI) / 360);
-    // the robot, its cloud, and room for a few steps
-    const tall = Math.max(2.75, 1.75 / this.camera.aspect);
+    // the person, the cloud, and room for a few steps
+    const tall = Math.max(3.1, 1.75 / this.camera.aspect);
     const d = tall / (2 * tan);
     this.half = (tall * this.camera.aspect) / 2;
-    this.camera.position.set(0, 1.45, d);
-    this.camera.lookAt(0, 0.98, 0);
+    this.camera.position.set(0, 1.75, d);
+    this.camera.lookAt(0, 1.12, 0);
     this.camera.updateProjectionMatrix();
     (this.sparks.points.material as THREE.ShaderMaterial).uniforms.px!.value = (h * this.renderer.getPixelRatio()) / 2 / tan;
   }
@@ -226,42 +229,78 @@ export class Exit {
 
   private pose(dt: number) {
     const { t, bot, sparks } = this;
+    const { Left: L, Right: R } = bot.arms;
     const come = outBack(span(t, 0, 0.45), 1.4);
     const hurt = t < HIT ? 0 : Math.exp(-(t - HIT) * 3.2);
     const grief = smooth(span(t, GRIEF, GRIEF + 0.4)) * (1 - smooth(span(t, SLUMP - 0.15, SLUMP + 0.35)));
     const slump = smooth(span(t, SLUMP - 0.1, SLUMP + 0.5));
+    const turn = smooth(span(t, TURN, TURN + 0.6));
     const walk = smooth(span(t, WALK - 0.1, WALK + 0.35));
 
     // trudging off to the left; one last look back at the table
     const speed = Math.min(0.95, (this.from + this.half + 0.55) / (END - WALK - 0.2));
     if (t < WALK - 0.1) this.x = this.from;
     this.x -= speed * walk * dt;
-    this.step += speed * walk * dt * 11;
+    const A = 0.24 + speed * 0.12;
+    this.step += ((speed * walk * dt) / (2 * LEG * Math.sin(A))) * Math.PI;
     const back = smooth(span(t, WALK + 0.5, WALK + 0.8)) * (1 - smooth(span(t, WALK + 1.35, WALK + 1.65)));
     bot.root.scale.setScalar(Math.max(0.01, come));
-    bot.root.position.set(this.x, Math.abs(Math.sin(this.step)) * 0.05 * walk, -hurt * 0.3);
-    // thrown back by the hit, shaking the head, then bent forwards and rocking from one side to the other
-    bot.lean.x = -hurt * 0.4 + slump * 0.12;
-    bot.lean.y = grief * Math.sin((t - GRIEF) * 8.5) * 0.45 - walk * 0.35 * (1 - back);
-    bot.lean.z = Math.sin(t * 38) * hurt * 0.12 + Math.sin(this.step) * 0.11 * walk + slump * (1 - walk) * 0.05;
-    bot.lit = mix(1, 0.72, slump);
-    bot.face(t < HIT ? 'smile' : t < GRIEF ? 'blink' : 'sad');
+    bot.root.rotation.y = -turn * 1.2;
+    bot.root.rotation.x = -hurt * 0.3;
+    const legs: Record<string, number> = {};
+    for (const [side, ph] of [['Left', 0], ['Right', Math.PI]] as const) {
+      const f = this.step + ph;
+      const thigh = -Math.sin(f) * A * walk;
+      const knee = (0.1 + 0.62 * Math.max(0, Math.cos(f)) ** 1.4) * walk + slump * 0.06;
+      legs[side + 'UpLeg'] = thigh - slump * 0.03;
+      legs[side + 'Leg'] = knee;
+      legs[side + 'Foot'] = -(thigh + knee) * 0.7;
+    }
+    const sigh = Math.sin((t - SLUMP) * 2.6) * 0.03 * slump;
+    legs.Spine = slump * 0.2 - hurt * 0.25 + sigh;
+    legs.Spine1 = slump * 0.18;
+    bot.bend = legs;
+    bot.root.position.set(this.x, -(1 - Math.cos(A)) * LEG * Math.abs(Math.sin(this.step)) * walk - slump * 0.006, -hurt * 0.35);
+    bot.look.x = grief * 0.18 + slump * (0.62 - back * 0.4) - hurt * 0.5;
+    bot.look.y = grief * Math.sin((t - GRIEF) * 8.5) * 0.42 + back * 1.15;
+
+    for (const [h, q] of [[L, 1], [R, -1]] as const) {
+      // 1: behind the shield  2: thrown wide  3: hands on the head  4: hanging
+      const hold = t < HIT ? span(t, 0.1, 0.4) : 0;
+      h.w = Math.max(hold, Math.min(1, hurt * 1.6), grief, slump * 0.9);
+      h.to.set(q * 0.2, 1.12, 0.36);
+      h.elbow.set(q, -0.6, -0.2);
+      h.fingers.set(q * -0.2, 0.9, 0.3);
+      h.grip = hold;
+      if (t >= HIT) {
+        h.to.lerp(this.tmp.set(q * 0.72, 1.5, 0.15), Math.min(1, hurt * 1.6));
+        h.to.lerp(this.tmp.set(q * 0.225, 1.5, 0.2), grief);
+        h.elbow.lerp(this.tmp.set(q, -0.45, 0.1), grief);
+        h.fingers.lerp(this.tmp.set(q * -0.3, 0.95, -0.1), grief);
+        const swing = Math.sin(this.step + (q > 0 ? Math.PI : 0)) * 0.12 * walk;
+        h.to.lerp(this.tmp.set(q * 0.2, 0.68, 0.2 + swing), slump);
+        h.elbow.lerp(this.tmp.set(q, -0.2, -0.6), slump);
+        h.fingers.lerp(this.tmp.set(0, -1, 0.12), slump);
+      }
+    }
+    for (const [n, q] of [['Left', 1], ['Right', -1]] as const) bot.palm[n] = grief > 0.05 ? this.sides[q > 0 ? 0 : 1]! : null;
+    bot.mood(t < HIT ? 'smile' : 'sad');
     bot.update(dt);
 
     // the shield and the dice that break it
     this.shield.visible = t < HIT;
     this.shield.scale.setScalar(Math.max(0.01, come));
-    this.shield.position.set(this.x, 0.62, 0.44);
+    this.shield.position.set(this.x, 1.15, 0.44);
     this.dice.forEach((d, i) => {
       const from = 0.42 + i * 0.05;
       const k = span(t, from, HIT + i * 0.03);
       d.visible = k > 0 && (k < 1 || this.kick || t < HIT + 0.9);
       if (k < 1) {
-        d.position.set(this.x + mix((i - 1) * 1.5, (i - 1) * 0.13, k), mix(0.6 + i * 0.4, MID + (i % 2) * 0.12, k) + Math.sin(k * Math.PI) * 0.35, mix(4.6, 0.5, k));
+        d.position.set(this.x + mix((i - 1) * 1.5, (i - 1) * 0.13, k), mix(0.6 + i * 0.5, 1.2 + (i % 2) * 0.12, k) + Math.sin(k * Math.PI) * 0.35, mix(4.6, 0.5, k));
         if (k > 0) sparks.emit(d.position.x, d.position.y, d.position.z, 0, 0, 0.6, 0.13, 0.28, '#ff7a2a', 0);
       } else {
         const u = t - HIT;
-        d.position.set(this.x + (i - 1) * (0.13 + u * 1.5), Math.max(0.1, MID + u * 1.6 - u * u * 4.4), 0.5 + u * (0.7 + i * 0.2));
+        d.position.set(this.x + (i - 1) * (0.13 + u * 1.5), Math.max(0.1, 1.2 + u * 1.6 - u * u * 4.4), 0.5 + u * (0.7 + i * 0.2));
         d.scale.setScalar(Math.max(0.01, 1 - span(u, 0.55, 0.85)));
       }
       d.rotation.set(t * 11 + i, t * 9, i * 2);
@@ -271,14 +310,14 @@ export class Exit {
       for (const q of this.shards) {
         const a = Math.random() * 6.3, r = Math.random() * 0.28;
         q.m.visible = true;
-        q.m.position.set(this.x + Math.cos(a) * r, MID + Math.sin(a) * r, 0.46);
+        q.m.position.set(this.x + Math.cos(a) * r, 1.15 + Math.sin(a) * r, 0.46);
         q.v.set(Math.cos(a) * (1 + Math.random() * 2), 1 + Math.sin(a) * 1.8 + Math.random() * 1.4, 0.4 + Math.random() * 1.6);
       }
       for (let i = 0; i < 110; i++) {
         const a = Math.random() * 6.3, v = 0.8 + Math.random() * 3;
-        sparks.emit(this.x, MID, 0.5, Math.cos(a) * v, Math.sin(a) * v + 0.4, Math.random() * 1.5, 0.03 + Math.random() * 0.07, 0.4 + Math.random() * 0.7, ['#ffd070', '#ff8a2a', '#ff5a24', '#fff3c4'][i % 4]!, 3);
+        sparks.emit(this.x, 1.15, 0.5, Math.cos(a) * v, Math.sin(a) * v + 0.4, Math.random() * 1.5, 0.03 + Math.random() * 0.07, 0.4 + Math.random() * 0.7, ['#ffd070', '#ff8a2a', '#ff5a24', '#fff3c4'][i % 4]!, 3);
       }
-      sparks.emit(this.x, MID, 0.55, 0, 0, 0, 2.6, 0.22, '#ffd9a0', 0);
+      sparks.emit(this.x, 1.15, 0.55, 0, 0, 0, 2.6, 0.22, '#ffd9a0', 0);
     }
     if (this.hit)
       for (const q of this.shards) {
@@ -319,12 +358,12 @@ export class Exit {
     this.cloud.visible = grey > 0;
     this.puffs.opacity = grey * 0.96;
     this.cloud.scale.setScalar(mix(0.4, 1, grey));
-    this.cloud.position.set(this.x * 0.98 + 0.03 * Math.sin(t * 2), 1.6 + Math.sin(t * 1.7) * 0.025, 0.05);
+    this.cloud.position.set(this.x * 0.98 + 0.03 * Math.sin(t * 2), 2.1 + Math.sin(t * 1.7) * 0.025, 0.05);
     this.rain.visible = grey > 0.6;
     if (this.rain.visible) {
       for (let i = 0; i < this.rain.count; i++) {
         const f = (t * 1.7 + i * 0.618) % 1;
-        this.o3.position.set(this.cloud.position.x + ((i * 0.37) % 1 - 0.5) * 0.66, 1.5 - f * 1.47, 0.12 + ((i * 0.73) % 1 - 0.5) * 0.14);
+        this.o3.position.set(this.cloud.position.x + ((i * 0.37) % 1 - 0.5) * 0.66, 2 - f * 1.97, 0.05 + ((i * 0.73) % 1 - 0.5) * 0.3);
         this.o3.updateMatrix();
         this.rain.setMatrixAt(i, this.o3.matrix);
       }
@@ -332,7 +371,7 @@ export class Exit {
     }
     const zap = [SLUMP + 0.45, SLUMP + 0.6, WALK + 1.2].some((z) => t > z && t < z + 0.07);
     this.puffs.emissive.set(zap ? 0xbcd6ff : 0x000000);
-    this.bolt.position.set(this.cloud.position.x, 1.5, 0.5);
+    this.bolt.position.set(this.cloud.position.x, 2, 0.5);
     this.bolt.intensity = zap ? 7 : 0;
 
     // the light stays with it, then goes out
