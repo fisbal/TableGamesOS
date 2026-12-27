@@ -64,10 +64,11 @@ export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; 
           <Brand small />
         </div>
         <span className="game-title">
-          {t(`${snap.gameId}.name`)} {!cg.solo && (
-            <>
-              · <span className="mono">{snap.code}</span>
-            </>
+          <span className="title-name">{t(`${snap.gameId}.name`)}</span>
+          {!cg.solo && (
+            <span className="title-code">
+              &nbsp;· <span className="mono">{snap.code}</span>
+            </span>
           )}
         </span>
         <div className="topbar-actions">

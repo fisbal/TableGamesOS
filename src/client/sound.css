@@ -25,7 +25,8 @@
 }
 @media (max-width: 400px) {
   .topbar-game .sound-btn { padding-inline: 6px; }
-  .topbar-game:has(.people-btn) .game-title { font-size: .7rem; letter-spacing: 0; }
+  .topbar-game:has(.people-btn) .game-title { font-size: .66rem; letter-spacing: 0; padding: 0; }
+  .topbar-game:has(.people-btn) .game-title .mono { letter-spacing: .02em; }
 }
 /* the narrowest phones: back, sound, language, microphone and chat leave no room for the logo of the lobby */
 @media (max-width: 350px) { .lobby .topbar .brand { display: none; } }
@@ -34,3 +35,9 @@
   .topbar-game .topbar-actions { gap: 5px; }
   .topbar-game .topbar-actions .btn-small { padding-inline: 10px; }
 }
+/* codes are not all equally wide (WWWWW, 11111): when room runs out the name of the game gives way, never the code */
+.topbar-game .game-title { display: flex; justify-content: center; }
+.game-title .title-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.game-title .title-code { flex: none; }
+@media (min-width: 401px) and (max-width: 480px) { .topbar-game:has(.people-btn) .game-title { font-size: .72rem; letter-spacing: 0; padding: 0; } .topbar-game:has(.people-btn) .game-title .mono { letter-spacing: .02em; } }
+@media (min-width: 641px) and (max-width: 900px) { .topbar-game:has(.people-btn) .game-title { font-size: .8rem; letter-spacing: .02em; padding: 0 2px; } .topbar-game:has(.people-btn) .game-title .mono { letter-spacing: .06em; } }
