@@ -12,6 +12,8 @@ const PICS = import.meta.glob<string>('./people/*.webp', { eager: true, import: 
 const pic = (word: string, kind: string) => PICS[`./people/${avatarDef(word)?.id}${kind}.webp`] ?? '';
 export const portrait = (word: string) => pic(word, '.small');
 export const painting = (word: string) => pic(word, '');
+/** the same person without the shoulders, for the scenes where they have a body */
+export const headPic = (word: string) => pic(word, '.head');
 export const facePic = (word: string, f: Face) => pic(word, '.' + f);
 
 const kept = new Map<string, Promise<HTMLImageElement>>();
