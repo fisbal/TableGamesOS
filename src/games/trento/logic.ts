@@ -39,12 +39,12 @@ export const power = (s: Pick<TState, 'round' | 'heat'>) => {
 /**
  * What a gift can be: points, throwing the dice on the table once more, ice that saves from the next loss under 30;
  * and with golden dice also: a block, a mirror that sends the next hits back; and for the next attack, hits that count
- * double, points stolen instead of lost, or a storm that hits every rival at once.
+ * double, points stolen instead of lost, or a storm that hits every rival at once. A skip makes a rival miss a turn.
  */
-export type Gift = 'points' | 'reroll' | 'ice' | 'block' | 'mirror' | 'double' | 'steal' | 'storm';
+export type Gift = 'points' | 'reroll' | 'ice' | 'block' | 'mirror' | 'double' | 'steal' | 'storm' | 'skip';
 export type Held = Exclude<Gift, 'points'>;
 export const DEFENCE: readonly Held[] = ['ice', 'block', 'mirror'];
-export const ATTACK: readonly Held[] = ['double', 'steal', 'storm'];
+export const ATTACK: readonly Held[] = ['double', 'steal', 'storm', 'skip'];
 /** The numbers kept three times or more: how often the best one shows, and how many there are. */
 export function alike(d: number[]): { n: number; face: number; sets: number } {
   const count = [0, 0, 0, 0, 0, 0, 0];
@@ -82,6 +82,11 @@ export interface TPlayer {
   double?: boolean;
   steal?: boolean;
   storm?: boolean;
+  /** used before rolling: a rival misses their next turn */
+  skip?: boolean;
+  /** will miss the next turn; and has just missed one (nobody misses two in a row) */
+  miss?: boolean;
+  missed?: boolean;
   /** jackpot: nobody can attack this player until their next turn */
   safe?: boolean;
   /** 0 = still playing (in this heat); otherwise 1 for the first one out, 2 for the second… */
@@ -111,6 +116,9 @@ export type Ev =
   | { k: 'set'; who: string; n: number; face: number }
   /** nobody can touch this player until their next turn */
   | { k: 'safe'; who: string }
+  | { k: 'skip'; by: string; who: string }
+  /** somebody's turn is jumped over */
+  | { k: 'missed'; who: string }
   /** an attack with nobody left to hit */
   | { k: 'bounce'; by: string; who: string }
   | { k: 'fury'; n: number }
@@ -147,7 +155,7 @@ export interface TState {
   rollId: number;
   ev: Ev[];
 }
-export type TAction = { t: 'roll'; keep?: number[] } | { t: 'strike'; who?: string } | { t: 'block'; use: boolean } | { t: 'reroll' } | { t: 'prize'; pick: Gift | 'go' };
+export type TAction = { t: 'roll'; keep?: number[] } | { t: 'strike'; who?: string } | { t: 'block'; use: boolean } | { t: 'reroll' } | { t: 'prize'; pick: Gift | 'go' } | { t: 'skip'; who: string };
 export type TView = TState & {
   turnId: string;
   /** players who can be attacked now */
@@ -161,7 +169,7 @@ export type TView = TState & {
 };
 
 /** What the table shows one after the other (Board.tsx): the robots wait for it, in ms. */
-const SHOW_MS: Partial<Record<Ev['k'], number>> = { dice: 1500, guard: 1300, block: 1300, extra: 1500, gain: 1300, gift: 1700, reroll: 300, fury: 1500, heat: 4800, set: 1100, safe: 1300, bounce: 1700, mirror: 2200 };
+const SHOW_MS: Partial<Record<Ev['k'], number>> = { dice: 1500, guard: 1300, block: 1300, extra: 1500, gain: 1300, gift: 1700, reroll: 300, fury: 1500, heat: 4800, set: 1100, safe: 1300, bounce: 1700, mirror: 2200, skip: 1900, missed: 1400 };
 /** Length of the scene shown when somebody goes out. */
 export const EXIT_MS = 6400;
 const extraMs = (s: TState) => s.ev.reduce((ms, e) => ms + (SHOW_MS[e.k] ?? 0), 0);
@@ -205,6 +213,9 @@ function targets(s: TState): string[] {
   if (s.attack!.who) return [s.attack!.who];
   return alive(s).filter((p) => p !== me && !p.safe).map((p) => p.id);
 }
+
+/** Who can be made to miss a turn: nobody untouchable, and nobody twice in a row. */
+export const skippable = (s: Pick<TState, 'players' | 'turn'>) => alive(s).filter((p) => p !== s.players[s.turn] && !p.safe && !p.miss && !p.missed);
 
 /** Nobody to choose between: the target is known. */
 function autoAim(s: TState) {
@@ -293,7 +304,7 @@ function endHeat(s: TState): boolean {
   s.round = 1;
   for (const p of here) {
     p.points = s.rules.start;
-    p.safe = false;
+    p.safe = p.miss = p.missed = false;
     p.sit = decider && !ahead.includes(p);
     p.out = 0;
     if (p.sit) (p.points = 0), (p.out = 1);
@@ -319,6 +330,16 @@ function lastOne(s: TState): boolean {
   return true;
 }
 
+/** The player whose turn has come misses it. */
+function jumped(s: TState): boolean {
+  const p = s.players[s.turn]!;
+  if (!p.miss) return false;
+  p.miss = p.safe = false;
+  p.missed = true;
+  s.ev.push({ k: 'missed', who: p.id });
+  return true;
+}
+
 function nextTurn(s: TState) {
   s.phase = 'start';
   s.roll = [];
@@ -332,8 +353,9 @@ function nextTurn(s: TState) {
     if (s.turn !== s.first) continue;
     s.round++;
     if (power(s) > power({ heat: s.heat, round: s.round - 1 })) s.ev.push({ k: 'fury', n: power(s) });
-  } while (s.players[s.turn]!.out);
-  s.players[s.turn]!.safe = false;
+  } while (s.players[s.turn]!.out || jumped(s));
+  const next = s.players[s.turn]!;
+  next.safe = next.missed = false;
 }
 
 /** How many players are asked about one extra die: on a big table, asking everybody would take a minute. */
@@ -636,6 +658,16 @@ export const trento: GameModule<TState, TAction, TView> = {
       return { ok: true, state: s };
     }
 
+    // a gift: a rival will miss a turn, then the player plays as usual
+    if (action?.t === 'skip' && s.phase === 'start' && me.skip) {
+      const foe = skippable(s).find((p) => p.id === action.who);
+      if (!foe) return { ok: false, error: 'err.badMove' };
+      me.skip = false;
+      foe.miss = true;
+      s.ev.push({ k: 'skip', by: me.id, who: foe.id });
+      return { ok: true, state: s };
+    }
+
     // a gift: all the dice on the table fly again
     if (action?.t === 'reroll' && s.phase === 'pick' && me.reroll) {
       me.reroll = false;
@@ -879,7 +911,13 @@ export function trentoBot(s: TState, playerId: string, rng: Rng): TAction | null
   }
   const weight = ((me.double ? 2 : 1) * power(s)) / Math.sqrt(alive(s).length - 1);
   if (s.phase === 'prize') return choosePrize(s, level, weight, rng);
-  if (s.phase === 'start') return { t: 'roll' };
+  if (s.phase === 'start') {
+    const list = me.skip && (level > 1 || rng() < 0.5) ? skippable(s) : [];
+    if (!list.length) return { t: 'roll' };
+    // the strongest rival, or anybody for Easy
+    const who = level === 1 ? list[Math.floor(rng() * list.length)]! : list.reduce((a, b) => (b.points > a.points ? b : a));
+    return { t: 'skip', who: who.id };
+  }
   const order = s.roll.map((_, i) => i).sort((a, b) => s.roll[b]! - s.roll[a]!);
   const over = (min: number) => Math.max(1, s.roll.filter((d) => d >= min).length);
   // a second throw: on a whim for Easy, when nothing good shows for Medium, when the odds say so for Hard

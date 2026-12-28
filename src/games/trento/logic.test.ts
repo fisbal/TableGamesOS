@@ -274,7 +274,7 @@ describe('Trento: the same numbers with golden dice', () => {
   });
   it('five: any gift, and never a loss', () => {
     const s = keep(gold(3, (x) => (x.players[0]!.ice = true)), [1, 1, 1, 1, 1, 4]);
-    expect(prizes(s)).toEqual(['points', 'block', 'mirror', 'double', 'steal', 'storm', 'reroll']);
+    expect(prizes(s)).toEqual(['points', 'block', 'mirror', 'double', 'steal', 'storm', 'skip', 'reroll']);
     expect(trento.apply(s, 'p0', { t: 'prize', pick: 'ice' }, dice()).ok).toBe(false);
     expect(take(s, 'mirror')).toMatchObject({ turn: 1, players: [{ points: 30, mirror: true, ice: true }, {}, {}] });
     expect(take(s, 'points').players[0]!.points).toBe(30 + GAIN.five);
@@ -318,6 +318,28 @@ describe('Trento: the same numbers with golden dice', () => {
     expect(s).toMatchObject({ phase: 'attack', turn: 0, attack: { dice: 5 } });
     expect(trento.onPlayerLeave!(s, 'p1', dice())).toMatchObject({ turn: 3, phase: 'start' });
     expect(act(s, { t: 'strike' }, dice(1, 1, 1, 1, 1))).toMatchObject({ turn: 1, phase: 'start' });
+  });
+  it('skip: a rival misses one turn, never two in a row', () => {
+    let s = start(3);
+    expect(trento.apply(s, 'p0', { t: 'skip', who: 'p1' }, dice()).ok).toBe(false);
+    s.players[0]!.skip = true;
+    for (const who of ['p0', 'p9']) expect(trento.apply(s, 'p0', { t: 'skip', who }, dice()).ok).toBe(false);
+    s = act(s, { t: 'skip', who: 'p1' });
+    expect(s).toMatchObject({ turn: 0, phase: 'start', players: [{ skip: false }, { miss: true }, {}] });
+    s = keep(s, [6, 6, 6, 5, 5, 1]);
+    expect(s).toMatchObject({ turn: 2, players: [{}, { miss: false, missed: true }, {}] });
+    expect(s.ev).toContainEqual({ k: 'missed', who: 'p1' });
+    s.players[2]!.skip = true;
+    expect(trento.apply(s, 'p2', { t: 'skip', who: 'p1' }, dice()).ok).toBe(false);
+    s = keep(keep(s, [6, 6, 6, 5, 5, 1]), [6, 6, 6, 5, 5, 1]);
+    expect(s).toMatchObject({ turn: 1, round: 2, players: [{}, { missed: false }, {}] });
+    // two players: one more turn, in the next round
+    const two = start(2);
+    two.players[0]!.skip = true;
+    expect(keep(act(two, { t: 'skip', who: 'p1' }), [6, 6, 6, 5, 5, 1])).toMatchObject({ turn: 0, round: 2, phase: 'start' });
+    // the untouchable cannot be chosen
+    two.players[1]!.safe = true;
+    expect(trento.apply(two, 'p0', { t: 'skip', who: 'p1' }, dice()).ok).toBe(false);
   });
   it('send back: the attacker takes the hits, and can fall', () => {
     let s = start(3);

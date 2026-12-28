@@ -141,6 +141,7 @@ if (!only || only === 'gold') {
     ['six', [2, 2, 2, 2], [2, 2], {}, {}, '', [45]],
     ['storm', [6, 6, 6, 5], [5, 4], { storm: true, double: true }, { block: true }, 'strike', []],
     ['mirror', [6, 6, 6, 5], [5, 4], {}, { mirror: true, stars: 99 }, 'strike', []],
+    ['skip', [], [], { skip: true }, {}, 'skip', []],
     ['hands', [6, 6, 6, 5], [5, 4], { mirror: true, safe: true, ...all3 }, { ice: true, block: true, storm: true, safe: true, stars: 99 }, 'look', []],
   ]) {
     await p.goto('about:blank');
@@ -150,12 +151,28 @@ if (!only || only === 'gold') {
       const room = JSON.parse(localStorage.getItem(k));
       const me = room.state.players.findIndex((x) => x.id === room.hostId);
       room.state.players = room.state.players.map((x, i) => ({ id: x.id, points: 30, out: 0, stars: i === me ? 99 : 0, ...(i === me ? mine : foes) }));
-      Object.assign(room.state, { round: 1, turn: me, first: me, phase: 'pick', kept, roll, attack: null, ask: null, prize: null, shown: null, winner: null, ev: [] });
+      Object.assign(room.state, { round: 1, turn: me, first: me, phase: roll.length ? 'pick' : 'start', kept, roll, attack: null, ask: null, prize: null, shown: null, winner: null, ev: [] });
       Object.assign(room, { status: 'playing', winners: null });
       localStorage.setItem(k, JSON.stringify(room));
     }, [kept, roll, mine, foes]);
     await p.goto(URL);
     await p.click('[data-testid=resume]');
+    if (then === 'skip') {
+      await p.waitForSelector('[data-testid=tr-skip]');
+      await shot(p, 'skip-start', 300);
+      await p.click('[data-testid=tr-skip]');
+      if (Number(process.env.BOTS || 3) > 1) {
+        await p.waitForSelector('[data-testid=tr-target]');
+        await shot(p, 'skip-who', 300);
+        await p.click('[data-testid=tr-target]', { force: true });
+      }
+      await p.waitForSelector('.tr-seat.is-missing', { timeout: 5000 });
+      await shot(p, 'skip-done', 250);
+      await p.waitForSelector('[data-testid=tr-roll]');
+      await p.waitForSelector('[data-testid=tr-skip]', { state: 'detached' });
+      await shot(p, 'skip-roll', 300);
+      continue;
+    }
     await p.waitForSelector('[data-testid=tr-all]', { state: 'attached' });
     if (name === 'three') {
       await p.waitForSelector('[data-testid=coach]');

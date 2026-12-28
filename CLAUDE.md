@@ -28,7 +28,7 @@
   With 3, 5 or 10 heats ("manches", Martin, 2026-12-26; option `rounds`): the last one standing wins the heat, everybody starts again and keeps dice and gifts, the most heats win, a tie
   at the top plays a deciding heat (`endHeat`). The trophy only comes after the last heat, never when somebody falls to 0.
   Golden dice only (Martin, 2026-12-28): the same number three times = a defence or attack gift (`trio`), four = 6 points to take instead of the total (phase `prize`), five = a gift of your choice, six = jackpot
-  (15 points, `safe` until the player's next turn). Gifts: `DEFENCE`, `ATTACK` in `logic.ts`; three in hand at most (`HAND`). Every total over 30 has three alike, so a golden attack nearly always brings a gift.
+  (15 points, `safe` until the player's next turn). Gifts: `DEFENCE`, `ATTACK` in `logic.ts` (`skip` = a rival misses a turn, Martin's "passe tour", played before rolling); three in hand at most (`HAND`). Every total over 30 has three alike, so a golden attack nearly always brings a gift.
   `power` keeps rising (`FURY`, sooner from the second heat: `FURY_SOON`), or golden tables never end.
   Whatever the table shows after a move must be counted in `SHOW_MS`, or the robots play over it.
 - Petits Chevaux (`src/games/chevaux`, `src/client/three/race/`): own 3D board, square with four arms (56 squares) up to 4 players, round with one arm per player

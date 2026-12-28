@@ -96,6 +96,20 @@ export const trentoStrings = {
     'prize.steal': 'Magnet',
     'prize.storm': 'Rain of fire',
     'prize.reroll': 'Second chance',
+    'prize.skip': 'Skip a turn',
+    'prizeIs.skip': 'A player of your choice misses a turn',
+    skip: 'Skip: before you roll, choose a player who misses their next turn',
+    miss: 'Misses their next turn',
+    skipUse: 'Make a player skip',
+    skipOne: '{name} misses a turn',
+    skipNo: 'Cancel',
+    skipWho: 'Tap the player who misses a turn',
+    'say.skip': '{name} will miss a turn!',
+    'say.skipYou': 'You will miss a turn!',
+    'say.missed': '{name} misses this turn',
+    'say.missedYou': 'You miss this turn',
+    'gift.you.skip': 'Your gift: make a player skip a turn! ⏭️',
+    'gift.they.skip': 'Gift for {name}: a turn to take away! ⏭️',
     'prizeIs.points': 'Right now',
     'prizeIs.ice': 'Cancels your next loss',
     'prizeIs.block': 'Stops an attack',
@@ -178,7 +192,7 @@ export const trentoStrings = {
       'Gifts — each new kind of dice before gold brings a surprise: 5 points 🎁, a second chance 🔁 (throw all the dice on the table again, once) or protective ice 🧊 (your next loss under 30 is cancelled).\n' +
       'Gold — once your dice are golden, luck sometimes adds a die to your attack; when two players have gold it can also give a block. It works once, against an attack on you or the extra die of another player: you are asked each time, and you choose when to use it. For an extra die, the next three players who hold a block are asked.\n' +
       'Same numbers with gold — three of a kind bring a defence or attack gift. Four of a kind: take 6 points instead of playing your total, or play it and get a gift. Five of a kind: choose your gift, and lose nothing. Six of a kind: JACKPOT, 15 points and nobody can touch you until your next turn.\n' +
-      'Gold gifts — ice 🧊, block 🛡️, send back ↩️ (the next hits return to the attacker), double hits ⚡, magnet 🧲 (the points you take become yours) and rain of fire ☄️ (everybody is hit, and it cannot be blocked). The last three go into your next attack by themselves; the magnet waits when rain of fire falls. Three of a kind brings nothing more once you hold three gifts. Tap the gifts of a player to see what they do.\n' +
+      'Gold gifts — ice 🧊, block 🛡️, send back ↩️ (the next hits return to the attacker), double hits ⚡, magnet 🧲 (the points you take become yours) and rain of fire ☄️ (everybody is hit, and it cannot be blocked). These last three go into your next attack by themselves; the magnet waits when rain of fire falls. Skip ⏭️ is yours to play before you roll: the player you choose misses their next turn, never two in a row. Three of a kind brings nothing more once you hold three gifts. Tap the gifts of a player to see what they do.\n' +
       'The end — the last player standing wins. After five turns each, hits count double, after nine, triple, and it keeps rising. From the second round of a match on, it heats up sooner.\n' +
       '3, 5 or 10 rounds — the last player standing wins the round, then everybody starts again with the same points and keeps their dice and gifts. The most rounds won wins the game, and only then comes the trophy. A tie at the top is settled by a deciding round.\n' +
       'Options — the attacker chooses the target, or always hits the next player; start with 20, 30 or 50 points.',
@@ -280,6 +294,20 @@ export const trentoStrings = {
     'prize.steal': 'Aimant',
     'prize.storm': 'Pluie de feu',
     'prize.reroll': 'Seconde chance',
+    'prize.skip': 'Passe-tour',
+    'prizeIs.skip': 'Un joueur de votre choix saute un tour',
+    skip: 'Passe-tour : avant de lancer, choisissez qui saute son prochain tour',
+    miss: 'Saute son prochain tour',
+    skipUse: 'Passe-tour',
+    skipOne: 'Passe-tour pour {name}',
+    skipNo: 'Annuler',
+    skipWho: 'Touchez le joueur qui saute son tour',
+    'say.skip': '{name} va sauter un tour !',
+    'say.skipYou': 'Vous allez sauter un tour !',
+    'say.missed': '{name} saute son tour',
+    'say.missedYou': 'Vous sautez ce tour',
+    'gift.you.skip': 'Votre cadeau : un passe-tour ! ⏭️',
+    'gift.they.skip': 'Cadeau pour {name} : un passe-tour ! ⏭️',
     'prizeIs.points': 'Tout de suite',
     'prizeIs.ice': 'Annule votre prochaine perte',
     'prizeIs.block': 'Arrête une attaque',
@@ -362,7 +390,7 @@ export const trentoStrings = {
       'Cadeaux — chaque nouvelle sorte de dés avant l’or apporte une surprise : 5 points 🎁, une seconde chance 🔁 (relancer une fois tous les dés sur la table) ou une glace protectrice 🧊 (votre prochaine perte sous 30 est annulée).\n' +
       'L’or — avec des dés d’or, la chance ajoute parfois un dé à votre attaque ; dès que deux joueurs ont l’or, elle peut aussi donner un blocage. Il sert une seule fois, contre une attaque ou contre le dé de plus d’un autre joueur : on vous le demande à chaque fois, et vous choisissez le moment. Pour un dé de plus, on le demande aux trois prochains joueurs qui ont un blocage.\n' +
       'Dés pareils avec l’or — trois pareils donnent un cadeau de défense ou d’attaque. Quatre pareils : prenez 6 points au lieu de jouer votre total, ou jouez-le et recevez un cadeau. Cinq pareils : choisissez votre cadeau, et vous ne perdez rien. Six pareils : JACKPOT, 15 points et personne ne peut vous toucher jusqu’à votre prochain tour.\n' +
-      'Cadeaux de l’or — glace 🧊, blocage 🛡️, renvoi ↩️ (les prochains coups retournent à l’attaquant), double coup ⚡, aimant 🧲 (les points enlevés deviennent les vôtres) et pluie de feu ☄️ (tout le monde est touché, et on ne peut pas la bloquer). Les trois derniers partent tout seuls avec votre prochaine attaque ; l’aimant attend si c’est une pluie de feu. Trois pareils ne donnent plus rien quand vous tenez déjà trois cadeaux. Touchez les cadeaux d’un joueur pour voir ce qu’ils font.\n' +
+      'Cadeaux de l’or — glace 🧊, blocage 🛡️, renvoi ↩️ (les prochains coups retournent à l’attaquant), double coup ⚡, aimant 🧲 (les points enlevés deviennent les vôtres) et pluie de feu ☄️ (tout le monde est touché, et on ne peut pas la bloquer). Ces trois derniers partent tout seuls avec votre prochaine attaque ; l’aimant attend si c’est une pluie de feu. Le passe-tour ⏭️ se joue avant de lancer : le joueur choisi saute son prochain tour, jamais deux de suite. Trois pareils ne donnent plus rien quand vous tenez déjà trois cadeaux. Touchez les cadeaux d’un joueur pour voir ce qu’ils font.\n' +
       'La fin — le dernier joueur debout gagne. Après cinq tours de table, les coups comptent double, après neuf, triple, et cela continue de monter. Dès la deuxième manche, ça chauffe plus tôt.\n' +
       '3, 5 ou 10 manches — le dernier joueur debout gagne la manche, puis tout le monde repart avec les mêmes points et garde ses dés et ses cadeaux. Le plus de manches gagnées remporte la partie, et le trophée arrive seulement là. Une égalité en tête se règle par une manche décisive.\n' +
       'Options — l’attaquant choisit sa cible, ou frappe toujours le joueur suivant ; on commence avec 20, 30 ou 50 points.',

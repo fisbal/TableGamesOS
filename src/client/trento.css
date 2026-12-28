@@ -36,7 +36,10 @@
 .tr-seat .tier-die { position: absolute; left: calc(50% + var(--sh, 74px) * .3); top: 0; }
 .tr-hand { position: absolute; left: 50%; top: calc(var(--sh, 74px) * 1.16 - 9px); z-index: 1; transform: translateX(-50%); display: flex; gap: 2px; cursor: help; }
 .tr-block { --b: 22px; width: var(--b); height: var(--b); box-sizing: border-box; display: grid; place-items: center; border-radius: 50%; font-size: calc(var(--b) * .66); line-height: 1; background: #17110a; box-shadow: 0 0 0 1.5px #f2d98a, 0 0 9px rgba(255,207,90,.6); animation: pop .4s ease; }
+.tr-block.is-miss { background: #e8f1ff; }
 .tr-seat:has(.tr-hand) .tr-name { margin-top: 9px; }
+/* about to miss a turn */
+.tr-seat.is-missing .tr-shield svg { filter: saturate(.35) brightness(.75); }
 /* the jackpot: a golden dome */
 .tr-seat.is-safe .tr-shield::before { content: ''; position: absolute; inset: -9% -16%; z-index: 1; border-radius: 50%; background: radial-gradient(circle at 34% 24%, rgba(255,255,255,.65), transparent 26%), radial-gradient(closest-side, transparent 62%, rgba(255,215,90,.5) 92%, rgba(255,243,196,.95) 97%, transparent); box-shadow: 0 0 24px rgba(255,215,90,.75); animation: tr-dome 1.2s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes tr-dome { to { filter: brightness(1.35); transform: scale(1.05); } }
