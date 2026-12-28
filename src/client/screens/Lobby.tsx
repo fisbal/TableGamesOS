@@ -12,6 +12,7 @@ import { keepAvatar, keepOptions } from '../ui/mine';
 import { LevelBars, LevelPicker } from '../ui/Level';
 import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
+import { TvButton } from '../tv/TvButton';
 import { Rules } from '../ui/Rules';
 
 const PUBLIC_URL = 'https://fisbal.github.io/TableGamesOS/';
@@ -121,6 +122,7 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
               </button>
             )}
           </div>
+          <TvButton code={snap.code} />
         </div>
       </section>
 

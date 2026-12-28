@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cleanName, RoomHost } from './host';
 import type { HostMsg } from '../shared/types';
 import { seeded } from '../shared/rng';
+import { GAMES } from '../games/registry';
 
 function setup() {
   const inbox: Record<string, HostMsg[]> = {};
@@ -90,5 +91,57 @@ describe('names', () => {
     expect(cleanName('  Grand-maman  Lucie ')).toBe('Grand-maman  L');
     expect(cleanName('Jean-Sébastien')).toBe('Jean-Sébastien');
     expect(cleanName('Grand-maman M Lucie')).toBe('Grand-maman M');
+  });
+});
+
+describe('a TV that watches the table', () => {
+  const last = (m: HostMsg[] | undefined) => (m!.filter((x) => x.t === 'snapshot').at(-1) as Extract<HostMsg, { t: 'snapshot' }>).snap;
+
+  it('takes no seat, even mid-game at a full table', () => {
+    const { h, inbox } = setup();
+    for (let i = 1; i < 10; i++) h.hello('P' + i);
+    h.handle(h.hostId, { t: 'start' });
+    const tv = h.watch();
+    h.fromScreen(tv, { t: 'watch' });
+    const snap = last(inbox[tv]);
+    expect(snap.you).toBe('');
+    expect(snap.status).toBe('playing');
+    expect(snap.players.length).toBe(10);
+    expect(h.room.players.length).toBe(10);
+  });
+
+  it('sees what somebody without cards sees, for every family game', () => {
+    for (const [gameId, g] of Object.entries(GAMES)) {
+      if (g.solo) continue;
+      const inbox: Record<string, HostMsg[]> = {};
+      const h = new RoomHost({ code: 'ABCDE', gameId, hostName: 'Martin' }, (id, m) => (inbox[id] ??= []).push(m), seeded(3));
+      for (let i = h.room.players.length; i < g.minPlayers; i++) h.hello('P' + i);
+      if (g.prepare) continue; // starts later, once its words are there
+      h.handle(h.hostId, { t: 'start' });
+      const tv = h.watch();
+      h.fromScreen(tv, { t: 'watch' });
+      const snap = last(inbox[tv]);
+      expect(snap.status, gameId).toBe('playing');
+      expect(snap.view, gameId).toEqual(g.view(h.room.state as never, null));
+      expect(snap.chat, gameId).toEqual([]);
+    }
+  });
+
+  it('gets the news, but can only watch', () => {
+    const { h, inbox } = setup();
+    h.hello('Ana');
+    const tv = h.watch();
+    h.fromScreen(tv, { t: 'watch' });
+    h.fromScreen(tv, { t: 'start' });
+    expect(h.room.status).toBe('lobby');
+    h.handle(tv, { t: 'chat', text: 'hello' } as never);
+    expect(last(inbox[h.hostId] ?? inbox[tv]).chat.some((c) => JSON.stringify(c).includes('hello'))).toBe(false);
+    h.handle(h.hostId, { t: 'start' });
+    expect(last(inbox[tv]).status).toBe('playing');
+    h.unwatch(tv);
+    const n = inbox[tv].length;
+    h.hello('Bob');
+    h.handle(h.hostId, { t: 'chat', text: 'x' } as never);
+    expect(inbox[tv].length).toBe(n);
   });
 });

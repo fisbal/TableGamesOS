@@ -12,16 +12,19 @@ export function flyTo(from: Element | null, target: Element | null, opts: { dura
   const b = target.getBoundingClientRect();
   if (!b.width || !a.width) return;
   const ghost = target.cloneNode(true) as HTMLElement;
+  // on the TV the whole table is enlarged with `zoom`: the copy too, and its pixels count that much more
+  const z = (target as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
   ghost.removeAttribute('data-testid');
   // cards size their drawing from --w, which the copy no longer inherits out on the page
   const w = getComputedStyle(target).getPropertyValue('--w');
   if (w) ghost.style.setProperty('--w', w);
   Object.assign(ghost.style, {
     position: 'fixed',
-    left: `${b.left}px`,
-    top: `${b.top}px`,
-    width: `${b.width}px`,
-    height: `${b.height}px`,
+    zoom: `${z}`,
+    left: `${b.left / z}px`,
+    top: `${b.top / z}px`,
+    width: `${b.width / z}px`,
+    height: `${b.height / z}px`,
     margin: '0',
     zIndex: '80',
     pointerEvents: 'none',
@@ -32,8 +35,8 @@ export function flyTo(from: Element | null, target: Element | null, opts: { dura
   // opacity, not visibility: the real element stays tappable while its copy is in the air
   const prev = el.style.opacity;
   el.style.opacity = '0';
-  const dx = a.left + a.width / 2 - (b.left + b.width / 2);
-  const dy = a.top + a.height / 2 - (b.top + b.height / 2);
+  const dx = (a.left + a.width / 2 - (b.left + b.width / 2)) / z;
+  const dy = (a.top + a.height / 2 - (b.top + b.height / 2)) / z;
   const s0 = Math.max(0.35, Math.min(1.4, a.width / b.width));
   const lift = Math.min(120, Math.hypot(dx, dy) * 0.25);
   const spin = opts.spin ?? (dx > 0 ? -14 : 14);

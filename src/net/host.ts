@@ -112,6 +112,10 @@ export class RoomHost {
   private bragTimes = new Map<string, number>();
   private bragLast = -Infinity;
 
+  /** TVs showing the table: they take no seat and see what a stranger may see (`view(state, null)`). */
+  private screens = new Set<string>();
+  private screenSeq = 0;
+
   constructor(
     init: SavedRoom | { code: string; gameId: string; hostName: string; avatar?: string },
     send: (playerId: string, msg: HostMsg) => void,
@@ -200,6 +204,36 @@ export class RoomHost {
     return { ok: true, playerId: p.id, token: p.token };
   }
 
+  /** A TV wants to show this table. Returns the id its messages go to. */
+  watch(): string {
+    const id = 'tv_' + ++this.screenSeq;
+    this.screens.add(id);
+    return id;
+  }
+
+  unwatch(id: string) {
+    this.screens.delete(id);
+  }
+
+  /** What a TV may ask for: nothing but a new picture of the table, or what it missed of a drawing. */
+  fromScreen(id: string, msg: ClientMsg) {
+    if (!this.screens.has(id)) return;
+    if (msg?.t === 'watch') this.send(id, { t: 'snapshot', snap: this.snapshotFor(id) });
+    if (msg?.t === 'sync') this.sync(id, msg.what);
+  }
+
+  private sync(to: string, what: unknown) {
+    const r = this.room;
+    if (!r.state || !this.game.live) return;
+    for (const data of this.game.live.sync(r.state, what)) this.send(to, { t: 'live', data });
+  }
+
+  /** News for everybody who looks at the table: the players who are here, and the TVs. */
+  private tell(msg: HostMsg, except?: string) {
+    for (const p of this.room.players) if (p.connected && !p.bot && p.id !== except) this.send(p.id, msg);
+    for (const id of this.screens) this.send(id, msg);
+  }
+
   disconnected(playerId: string) {
     const p = this.room.players.find((x) => x.id === playerId);
     if (p && p.connected) {
@@ -231,11 +265,8 @@ export class RoomHost {
         this.brag(playerId, before);
         return this.changed();
       }
-      case 'sync': {
-        if (!r.state || !this.game.live) return;
-        for (const data of this.game.live.sync(r.state, msg.what)) this.send(playerId, { t: 'live', data });
-        return;
-      }
+      case 'sync':
+        return this.sync(playerId, msg.what);
       case 'start': {
         if (!isHost) return err('err.hostOnly');
         if (r.status === 'playing') return;
@@ -361,7 +392,7 @@ export class RoomHost {
       case 'react': {
         if (!REACTIONS.includes(msg.emoji) || !this.allowChat(playerId)) return;
         const id = ++this.reactSeq;
-        for (const p of r.players) if (p.connected) this.send(p.id, { t: 'react', from: playerId, emoji: msg.emoji, id });
+        this.tell({ t: 'react', from: playerId, emoji: msg.emoji, id });
         return;
       }
       case 'voice': {
@@ -457,7 +488,7 @@ export class RoomHost {
     // the countdown waits for the show
     if (this.tick() && r.clock) r.clock.start += BRAG_WAIT_MS;
     const id = ++this.bragSeq;
-    for (const p of r.players) if (p.connected && !p.bot) this.send(p.id, { t: 'brag', from: playerId, id });
+    this.tell({ t: 'brag', from: playerId, id });
   }
 
   /* ------------------------------------------------- vote to remove a player */
@@ -540,7 +571,7 @@ export class RoomHost {
 
   /** Small, frequent news (a line being drawn): straight to the others, without a new picture of the table. */
   private relay(list: unknown[], from?: string) {
-    for (const p of this.room.players) if (p.connected && !p.bot && p.id !== from) for (const data of list) this.send(p.id, { t: 'live', data });
+    for (const data of list) this.tell({ t: 'live', data }, from);
     if (this.now() - this.savedAt < LIVE_SAVE_MS) return;
     this.savedAt = this.now();
     this.onChange?.(this.room);
@@ -646,6 +677,7 @@ export class RoomHost {
 
   snapshotFor(playerId: string): RoomSnapshot {
     const r = this.room;
+    const tv = this.screens.has(playerId);
     const running = r.status !== 'lobby' && r.state;
     const clock = this.tick();
     return {
@@ -654,12 +686,12 @@ export class RoomHost {
       status: r.status,
       players: r.players.map(({ token, ...p }) => p),
       options: { ...r.options },
-      you: playerId,
-      view: running ? this.game.view(r.state, playerId) : null,
+      you: tv ? '' : playerId,
+      view: running ? this.game.view(r.state, tv ? null : playerId) : null,
       activePlayers: running ? this.game.activePlayers(r.state) : [],
       winners: r.winners,
       rev: r.rev,
-      chat: r.chat ?? [],
+      chat: tv ? [] : (r.chat ?? []),
       vote: this.voteFor(playerId),
       waited: Object.fromEntries([...this.waitingSince].map(([id, since]) => [id, this.now() - since])),
       stallMs: this.stallMs,
@@ -674,6 +706,7 @@ export class RoomHost {
     for (const p of this.room.players) {
       if (p.connected) this.send(p.id, { t: 'snapshot', snap: this.snapshotFor(p.id) });
     }
+    for (const id of this.screens) this.send(id, { t: 'snapshot', snap: this.snapshotFor(id) });
   }
 
   /** Starts loading what the current game needs (no-op for most games). */
