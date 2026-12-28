@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import type { Ev, Gift, Held, TAction, TView } from '../../../games/trento/logic';
-import { ATTACK, DEFENCE, DICE, GAIN, GOAL, STEPS, alike, bite, comboOf, power, prizes, skippable, sum } from '../../../games/trento/logic';
+import { DICE, GAIN, GOAL, HELD, STEPS, alike, bite, boosts, comboOf, count, power, prizes, skippable, sum } from '../../../games/trento/logic';
 import { useI18n } from '../../i18n';
 import { AVATAR_COLORS } from '../../ui/Avatar';
 import { flyLabel } from '../../ui/fly';
@@ -36,8 +36,11 @@ const COACH_STEPS = 4;
 const COACH_GOLD = 'tgos.trento.coach.gold';
 /** Gifts held in the hand, and how they look. */
 const ICONS: Record<Gift, string> = { points: '⭐', reroll: '🔁', ice: '🧊', block: '🛡️', mirror: '↩️', double: '⚡', steal: '🧲', storm: '☄️', skip: '⏭️' };
-const HELD: readonly Held[] = [...DEFENCE, ...ATTACK, 'reroll'];
-type Hand = Partial<Record<Held | 'safe' | 'miss', boolean>>;
+type Hand = Partial<Record<Held, number>> & { safe?: boolean; miss?: boolean };
+/** Kinds of gifts shown beside a rival; the others are counted in one more disc. */
+const SHOWN = 3;
+/** How long a message stays: long enough to read what every gift does. */
+const sayMs = (say: { tone: string; text: string }) => (say.tone === 'info' ? 3000 + 900 * say.text.split('\n').length : 1900);
 /** How long dice take to land. */
 const LAND = 950;
 
@@ -106,8 +109,9 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const [points, setPoints] = useState(() => new Map(v.players.map((p) => [p.id, p.points])));
   const [tiers, setTiers] = useState(() => new Map(v.players.map((p) => [p.id, tierOf(p.stars, STEPS)])));
   /** gifts in hand, once their box has been opened */
-  const handOf = () => new Map<string, Hand>(v.players.map((p) => [p.id, Object.fromEntries([...HELD, 'safe' as const, 'miss' as const].map((k) => [k, !!p[k]]))]));
+  const handOf = () => new Map<string, Hand>(v.players.map((p) => [p.id, { ...Object.fromEntries(HELD.map((k) => [k, count(p, k)])), safe: !!p.safe, miss: !!p.miss }]));
   const [hands, setHands] = useState(handOf);
+  const addGift = (id: string, g: Held, n: number) => setHands((m) => new Map(m).set(id, { ...m.get(id), [g]: Math.max(0, (m.get(id)?.[g] ?? 0) + n) }));
   const [say, setSay] = useState<{ key: number; text: string; tone: string } | null>(null);
   const [exits, setExits] = useState<{ id: string; place: number; face: number; note?: string }[]>([]);
   /** between two heats: who won, and the score */
@@ -150,9 +154,15 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       setPoints(new Map(v.players.map((p) => [p.id, p.points])));
       setHands(handOf());
     };
-    const bump = (id: string, n: number) => setPoints((m) => new Map(m).set(id, Math.max(0, (m.get(id) ?? 0) + n)));
-    const newDice = () => setTiers(new Map(v.players.map((p) => [p.id, tierOf(p.stars, STEPS)])));
     const el = root.current;
+    const bump = (id: string, n: number) => setPoints((m) => new Map(m).set(id, Math.max(0, (m.get(id) ?? 0) + n)));
+    const hurt = (id: string, n: number) => {
+      bump(id, -n);
+      flyLabel(`−${n}`, seat(id), el?.querySelector(`[data-seat="${id}"] .tr-name`) ?? null, 'fly-label bad');
+      if (el) shake(el, 1.2);
+      if (id === you) flash('hurt');
+    };
+    const newDice = () => setTiers(new Map(v.players.map((p) => [p.id, tierOf(p.stars, STEPS)])));
     if (old.seq === v.seq) return;
     timers.current.forEach(clearTimeout);
     timers.current = [];
@@ -280,13 +290,13 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         end += 1200;
       }
       if (e.k === 'skip') {
-        later(end, () => flyLabel('⏭️', seat(e.by), seat(e.who), 'fly-label good'));
+        later(end, () => (addGift(e.by, 'skip', -1), flyLabel('⏭️', seat(e.by), seat(e.who), 'fly-label good')));
         end += 750;
         later(end, () => {
           slam('⏭️', boxOf(seat(e.who)), '#3f86d8', 0, 'ice');
           wave(boxOf(seat(e.who)), '#8fc4ff', 2);
           jolt(seat(e.who));
-          setHands((m) => new Map(m).set(e.who, { ...m.get(e.who), miss: true }).set(e.by, { ...m.get(e.by), skip: false }));
+          setHands((m) => new Map(m).set(e.who, { ...m.get(e.who), miss: true }));
           tell(t(e.who === you ? 'trento.say.skipYou' : 'trento.say.skip', { name: name(e.who) }), e.who === you ? 'bad' : 'gold');
         });
         end += 1000;
@@ -311,18 +321,24 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       }
       if (e.k === 'mirror') {
         end += 150;
+        const nth = e.nth ?? 1;
         later(end, () => {
           slam('↩️', boxOf(seat(e.who)), '#3f86d8', 0, 'shield');
-          tell(t('trento.say.mirror', { name: name(e.who) }), 'gold');
+          // back and forth: how many times
+          if (nth > 1) slam('×' + nth, boxOf(tray), '#3f86d8');
+          if (nth > 1) wave(boxOf(seat(e.who)), '#8fc4ff', 1.6 + nth * 0.4);
+          addGift(e.who, 'mirror', -1);
+          tell(t(nth > 1 ? 'trento.say.mirrorAgain' : 'trento.say.mirror', { name: name(e.who) }), 'gold');
           fireball(seat(e.who), seat(e.by), String(e.dealt), 550);
         });
         end += 1070;
-        later(end, () => {
-          bump(e.by, -e.dealt);
-          flyLabel(`−${e.dealt}`, seat(e.by), el.querySelector(`[data-seat="${e.by}"] .tr-name`), 'fly-label bad');
-          shake(el, 1.2);
-          if (e.by === you) flash('hurt');
-        });
+        if (!e.open) {
+          later(end, () => hurt(e.by, e.dealt));
+          end += 600;
+        }
+      }
+      if (e.k === 'hurt') {
+        later(end, () => hurt(e.who, e.dealt));
         end += 600;
       }
       if (e.k === 'heat') {
@@ -344,9 +360,25 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           fountain(b, ['#e0463a', '#ffd75a', '#6fe0a0', '#6cc6ff'], 60);
           tell(t(`trento.gift.${e.who === you ? 'you' : 'they'}.${e.what}`, { name: name(e.who), n: e.n }), 'gold');
         });
-        if (e.what !== 'points') later(end + 700, () => setHands((m) => new Map(m).set(e.who, { ...m.get(e.who), [e.what]: true })));
+        const kept = e.what;
+        if (kept !== 'points') later(end + 700, () => addGift(e.who, kept, 1));
         if (e.what === 'points') later(end + 700, () => (flyLabel(`+${e.n}`, tray, seat(e.who), 'fly-label good'), bump(e.who, e.n)));
         end += 1300;
+      }
+      if (e.k === 'use') {
+        later(end, () => {
+          addGift(e.by, e.what, -1);
+          flyLabel(ICONS[e.what], seat(e.by), tray, 'fly-label good');
+          sfx('gift');
+        });
+        end += 600;
+        later(end, () => {
+          slam(e.what === 'double' ? '×2' : ICONS[e.what], boxOf(tray), '#d63a1e', 0, 'fire');
+          wave(boxOf(tray), '#ff7a35', 2.2);
+          burst(boxOf(tray), FIRE, 70, 1.6);
+          tell(t('trento.say.use.' + e.what, { name: name(e.by) }), 'war');
+        });
+        end += 250;
       }
       if (e.k === 'reroll') later(0, () => tell(t('trento.say.reroll'), 'gold'));
       if (e.k === 'fury') {
@@ -420,7 +452,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   }, [v.seq]);
   useEffect(() => {
     if (!say) return;
-    const id = setTimeout(() => setSay(null), say.tone === 'info' ? 4200 : 1900);
+    const id = setTimeout(() => setSay(null), sayMs(say));
     return () => clearTimeout(id);
   }, [say]);
 
@@ -440,7 +472,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const strike = v.shown?.kind === 'strike' ? v.shown : null;
   /** the last die of a total is still in the air: do not give the result away */
   const lastDie = rolling && v.shown?.kind === 'sum';
-  const war = !lastDie && (v.phase === 'attack' || v.phase === 'block' || (busy && !!strike));
+  const war = !lastDie && (v.phase === 'attack' || (v.phase === 'block' && v.ask!.what !== 'loss') || (busy && !!strike));
   /** a finished throw stays on the table until the next one */
   const table = v.phase === 'pick' ? v.roll : (v.shown?.dice ?? []);
   const asleep = !busy && v.phase === 'start' && !!v.shown;
@@ -459,7 +491,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const all = v.phase === 'attack' && !!v.attack!.all;
   const choosing = mine && !busy && v.phase === 'attack' && !v.attack!.who && !all;
   const might = power(v);
-  const canSkip = mine && !busy && v.phase === 'start' && me?.skip ? skippable(v).map((p) => p.id) : [];
+  const canSkip = mine && !busy && v.phase === 'start' && me && count(me, 'skip') ? skippable(v).map((p) => p.id) : [];
   const canHit = new Set(choosing ? v.targets : skipping ? canSkip : []);
   const face = v.attack?.face ?? strike?.face ?? 0;
   const foe = v.attack?.who ?? null;
@@ -469,6 +501,12 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   const choose = (pick: Gift | 'go') => (sfx('pick'), act({ t: 'prize', pick }));
   const ask = v.phase === 'block' && !busy ? v.ask! : null;
   const myBlock = ask?.who === you && !over;
+  /** my own loss under 30: use ice, or take it */
+  const myLoss = myBlock && ask!.what === 'loss';
+  /** hits somebody sent back to me: only another mirror stops them */
+  const back = ask?.what === 'back';
+  const mirror = myBlock && (back || ask!.what === 'hit') && count(me!, 'mirror') > 0;
+  const mayUse = mine && !busy ? boosts(v) : [];
   const isBot = !!snap.players.find((p) => p.id === v.turnId)?.bot;
   // not while the last move is still being shown
   const called = (mine && !busy && v.phase === 'start') || (myBlock && !busy);
@@ -478,8 +516,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     ? ' '
     : ask
       ? myBlock
-        ? t(ask.what === 'hit' ? 'trento.askHit' : 'trento.askDie', { name: name(v.turnId), n: ask.hits * bites })
-        : t('trento.askThem', { name: name(ask.who) })
+        ? t(myLoss ? 'trento.askLoss' : ask.what === 'die' ? 'trento.askDie' : back ? 'trento.askBack' : mirror ? 'trento.askHits' : 'trento.askHit', { name: name(back && you === v.turnId ? foe! : v.turnId), n: myLoss ? ask.hits : ask.hits * bites })
+        : t(ask.what === 'loss' ? 'trento.askIce' : back ? 'trento.askBackThem' : 'trento.askThem', { name: name(ask.who) })
     : busy && strike && v.phase !== 'attack'
       ? t('trento.striking', { name: name(strike.by), n: strike.face })
       : busy && v.phase === 'start'
@@ -496,11 +534,35 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             ? t(skipping ? 'trento.skipWho' : v.phase === 'start' ? 'trento.yourTurn' : 'trento.yourPick')
             : t(isBot ? 'trento.thinking' : 'trento.theirTurn', { name: name(v.turnId) });
 
+  const whatIs = (k: Held) => t('trento.prizeIs.' + k).replace(/^./, (c) => c.toLowerCase());
+  /** what somebody's gifts do, on the table */
+  const explain = (id: string) => {
+    // a second tap closes it
+    if (say?.tone === 'info') return setSay(null);
+    const hand = hands.get(id);
+    const lines = [hand?.miss && `💤 ${t('trento.miss')}`, hand?.safe && `✨ ${t('trento.safe1')}`, ...HELD.map((k) => hand?.[k] && `${ICONS[k]}${hand[k]! > 1 ? ' ×' + hand[k] : ''} ${t('trento.prize.' + k)}${lang === 'fr' ? '\u00a0' : ''}: ${whatIs(k)}`)];
+    setSay({ key: Date.now(), tone: 'info', text: lines.filter(Boolean).join('\n') });
+  };
+  const gift = (k: Held, n: number) => {
+    const label = (n > 1 ? `${n} × ` : '') + t('trento.' + k);
+    return (
+      <span key={k + n} className="tr-block" title={label} role="img" aria-label={label}>
+        {ICONS[k]}
+        {n > 1 && <b>{n}</b>}
+      </span>
+    );
+  };
+  const bag = me && !me.out ? HELD.filter((k) => hands.get(you)?.[k]) : [];
+
   const seatOf = (p: TView['players'][number], big = false) => {
     const can = canHit.has(p.id);
     const Tag = (can ? 'button' : 'div') as 'button';
     const hand = hands.get(p.id);
     const cards = HELD.filter((k) => hand?.[k]);
+    const total = cards.reduce((n, k) => n + hand![k]!, 0);
+    // my own gifts have a row of their own
+    const row = big ? [] : cards.length > SHOWN ? cards.slice(0, SHOWN - 1) : cards;
+    const rest = big ? 0 : total - row.reduce((n, k) => n + hand![k]!, 0);
     const gone = (!!p.out || closing) && !(points.get(p.id) ?? 0);
     return (
       <Tag
@@ -511,23 +573,20 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       >
         <Shield points={points.get(p.id) ?? p.points} max={v.rules.start} color={color(p.id)} out={gone} />
         {!gone && <TierDie tier={tiers.get(p.id) ?? 0} label={t('dice.' + (tiers.get(p.id) ?? 0))} />}
-        {!gone && (cards.length > 0 || hand?.safe || hand?.miss) && (
-          <span className="tr-hand" data-testid="tr-hand" onClick={can ? undefined : () => setSay({ key: Date.now(), tone: 'info', text: [...(hand?.miss ? ['miss'] : []), ...(hand?.safe ? ['safe'] : []), ...cards].map((k) => `${k === 'safe' ? '✨' : k === 'miss' ? '💤' : ICONS[k as Held]} ${t(k === 'safe' ? 'trento.safe1' : 'trento.' + k)}`).join('\n') })}>
+        {!gone && (row.length > 0 || hand?.safe || hand?.miss) && (
+          <span className="tr-hand" data-testid="tr-hand" onClick={can ? undefined : () => explain(p.id)}>
             {hand?.miss && (
               <span className="tr-block is-miss" title={t('trento.miss')} role="img" aria-label={t('trento.miss')}>
                 💤
               </span>
             )}
-            {hand?.safe && cards.length < 3 && (
+            {hand?.safe && row.length + (rest ? 1 : 0) < SHOWN && (
               <span className="tr-block" title={t('trento.safe1')} role="img" aria-label={t('trento.safe1')}>
                 ✨
               </span>
             )}
-            {cards.map((k) => (
-              <span key={k} className="tr-block" title={t('trento.' + k)} role="img" aria-label={t('trento.' + k)}>
-                {ICONS[k]}
-              </span>
-            ))}
+            {row.map((k) => gift(k, hand![k]!))}
+            {rest > 0 && <span className="tr-block is-rest">+{rest}</span>}
           </span>
         )}
         <span className="tr-name">
@@ -587,7 +646,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             })}
           </div>
           {say && (
-            <div key={'say' + say.key} className={'tr-say is-' + (say.tone || 'plain')} data-testid="tr-say">
+            <div key={'say' + say.key} className={'tr-say is-' + (say.tone || 'plain')} style={{ animationDuration: sayMs(say) + 'ms' }} data-testid="tr-say">
               {say.text}
             </div>
           )}
@@ -633,7 +692,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
                 </button>
               ) : (
                 <>
-                  <p className="tr-aim">{t('trento.tap')}</p>
+                  <p className="tr-aim tr-tip">{t('trento.tap')}</p>
                   <button className="btn btn-gold btn-big" onClick={() => setPicked(best())} data-testid="tr-best">
                     ⭐ {t('trento.best')}
                   </button>
@@ -644,11 +703,16 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
                 {t('trento.all')}
               </button>
             )}
-            {mine && v.phase === 'pick' && !busy && me.reroll && (
+            {mine && v.phase === 'pick' && !busy && count(me, 'reroll') > 0 && (
               <button className="btn btn-ghost btn-small" onClick={() => act({ t: 'reroll' })} data-testid="tr-reroll">
                 🔁 {t('trento.rerollUse')}
               </button>
             )}
+            {mayUse.map((g) => (
+              <button key={g} className="btn btn-ghost btn-small tr-use" onClick={() => (sfx('pick'), act({ t: 'use', what: g }))} title={t('trento.' + g)} data-testid={'tr-use-' + g}>
+                {ICONS[g]} {t('trento.prize.' + g)}
+              </button>
+            ))}
             {mine && !busy && v.phase === 'attack' && foe && (
               <button className="btn btn-big tr-attack" onClick={() => act({ t: 'strike' })} data-testid="tr-strike">
                 ⚔️ {t(v.attack!.hits ? 'trento.again' : 'trento.attack', { n: v.attack!.dice, name: name(foe) })}
@@ -665,23 +729,36 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
                   ⭐ {t('trento.take', { n: GAIN.four })}
                 </button>
                 <button className="btn btn-ghost" onClick={() => choose('go')} data-testid="tr-prize-go">
-                  {over30 > 0 ? t('trento.goWar', { n: over30 }) : over30 === 0 ? t('trento.goEven', { n: GAIN.even }) : t(me.ice ? 'trento.goIce' : 'trento.goUnder', { n: -over30 })}
+                  {over30 > 0 ? t('trento.goWar', { n: over30 }) : over30 === 0 ? t('trento.goEven', { n: GAIN.even }) : t(count(me, 'ice') ? 'trento.goIce' : 'trento.goUnder', { n: -over30 })}
                 </button>
               </>
             )}
             {myBlock && (
               <>
-                <button className="btn btn-gold btn-big" onClick={() => act({ t: 'block', use: true })} data-testid="tr-block">
-                  🛡️ {t('trento.blockUse')}
-                </button>
+                {!back && (ask!.what !== 'hit' || count(me, 'block') > 0) && (
+                  <button className="btn btn-gold btn-big" onClick={() => act({ t: 'block', use: true })} data-testid="tr-block">
+                    {myLoss ? `🧊 ${t('trento.iceUse')}` : `🛡️ ${t('trento.blockUse')}`}
+                  </button>
+                )}
+                {mirror && (
+                  <button className="btn btn-gold btn-big" onClick={() => act({ t: 'block', use: 'mirror' })} data-testid="tr-mirror">
+                    ↩️ {t(back ? 'trento.mirrorAgain' : 'trento.mirrorUse')}
+                  </button>
+                )}
                 <button className="btn btn-ghost" onClick={() => act({ t: 'block', use: false })} data-testid="tr-noblock">
-                  {t('trento.blockKeep')}
+                  {t(myLoss ? 'trento.iceKeep' : back ? 'trento.backTake' : 'trento.blockKeep', { n: ask!.hits * (back ? bites : 1) })}
                 </button>
               </>
             )}
             {choosing && <p className="tr-aim">{t('trento.aim')}</p>}
             {!mine && !over && me.out > 0 && !busy && <p className="tr-aim">{t(me.sit ? 'trento.watchSit' : heats && (v.heat ?? 1) < heats ? 'trento.watchHeat' : 'trento.watch')}</p>}
           </div>
+          {bag.length > 0 && (
+            <button type="button" className={'tr-bag' + (bag.length > 5 ? ' is-full' : '')} onClick={() => explain(you)} title={t('trento.bagHelp')} data-testid="tr-bag">
+              <span>{t('trento.bag')}</span>
+              {bag.map((k) => gift(k, hands.get(you)![k]!))}
+            </button>
+          )}
         </div>
       )}
 
