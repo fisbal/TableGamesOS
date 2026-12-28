@@ -156,6 +156,8 @@ export function slam(text: string, at: Box | null, colour: string, wait = 0, sou
   if (!at || calm()) return;
   const el = overlay('fo-slam', at);
   el.textContent = text;
+  // a long word must fit the phone
+  if (text.length > 5) el.style.fontSize = `min(110px, ${Math.round(140 / text.length)}vw)`;
   el.style.setProperty('--c', colour);
   run(el, [{ transform: 'translate(-50%,-50%) scale(4.5) rotate(-14deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)', opacity: 1, offset: 0.24 }, { transform: 'translate(-50%,-50%) scale(1.06) rotate(-6deg)', opacity: 1, offset: 0.62 }, { transform: 'translate(-50%,-90%) scale(.8) rotate(-6deg)', opacity: 0 }], 1050, wait);
 }

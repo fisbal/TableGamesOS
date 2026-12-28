@@ -22,11 +22,14 @@
   buttons need `force: true`, or Playwright waits forever for them to stand still.
 - Trento (`src/client/games/trento/`): moves are shown first and points change when the hit lands (`busy`, `points` in `Board.tsx`).
   A player who goes out gets the 3D exit scene (`src/client/three/exit/exit.ts`, `Bust`); `view.endWait` holds the winners' show until
-  it is over, and `botMs` makes the robots wait for it. Live check: `scripts/check-trento.mjs` (ONLY=pc|rounds|gifts|tablet|small|exit).
+  it is over, and `botMs` makes the robots wait for it. Live check: `scripts/check-trento.mjs` (ONLY=pc|rounds|gifts|gold|tablet|small|exit).
   Points are also won (Martin, 2026-12-26: `GAIN` in `logic.ts`), and each new kind of dice before gold brings a surprise gift (points, second throw, ice). Hits count double from
-  round 6 and triple from round 10 (`FURY`) so that games still end. After a change of numbers: `node --import tsx scripts/sim-trento.mjs` (length, fairness, 2 to 10 players).
+  round 6, triple from round 10 and so on (`FURY`) so that games still end. After a change of numbers: `node --import tsx scripts/sim-trento.mjs` (length, fairness, 2 to 10 players).
   With 3, 5 or 10 heats ("manches", Martin, 2026-12-26; option `rounds`): the last one standing wins the heat, everybody starts again and keeps dice and gifts, the most heats win, a tie
   at the top plays a deciding heat (`endHeat`). The trophy only comes after the last heat, never when somebody falls to 0.
+  Golden dice only (Martin, 2026-12-28): the same number three times = a defence or attack gift (`trio`), four = 6 points to take instead of the total (phase `prize`), five = a gift of your choice, six = jackpot
+  (15 points, `safe` until the player's next turn). Gifts: `DEFENCE`, `ATTACK` in `logic.ts`; three in hand at most (`HAND`). Every total over 30 has three alike, so a golden attack nearly always brings a gift.
+  `power` keeps rising (`FURY`, sooner from the second heat: `FURY_SOON`), or golden tables never end.
   Whatever the table shows after a move must be counted in `SHOW_MS`, or the robots play over it.
 - Petits Chevaux (`src/games/chevaux`, `src/client/three/race/`): own 3D board, square with four arms (56 squares) up to 4 players, round with one arm per player
   from 5 to 10. `layout.ts` places everything, `horse.ts` sculpts the horse from code (also on the cup and the cover: `scripts/make-race-cover.mjs`). Big tables have shelters and

@@ -77,7 +77,7 @@ export const BRAGS: Record<string, Rule> = {
   trento: rule<Trento>(
     (s, b, by) =>
       (by === s.players[s.turn]?.id && (s.attack?.dealt ?? 0) >= 10 && (b.attack?.dealt ?? 0) < 10) ||
-      (s.seq !== b.seq && s.ev.some((e) => e.k === 'gain' && e.who === by && (e.why === 'six' || e.why === 'straight'))),
+      (s.seq !== b.seq && s.ev.some((e) => e.k === 'gain' && e.who === by && (e.why === 'six' || e.why === 'straight' || e.why === 'jackpot'))),
   ),
   /** a drawing everybody recognised before a single letter was shown: the artist takes a bow */
   gribouille: rule<Gribouille>((s, b) => b.phase === 'draw' && s.phase === 'show' && s.why === 'all' && b.stage === 0 && s.players.length > 2 && s.artist),

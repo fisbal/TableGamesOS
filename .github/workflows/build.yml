@@ -323,6 +323,7 @@ jobs:
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           if [ "${{ matrix.part }}" = game ]; then
             APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/trento timeout 480 node scripts/check-trento.mjs
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=gold SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
             APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
           else
             APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=rounds SHOTS=screens/trento timeout 400 node scripts/check-trento.mjs
