@@ -1,3 +1,4 @@
+import { TvButton } from '../tv/TvButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientMsg, RoomSnapshot } from '../../shared/types';
 import { useI18n } from '../i18n';
@@ -63,6 +64,7 @@ export function PlayersPanel({ snap, send, onClose }: { snap: RoomSnapshot; send
               ))}
             </ul>
             <p className="people-note">{t('vote.how')}</p>
+            <TvButton code={snap.code} />
             <button className="btn btn-gold" onClick={onClose}>
               {t('common.ok')}
             </button>

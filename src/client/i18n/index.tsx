@@ -5,12 +5,13 @@ import { podiumStrings } from './podium';
 import { avatarStrings } from './avatars';
 import { voiceStrings } from './voice';
 import { soundStrings } from './sound';
+import { tvStrings } from './tv';
 import { GAME_STRINGS } from '../games/strings';
 
 export type Lang = 'en' | 'fr';
 type Dict = Record<string, string>;
 
-const BASE: Record<Lang, Dict> = { en: { ...en, ...podiumStrings.en, ...avatarStrings.en, ...voiceStrings.en, ...soundStrings.en }, fr: { ...fr, ...podiumStrings.fr, ...avatarStrings.fr, ...voiceStrings.fr, ...soundStrings.fr } };
+const BASE: Record<Lang, Dict> = { en: { ...en, ...podiumStrings.en, ...avatarStrings.en, ...voiceStrings.en, ...soundStrings.en, ...tvStrings.en }, fr: { ...fr, ...podiumStrings.fr, ...avatarStrings.fr, ...voiceStrings.fr, ...soundStrings.fr, ...tvStrings.fr } };
 
 function initialLang(): Lang {
   try {

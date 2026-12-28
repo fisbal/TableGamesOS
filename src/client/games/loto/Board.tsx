@@ -268,7 +268,7 @@ export function LotoBoard({ snap, send, playerName: fullName, playerColor }: Boa
                 </div>
                 <div className="lo-say" role="status" aria-live="polite" data-testid="lsay" data-last={rolling ? '' : last}>
                   {v.phase === 'ready' ? (
-                    <strong>{t('loto.choose')}</strong>
+                    <strong>{t(me ? 'loto.choose' : 'loto.choosing')}</strong>
                   ) : last === undefined ? (
                     <em>{t(mineToDraw ? 'loto.youDraw' : 'loto.begins')}</em>
                   ) : rolling ? (
@@ -276,7 +276,7 @@ export function LotoBoard({ snap, send, playerName: fullName, playerColor }: Boa
                   ) : (
                     <em key={last}>{t('loto.call.' + last)}</em>
                   )}
-                  {v.phase === 'ready' && <span>{t('loto.chooseHelp')}</span>}
+                  {v.phase === 'ready' && me && <span>{t('loto.chooseHelp')}</span>}
                   {playing && v.turns && !rolling && last !== undefined && <span>{v.caller === you ? t('loto.youDraw') : t('loto.theyDraw', { name: playerName(v.caller) })}</span>}
                 </div>
                 {playing && !v.turns && !v.paused && last !== undefined && <i className="lo-time" key={'t' + v.drawn.length} style={{ animationDuration: (PACE[v.pace] ?? 5.5) + 's' }} aria-hidden />}

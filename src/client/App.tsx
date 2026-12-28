@@ -15,6 +15,7 @@ import { FacesProvider } from './ui/Avatar';
 import { BragShow, preloadBrag, type BragItem } from './ui/Brag';
 import { myAvatar, myOptions } from './ui/mine';
 import { SpeakingNow, type VoiceKit } from './ui/Voice';
+import { tv } from './tv/phone';
 import { hush, preloadMusic, sfx, startSound } from './sound/sound';
 import { LiveVoice } from './voice/live';
 import { ClipPlayer } from './voice/clips';
@@ -215,6 +216,9 @@ export function App() {
       /* older app */
     }
   }, [link, soloGame, t]);
+
+  // The TV shows the table that is open on this phone.
+  useEffect(() => tv.at(link && !soloGame && snap ? link : null), [link, soloGame, !!snap]);
 
   // A join that hangs gets an explanation instead of an endless spinner.
   const [slow, setSlow] = useState(false);

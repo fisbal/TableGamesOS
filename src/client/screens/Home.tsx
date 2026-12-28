@@ -6,6 +6,7 @@ import { lastSession } from '../../net/peer';
 import { savedSolo } from '../../net/solo';
 import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
+import '../tv/button.css';
 import { Brand } from '../ui/Brand';
 import { AvatarChooser } from '../ui/AvatarChooser';
 import { keepAvatar, myAvatar } from '../ui/mine';
@@ -173,6 +174,11 @@ export function Home({
               </button>
             </div>
           </label>
+          {code.length >= 4 && matchMedia('(min-width: 700px)').matches && (
+            <a className="link home-tv" href={`${location.pathname}?tv=${code}`} data-testid="tv-here">
+              📺 {t('tv.here')}
+            </a>
+          )}
         </form>
       </section>
 

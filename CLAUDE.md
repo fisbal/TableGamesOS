@@ -83,3 +83,8 @@
   (`window.heard` = what was played).
 - Turning the phone: something wider than the page (Trento's and Greedy's dice in the air) at the moment of the turn used to leave the whole page zoomed in, title bar out of sight.
   Keep `minimum-scale=1` in `index.html` and `overflow-x: clip` on `.felt`. Live check, every game: `scripts/check-rotate.mjs` (GAMES=, SIZE=).
+- The family TV (Martin, 2026-12-28: "Make it full screen"; phones play, the TV shows the table): `src/client/tv/`. A TV is a watcher in `RoomHost` (`watch`, id `tv_N`): no seat, `view(state, null)`,
+  no chat, and it may only send `sync`. `?tv=CODE` = any computer or tablet with a browser; `?tv=app` = the page that the Android app draws on the TV itself (`TvBridge.java` in the hub's Android shell, apps.json
+  `android.tv`), fed by the host's phone without the network; a guest's phone opens `?tv=CODE` there. `Shell.tsx` draws the table in a frame of a chosen width and stretches it over the whole screen: the frame asks for
+  more room until everything fits, so never use fixed heights in a board. Every game must work with `me` missing (no hand, no buttons, words that do not speak to the one who holds the cards).
+  Live check: `scripts/check-tv.mjs` (GAMES=, N=, SIZE=, SHOW=1; ONLY=app with a stand-in for the Android bridge). A new game: look at it with 2, 4 and 10 players.

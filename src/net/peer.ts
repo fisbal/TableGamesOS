@@ -33,6 +33,8 @@ export interface RoomLink {
   send(msg: ClientMsg): void;
   /** Leave the room (guest) or close it (host). */
   close(): void;
+  /** Host only: shows the table on this phone's TV, without the network. `ask` passes on what the TV asks for. */
+  screen?(show: (msg: HostMsg) => void): { ask(msg: ClientMsg): void; close(): void };
   code: string;
   isHost: boolean;
 }
@@ -170,6 +172,8 @@ export function hostRoom(
 ): RoomLink {
   let code = opts.restore?.code ?? newRoomCode();
   const conns = new Map<string, DataConnection>();
+  /** TVs plugged into this device */
+  const tvs = new Map<string, (msg: HostMsg) => void>();
   let peer: Peer | null = null;
   let closed = false;
   let attempts = 0;
@@ -187,6 +191,8 @@ export function hostRoom(
       });
       return;
     }
+    const show = tvs.get(playerId);
+    if (show) return show(msg);
     const c = conns.get(playerId);
     if (c?.open) c.send(fit(msg));
   };
@@ -225,8 +231,16 @@ export function hostRoom(
     });
     peer.on('connection', (conn) => {
       let playerId: string | null = null;
+      let tv: string | null = null;
       conn.on('data', (raw) => {
         const msg = raw as ClientMsg;
+        if (tv) return host.fromScreen(tv, msg);
+        if (!playerId && msg?.t === 'watch') {
+          tv = host.watch();
+          conns.set(tv, conn);
+          conn.send({ t: 'welcome', playerId: tv, token: '' } satisfies HostMsg);
+          return host.fromScreen(tv, msg);
+        }
         if (!playerId) {
           if (msg?.t !== 'hello') return;
           const res = host.hello(msg.name, msg.token, msg.avatar);
@@ -252,6 +266,10 @@ export function hostRoom(
         }
       });
       conn.on('close', () => {
+        if (tv) {
+          conns.delete(tv);
+          host.unwatch(tv);
+        }
         if (playerId && conns.get(playerId) === conn) {
           conns.delete(playerId);
           host.disconnected(playerId);
@@ -302,6 +320,17 @@ export function hostRoom(
     },
     isHost: true,
     send: (msg) => host.handle(host.hostId, msg),
+    screen(show) {
+      const id = host.watch();
+      tvs.set(id, show);
+      return {
+        ask: (msg) => host.fromScreen(id, msg),
+        close() {
+          tvs.delete(id);
+          host.unwatch(id);
+        },
+      };
+    },
     close() {
       closed = true;
       host.stop();
@@ -323,7 +352,8 @@ export function hostRoom(
 
 /* ----------------------------------------------------------------- guest */
 
-export function joinRoom(opts: { code: string; name: string; avatar?: string }, ev: LinkEvents): RoomLink {
+/** `watch`: this device is the TV. It takes no seat, and leaves this device's own seat and last table alone. */
+export function joinRoom(opts: { code: string; name: string; avatar?: string; watch?: boolean }, ev: LinkEvents): RoomLink {
   const code = opts.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
   let peer: Peer | null = null;
   let conn: DataConnection | null = null;
@@ -372,7 +402,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string }, 
     }, 15000);
     c.on('open', () => {
       clearTimeout(openTimer);
-      c.send({ t: 'hello', name: opts.name, token: guestToken(code), avatar: opts.avatar } satisfies ClientMsg);
+      c.send(opts.watch ? ({ t: 'watch' } satisfies ClientMsg) : ({ t: 'hello', name: opts.name, token: guestToken(code), avatar: opts.avatar } satisfies ClientMsg));
     });
     c.on('data', (raw) => {
       const msg = raw as HostMsg;
@@ -380,8 +410,10 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string }, 
         case 'welcome':
           everOpen = true;
           retries = 0;
-          store.set('tgos.guest.' + code, msg.token);
-          store.set('tgos.last', { code, role: 'guest' });
+          if (!opts.watch) {
+            store.set('tgos.guest.' + code, msg.token);
+            store.set('tgos.last', { code, role: 'guest' });
+          }
           ev.onStatus('open');
           ev.onWelcome?.(msg.playerId, msg.token, code);
           break;
@@ -407,8 +439,10 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string }, 
           else ev.onError(msg.key);
           break;
         case 'closed':
-          store.del('tgos.guest.' + code);
-          store.del('tgos.last');
+          if (!opts.watch) {
+            store.del('tgos.guest.' + code);
+            store.del('tgos.last');
+          }
           finish(msg.reason);
           break;
       }
@@ -461,7 +495,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string }, 
       if (conn?.open) conn.send({ t: 'leave' } satisfies ClientMsg);
       document.removeEventListener('visibilitychange', onVisible);
       // The seat token stays, so coming back with the same code returns to the same seat.
-      store.del('tgos.last');
+      if (!opts.watch) store.del('tgos.last');
       finish('closed.left');
     },
   };

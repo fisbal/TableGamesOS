@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/700.css';
@@ -9,8 +10,17 @@ import './voice.css';
 import { I18nProvider } from './i18n';
 import { App } from './App';
 
+// ?tv=CODE: this screen is the TV (src/client/tv). The table itself is drawn in a frame of that page, ?tvframe=CODE.
+const ask = new URLSearchParams(location.search);
+const table = (key: string) => {
+  const v = ask.get(key) ?? '';
+  return v === 'app' ? v : v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+};
+const TvShell = lazy(() => import('./tv/Shell').then((m) => ({ default: m.TvShell })));
+const TvScreen = lazy(() => import('./tv/Screen').then((m) => ({ default: m.TvScreen })));
+
 createRoot(document.getElementById('root')!).render(
   <I18nProvider>
-    <App />
+    <Suspense fallback={null}>{table('tvframe') ? <TvScreen table={table('tvframe')} /> : table('tv') ? <TvShell table={table('tv')} /> : <App />}</Suspense>
   </I18nProvider>,
 );

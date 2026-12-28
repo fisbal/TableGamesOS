@@ -85,6 +85,10 @@ function level(ramp = 0.08) {
   to(music, prefs.music ? 0.75 * (quiet ? TALK.music : 1) : 0);
   to(fx, prefs.fx ? 0.8 * (quiet ? TALK.fx : 1) : 0);
 }
+/** The TV of a phone: the phone already plays every sound, and sends it along. */
+export function silence() {
+  prefs = { ...prefs, on: false };
+}
 /** Someone is talking or listening to a voice message (`rec` = this device is recording one: complete silence). */
 export function hush(who: 'call' | 'clip' | 'rec', on: boolean) {
   if (talk.has(who) === on) return;

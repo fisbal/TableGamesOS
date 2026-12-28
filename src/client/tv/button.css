@@ -1,0 +1,8 @@
+.tv-btn { gap: 9px; }
+.tv-btn.is-on { border-color: var(--gold); color: var(--gold-hi); }
+.tv-modal { display: flex; flex-direction: column; gap: 14px; }
+.tv-modal p { margin: 0; }
+.tv-steps { margin: 0; padding-left: 1.4em; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.tv-steps li::marker { color: var(--gold-hi); font-weight: 750; }
+.tv-warn { padding: 10px 14px; border-radius: 12px; background: rgba(255,141,125,.12); border: 1px solid rgba(255,141,125,.4); }
+.home-tv { align-self: flex-start; display: inline-flex; align-items: center; gap: 9px; }

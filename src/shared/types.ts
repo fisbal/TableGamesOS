@@ -171,6 +171,8 @@ export interface ChatMsg {
 /** Guest -> host */
 export type ClientMsg =
   | { t: 'hello'; name: string; token?: string; avatar?: string }
+  /** instead of `hello`: a TV that shows the table to everybody in the room, without a seat */
+  | { t: 'watch' }
   | { t: 'avatar'; avatar: string }
   | { t: 'action'; action: unknown }
   /** live games: send me what I missed */
