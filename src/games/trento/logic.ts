@@ -9,6 +9,9 @@
  * the most heats win the game.
  * Points also come back: for exactly 30, for six of a kind or a straight, and for
  * knocking somebody out. Better dice bring a surprise gift each time.
+ * With golden dice, dice that show the same number win more: three a defence or attack
+ * gift, four points to take instead of playing the total, five a gift of your choice,
+ * six the jackpot (points, and nobody can touch you until your next turn).
  */
 import type { GameModule, PlayerRef, Rng } from '../../shared/types';
 import { botLevel, robotLevel } from '../../shared/level';
@@ -17,17 +20,38 @@ import { GOLD_TIER, tierOf } from '../../shared/dice';
 export const GOAL = 30;
 export const DICE = 6;
 /** Stars that bring better dice (src/shared/dice.ts): 1 for reaching 30, 1 for each hit, 3 for knocking somebody out. */
-export const STEPS = [2, 5, 9, 14, 20] as const;
+export const STEPS = [2, 4, 7, 10, 14] as const;
 /** How often golden dice bring a surprise with an attack: one more die, or a block once two players have gold. */
 export const LUCK = 0.5;
 
 /** Points won: exactly 30; six of a kind or a straight (never a loss, whatever the total); a rival knocked out; a gift of points. */
-export const GAIN = { even: 5, six: 10, straight: 10, out: 5, gift: 5 } as const;
-/** Points come back, so a long game heats up: from these rounds on, each hit counts double, then triple. */
+export const GAIN = { even: 5, six: 10, straight: 10, out: 5, gift: 5, four: 6, five: 8, jackpot: 15 } as const;
+/** Gifts a player can hold; beyond that, three of a kind brings nothing (five of a kind still does). */
+export const HAND = 3;
+/** Points come back, so a long game heats up: from these rounds on, each hit counts double, then triple, and one more every few rounds. */
 export const FURY = [6, 10] as const;
-export const power = (s: Pick<TState, 'round'>) => 1 + FURY.filter((r) => s.round >= r).length;
-/** What a gift can be: points, throwing the dice on the table once more, or ice that saves from the next loss under 30. */
-export type Gift = 'points' | 'reroll' | 'ice';
+/** From the second heat on the dice are already good, and points come in faster: it heats up sooner. */
+export const FURY_SOON = [4, 7] as const;
+export const power = (s: Pick<TState, 'round' | 'heat'>) => {
+  const [from, next] = (s.heat ?? 1) > 1 ? FURY_SOON : FURY;
+  return s.round < from ? 1 : 2 + Math.floor((s.round - from) / (next - from));
+};
+/**
+ * What a gift can be: points, throwing the dice on the table once more, ice that saves from the next loss under 30;
+ * and with golden dice also: a block, a mirror that sends the next hits back; and for the next attack, hits that count
+ * double, points stolen instead of lost, or a storm that hits every rival at once.
+ */
+export type Gift = 'points' | 'reroll' | 'ice' | 'block' | 'mirror' | 'double' | 'steal' | 'storm';
+export type Held = Exclude<Gift, 'points'>;
+export const DEFENCE: readonly Held[] = ['ice', 'block', 'mirror'];
+export const ATTACK: readonly Held[] = ['double', 'steal', 'storm'];
+/** The numbers kept three times or more: how often the best one shows, and how many there are. */
+export function alike(d: number[]): { n: number; face: number; sets: number } {
+  const count = [0, 0, 0, 0, 0, 0, 0];
+  for (const x of d) count[x]!++;
+  const n = Math.max(...count);
+  return { n, face: count.lastIndexOf(n), sets: count.filter((c) => c >= 3).length };
+}
 /** What six dice make besides their total. */
 export function comboOf(d: number[]): 'six' | 'straight' | null {
   const kinds = new Set(d).size;
@@ -52,6 +76,14 @@ export interface TPlayer {
   /** gifts in hand: a second throw, and ice against the next loss under 30 */
   reroll?: boolean;
   ice?: boolean;
+  /** the next hits go back to whoever sent them */
+  mirror?: boolean;
+  /** the next attack: hits count double, what it takes comes to the attacker, everybody is hit */
+  double?: boolean;
+  steal?: boolean;
+  storm?: boolean;
+  /** jackpot: nobody can attack this player until their next turn */
+  safe?: boolean;
   /** 0 = still playing (in this heat); otherwise 1 for the first one out, 2 for the second… */
   out: number;
   /** heats won */
@@ -61,18 +93,26 @@ export interface TPlayer {
   /** left the table for good */
   left?: boolean;
 }
+type Why = 'even' | 'six' | 'straight' | 'out' | 'four' | 'jackpot';
 export type Ev =
   | { k: 'roll'; by: string }
   | { k: 'under'; by: string; total: number; lost: number; saved?: boolean }
   | { k: 'even'; by: string }
   | { k: 'charge'; by: string; total: number; face: number }
   | { k: 'extra'; by: string }
-  | { k: 'strike'; by: string; who: string; face: number; hits: number; dealt: number }
+  | { k: 'strike'; by: string; who: string; face: number; hits: number; dealt: number; steal?: boolean; all?: boolean }
+  | { k: 'mirror'; who: string; by: string; dealt: number }
   | { k: 'guard'; who: string }
   | { k: 'block'; who: string; by: string; die?: boolean }
-  | { k: 'gain'; who: string; why: 'even' | 'six' | 'straight' | 'out'; n: number }
+  | { k: 'gain'; who: string; why: Why; n: number }
   | { k: 'gift'; who: string; what: Gift; n: number }
   | { k: 'reroll'; by: string }
+  /** golden dice: n of the same number */
+  | { k: 'set'; who: string; n: number; face: number }
+  /** nobody can touch this player until their next turn */
+  | { k: 'safe'; who: string }
+  /** an attack with nobody left to hit */
+  | { k: 'bounce'; by: string; who: string }
   | { k: 'fury'; n: number }
   /** a heat is over and the next one begins */
   | { k: 'heat'; n: number; who: string; decider: boolean }
@@ -89,14 +129,16 @@ export interface TState {
   round: number;
   /** which heat this is (missing = the first one) */
   heat?: number;
-  /** 'block' = play waits for somebody who can block */
-  phase: 'start' | 'pick' | 'attack' | 'block';
+  /** 'block' = play waits for somebody who can block; 'prize' = four or five of a kind with golden dice: the player chooses */
+  phase: 'start' | 'pick' | 'attack' | 'block' | 'prize';
   /** dice rolled and still to choose from */
   roll: number[];
   kept: number[];
-  attack: { face: number; who: string | null; dice: number; dealt: number; hits: number } | null;
+  attack: { face: number; who: string | null; dice: number; dealt: number; hits: number; double?: boolean; steal?: boolean; /** everybody at once, nobody can block */ all?: boolean } | null;
+  /** how many of a kind are being paid */
+  prize?: { n: 4 | 5; face: number } | null;
   /** who is asked to block, and what: an extra die, or hits that have not landed yet */
-  ask?: { who: string; what: 'die' | 'hit'; hits: number } | null;
+  ask?: { who: string; what: 'die' | 'hit'; hits: number; nth?: number } | null;
   /** the dice last thrown by a turn that is over, or by the attack under way */
   shown: { by: string; dice: number[]; kind: 'sum' | 'strike'; face: number } | null;
   winner: string[] | null;
@@ -105,7 +147,7 @@ export interface TState {
   rollId: number;
   ev: Ev[];
 }
-export type TAction = { t: 'roll'; keep?: number[] } | { t: 'strike'; who?: string } | { t: 'block'; use: boolean } | { t: 'reroll' };
+export type TAction = { t: 'roll'; keep?: number[] } | { t: 'strike'; who?: string } | { t: 'block'; use: boolean } | { t: 'reroll' } | { t: 'prize'; pick: Gift | 'go' };
 export type TView = TState & {
   turnId: string;
   /** players who can be attacked now */
@@ -119,14 +161,24 @@ export type TView = TState & {
 };
 
 /** What the table shows one after the other (Board.tsx): the robots wait for it, in ms. */
-const SHOW_MS: Partial<Record<Ev['k'], number>> = { dice: 1500, guard: 1300, block: 1300, extra: 1500, gain: 1300, gift: 1700, reroll: 300, fury: 1500, heat: 4800 };
+const SHOW_MS: Partial<Record<Ev['k'], number>> = { dice: 1500, guard: 1300, block: 1300, extra: 1500, gain: 1300, gift: 1700, reroll: 300, fury: 1500, heat: 4800, set: 1100, safe: 1300, bounce: 1700, mirror: 2200 };
 /** Length of the scene shown when somebody goes out. */
 export const EXIT_MS = 6400;
 const extraMs = (s: TState) => s.ev.reduce((ms, e) => ms + (SHOW_MS[e.k] ?? 0), 0);
 const leaving = (s: TState) => s.ev.some((e) => e.k === 'out' && !s.players.find((p) => p.id === e.who)!.left);
 const throwDice = (n: number, rng: Rng) => Array.from({ length: n }, () => 1 + Math.floor(rng() * 6));
 export const sum = (d: number[]) => d.reduce((a, b) => a + b, 0);
-const alive = (s: TState) => s.players.filter((p) => !p.out);
+const alive = (s: Pick<TState, 'players'>) => s.players.filter((p) => !p.out);
+const golden = (p: TPlayer) => tierOf(p.stars, STEPS) === GOLD_TIER;
+/** What each hit of the attack under way takes. */
+export const bite = (s: Pick<TState, 'round' | 'heat' | 'attack'>) => (s.attack ? s.attack.face * power(s) * (s.attack.double ? 2 : 1) : 0);
+/** What the player whose turn it is may choose from, with four or five of a kind. */
+export function prizes(s: Pick<TState, 'prize' | 'players' | 'turn'>): (Gift | 'go')[] {
+  if (!s.prize) return [];
+  if (s.prize.n === 4) return ['points', 'go'];
+  const me = s.players[s.turn]!;
+  return ['points', ...[...DEFENCE, ...ATTACK, 'reroll' as const].filter((g) => !me[g] && (g !== 'storm' || alive(s).length > 2))];
+}
 
 function clone(s: TState): TState {
   return { ...s, players: s.players.map((p) => ({ ...p })), roll: s.roll.slice(), kept: s.kept.slice(), attack: s.attack && { ...s.attack }, ask: s.ask && { ...s.ask }, ev: [] };
@@ -138,11 +190,11 @@ export function rulesFrom(o: Record<string, string | number>): Rules {
   return { aim: o.aim === 'next' ? 'next' : 'choose', rounds: [3, 5, 10].includes(rounds) ? rounds : 0, start: [20, 30, 50].includes(start) ? start : GOAL };
 }
 
-/** The next player still in the game after place `i`. */
+/** The next player who can be attacked after place `i`. */
 function after(s: TState, i: number): TPlayer | null {
   for (let k = 1; k < s.players.length; k++) {
     const p = s.players[(i + k) % s.players.length]!;
-    if (!p.out) return p;
+    if (!p.out && !p.safe) return p;
   }
   return null;
 }
@@ -151,13 +203,13 @@ function targets(s: TState): string[] {
   const me = s.players[s.turn]!;
   if (s.phase !== 'attack' || s.winner) return [];
   if (s.attack!.who) return [s.attack!.who];
-  return alive(s).filter((p) => p !== me).map((p) => p.id);
+  return alive(s).filter((p) => p !== me && !p.safe).map((p) => p.id);
 }
 
 /** Nobody to choose between: the target is known. */
 function autoAim(s: TState) {
   const a = s.attack!;
-  const others = alive(s).filter((p) => p !== s.players[s.turn]);
+  const others = alive(s).filter((p) => p !== s.players[s.turn] && !p.safe);
   if (s.rules.aim === 'next') a.who = after(s, s.turn)?.id ?? null;
   else a.who = others.length === 1 ? others[0]!.id : null;
 }
@@ -168,9 +220,35 @@ function knockOut(s: TState, p: TPlayer, by: string | null) {
   s.ev.push({ k: 'out', who: p.id, by });
 }
 
-function gain(s: TState, p: TPlayer, why: 'even' | 'six' | 'straight' | 'out') {
+function gain(s: TState, p: TPlayer, why: Why) {
   p.points += GAIN[why];
   s.ev.push({ k: 'gain', who: p.id, why, n: GAIN[why] });
+}
+
+function give(s: TState, p: TPlayer, what: Gift, points: number) {
+  if (what === 'points') p.points += points;
+  else p[what] = true;
+  s.ev.push({ k: 'gift', who: p.id, what, n: what === 'points' ? points : 0 });
+}
+
+const held = (p: TPlayer) => [...DEFENCE, ...ATTACK, 'reroll' as const].filter((g) => p[g]).length;
+/** Golden dice, three of a kind (or four, when the total was played): something to defend with or something to attack with, one of each for two sets of three. */
+function trio(s: TState, p: TPlayer, rng: Rng) {
+  const { n, sets, face } = alike(s.shown!.dice);
+  if (p.out || (n !== 3 && n !== 4)) return;
+  const first = rng() < 0.5 ? DEFENCE : ATTACK;
+  let told = n === 4;
+  for (const kind of sets > 1 ? [DEFENCE, ATTACK] : [first]) {
+    if (held(p) >= HAND) return;
+    // a storm is only worth something against several rivals
+    const fits = (g: Held) => !p[g] && (g !== 'storm' || alive(s).length > 2);
+    const own = kind.filter(fits);
+    const list = own.length ? own : [...DEFENCE, ...ATTACK].filter(fits);
+    if (!list.length) return;
+    if (!told) s.ev.push({ k: 'set', who: p.id, n, face });
+    told = true;
+    give(s, p, list[Math.floor(rng() * list.length)]!, 0);
+  }
 }
 
 /** Good moves bring better dice, and each new kind before gold comes with a gift. */
@@ -183,9 +261,7 @@ function earn(s: TState, p: TPlayer, stars: number, rng: Rng) {
     // never a second one of something that only fits once in the hand
     const list: Gift[] = ['points', ...(p.reroll ? [] : ['reroll' as const]), ...(p.ice ? [] : ['ice' as const])];
     const what = list[Math.floor(rng() * list.length)]!;
-    if (what === 'points') p.points += GAIN.gift;
-    else p[what] = true;
-    s.ev.push({ k: 'gift', who: p.id, what, n: what === 'points' ? GAIN.gift : 0 });
+    give(s, p, what, GAIN.gift);
   }
 }
 
@@ -206,6 +282,7 @@ function endHeat(s: TState): boolean {
   s.kept = [];
   s.attack = null;
   s.ask = null;
+  s.prize = null;
   if (heat >= s.rules.rounds && ahead.length === 1) {
     s.winner = [ahead[0]!.id];
     return true;
@@ -216,6 +293,7 @@ function endHeat(s: TState): boolean {
   s.round = 1;
   for (const p of here) {
     p.points = s.rules.start;
+    p.safe = false;
     p.sit = decider && !ahead.includes(p);
     p.out = 0;
     if (p.sit) (p.points = 0), (p.out = 1);
@@ -247,23 +325,28 @@ function nextTurn(s: TState) {
   s.kept = [];
   s.attack = null;
   s.ask = null;
+  s.prize = null;
   if (lastOne(s)) return;
   do {
     s.turn = (s.turn + 1) % s.players.length;
     if (s.turn !== s.first) continue;
     s.round++;
-    if ((FURY as readonly number[]).includes(s.round)) s.ev.push({ k: 'fury', n: power(s) });
+    if (power(s) > power({ heat: s.heat, round: s.round - 1 })) s.ev.push({ k: 'fury', n: power(s) });
   } while (s.players[s.turn]!.out);
+  s.players[s.turn]!.safe = false;
 }
 
-/** An extra die has come: everybody with a block may stop it, one after the other from the player after `from`. */
+/** How many players are asked about one extra die: on a big table, asking everybody would take a minute. */
+const ASKS = 3;
+/** An extra die has come: players with a block may stop it, one after the other from the player after `from`. */
 function askDie(s: TState, from: number) {
   const n = s.players.length;
-  for (let k = (from - s.turn + n) % n + 1; k < n; k++) {
+  const nth = (s.ask?.nth ?? 0) + 1;
+  for (let k = (from - s.turn + n) % n + 1; k < n && nth <= ASKS; k++) {
     const p = s.players[(s.turn + k) % n]!;
     if (p.out || !p.block) continue;
     s.phase = 'block';
-    s.ask = { who: p.id, what: 'die', hits: 0 };
+    s.ask = { who: p.id, what: 'die', hits: 0, nth };
     return;
   }
   s.phase = 'attack';
@@ -277,15 +360,16 @@ function land(s: TState, hits: number, rng: Rng) {
   const me = s.players[s.turn]!;
   const a = s.attack!;
   const foe = s.players.find((p) => p.id === a.who)!;
-  const dealt = Math.min(foe.points, hits * a.face * power(s));
+  const dealt = Math.min(foe.points, hits * bite(s));
   s.phase = 'attack';
   s.ask = null;
   foe.points -= dealt;
+  if (a.steal) me.points += dealt;
   a.dealt += dealt;
   a.hits += hits;
   a.dice -= hits;
   if (a.dice === 0) a.dice = DICE;
-  s.ev.push({ k: 'strike', by: me.id, who: foe.id, face: a.face, hits, dealt });
+  s.ev.push({ k: 'strike', by: me.id, who: foe.id, face: a.face, hits, dealt, ...(a.steal && dealt && { steal: true }) });
   if (!foe.points) {
     knockOut(s, foe, me.id);
     gain(s, me, 'out');
@@ -294,40 +378,116 @@ function land(s: TState, hits: number, rng: Rng) {
   if (!hits || !foe.points) nextTurn(s);
 }
 
-/** All six dice are kept: lose points, stay safe, or attack. */
+/** A storm: the hits of the last throw reach every rival who can be touched. */
+function landAll(s: TState, hits: number, rng: Rng) {
+  const me = s.players[s.turn]!;
+  const a = s.attack!;
+  const foes = targets(s).map((id) => s.players.find((p) => p.id === id)!);
+  a.hits += hits;
+  a.dice -= hits;
+  if (a.dice === 0) a.dice = DICE;
+  let out = 0;
+  for (const foe of hits ? foes : foes.slice(0, 1)) {
+    const dealt = Math.min(foe.points, hits * bite(s));
+    foe.points -= dealt;
+    a.dealt += dealt;
+    s.ev.push({ k: 'strike', by: me.id, who: foe.id, face: a.face, hits, dealt, all: true });
+  }
+  for (const foe of foes)
+    if (!foe.points) {
+      out++;
+      knockOut(s, foe, me.id);
+      gain(s, me, 'out');
+    }
+  earn(s, me, hits + 3 * out, rng);
+  if (!hits || !targets(s).length) nextTurn(s);
+}
+
+/** A mirror: the hits go back to the attacker, and the attack is over. */
+function reflect(s: TState, foe: TPlayer, hits: number, rng: Rng) {
+  const me = s.players[s.turn]!;
+  const dealt = Math.min(me.points, hits * bite(s));
+  foe.mirror = false;
+  me.points -= dealt;
+  s.ev.push({ k: 'strike', by: me.id, who: foe.id, face: s.attack!.face, hits, dealt: 0 }, { k: 'mirror', who: foe.id, by: me.id, dealt });
+  if (!me.points) {
+    knockOut(s, me, foe.id);
+    gain(s, foe, 'out');
+    earn(s, foe, 3, rng);
+  }
+  nextTurn(s);
+}
+
+/** All six dice are kept: with golden dice, four or five of a kind first ask what the player wants. */
 function settle(s: TState, rng: Rng) {
   const me = s.players[s.turn]!;
-  const total = sum(s.kept);
   s.shown = { by: me.id, dice: s.kept.slice(), kind: 'sum', face: 0 };
-  const combo = comboOf(s.kept);
-  if (combo) {
-    gain(s, me, combo);
-    earn(s, me, 2, rng);
+  const { n, face } = alike(s.kept);
+  if (golden(me) && (n === 4 || n === 5)) {
+    s.phase = 'prize';
+    s.roll = [];
+    s.prize = { n, face };
+    s.ev.push({ k: 'set', who: me.id, n, face });
+    return;
   }
+  const combo = comboOf(s.kept);
+  if (combo === 'six' && golden(me)) {
+    gain(s, me, 'jackpot');
+    me.safe = true;
+    s.ev.push({ k: 'safe', who: me.id });
+  } else if (combo) gain(s, me, combo);
+  if (combo) earn(s, me, 2, rng);
+  play(s, rng, !!combo);
+}
+
+/** The total: lose points (unless the dice have already paid), stay safe, or attack. */
+function play(s: TState, rng: Rng, paid: boolean) {
+  const me = s.players[s.turn]!;
+  const total = sum(s.kept);
+  s.prize = null;
   if (total > GOAL) {
     const face = total - GOAL;
     s.phase = 'attack';
     s.roll = [];
+    s.attack = { face, who: null, dice: DICE, dealt: 0, hits: 0 };
+    s.ev.push({ k: 'charge', by: me.id, total, face });
+    if (!targets(s).length) {
+      // the only rival left cannot be touched
+      s.ev.push({ k: 'bounce', by: me.id, who: alive(s).find((p) => p !== me)!.id });
+      earn(s, me, 1, rng);
+      if (golden(me)) trio(s, me, rng);
+      return nextTurn(s);
+    }
+    // gifts in hand go into this attack
+    if (me.double) s.attack.double = true;
+    me.double = false;
+    if (me.storm && targets(s).length > 1) {
+      // the magnet waits for another attack: stealing from a whole table at once would end the game
+      s.attack.all = true;
+      me.storm = false;
+    } else {
+      if (me.steal) s.attack.steal = true;
+      me.steal = false;
+      autoAim(s);
+    }
     // golden dice: one more, when luck wants it
-    const golden = (p: TPlayer) => tierOf(p.stars, STEPS) === GOLD_TIER;
     const lucky = golden(me) && rng() < LUCK;
     const guard = lucky && !me.block && alive(s).filter(golden).length > 1 && rng() < 0.5;
-    s.attack = { face, who: null, dice: DICE, dealt: 0, hits: 0 };
-    autoAim(s);
-    s.ev.push({ k: 'charge', by: me.id, total, face });
     if (guard) {
       me.block = true;
       s.ev.push({ k: 'guard', who: me.id });
     }
+    const gold = golden(me);
     earn(s, me, 1, rng);
+    if (gold) trio(s, me, rng);
     if (lucky && !guard) askDie(s, s.turn);
     return;
   }
-  // the combination has paid already
-  if (combo) return nextTurn(s);
+  if (paid) return nextTurn(s);
   if (total === GOAL) {
     s.ev.push({ k: 'even', by: me.id });
     gain(s, me, 'even');
+    if (golden(me)) trio(s, me, rng);
     earn(s, me, 1, rng);
   } else {
     const saved = !!me.ice;
@@ -336,6 +496,7 @@ function settle(s: TState, rng: Rng) {
     me.points -= lost;
     s.ev.push({ k: 'under', by: me.id, total, lost, ...(saved && { saved }) });
     if (!me.points) knockOut(s, me, null);
+    if (golden(me)) trio(s, me, rng);
   }
   nextTurn(s);
 }
@@ -436,6 +597,20 @@ export const trento: GameModule<TState, TAction, TView> = {
     const me = s.players[s.turn]!;
     s.seq++;
 
+    if (s.phase === 'prize') {
+      if (action?.t !== 'prize' || !prizes(s).includes(action.pick)) return { ok: false, error: 'err.badMove' };
+      const four = s.prize!.n === 4;
+      if (four && action.pick === 'points') {
+        // the points instead of the total: nothing lost, no attack
+        gain(s, me, 'four');
+        nextTurn(s);
+      } else {
+        if (action.pick !== 'go') give(s, me, action.pick, GAIN.five);
+        play(s, rng, !four);
+      }
+      return { ok: true, state: s };
+    }
+
     if (action?.t === 'roll' && s.phase !== 'attack') {
       if (s.phase === 'pick') {
         const keep = [...new Set(Array.isArray(action.keep) ? action.keep : [])];
@@ -472,6 +647,13 @@ export const trento: GameModule<TState, TAction, TView> = {
 
     if (action?.t === 'strike' && s.phase === 'attack') {
       const a = s.attack!;
+      if (a.all) {
+        const dice = throwDice(a.dice, rng);
+        s.rollId++;
+        s.shown = { by: me.id, dice, kind: 'strike', face: a.face };
+        landAll(s, dice.filter((d) => d === a.face).length, rng);
+        return { ok: true, state: s };
+      }
       const who = a.who ?? action.who;
       if (!who) return { ok: false, error: 'trento.err.aim' };
       if (!targets(s).includes(who)) return { ok: false, error: 'err.badMove' };
@@ -482,7 +664,8 @@ export const trento: GameModule<TState, TAction, TView> = {
       s.rollId++;
       s.shown = { by: me.id, dice, kind: 'strike', face: a.face };
       // a block in hand: its holder sees the hits coming and decides
-      if (hits && foe.block) {
+      if (hits && foe.mirror) reflect(s, foe, hits, rng);
+      else if (hits && foe.block) {
         s.phase = 'block';
         s.ask = { who, what: 'hit', hits };
       } else land(s, hits, rng);
@@ -524,12 +707,13 @@ export const trento: GameModule<TState, TAction, TView> = {
     if (lastOne(s)) return s;
     if (i === s.turn) nextTurn(s);
     else if (s.ask?.who === playerId && s.ask.what === 'die') askDie(s, i);
-    else if (s.attack?.who === playerId) {
+    else if (s.attack && (s.attack.all || s.attack.who === playerId)) {
       // the target walked away: the attack goes on against somebody else
       s.ask = null;
       s.phase = 'attack';
       s.attack.who = null;
-      autoAim(s);
+      if (!s.attack.all) autoAim(s);
+      if (!targets(s).length) nextTurn(s);
     }
     return s;
   },
@@ -606,14 +790,72 @@ function rerollGain(roll: number[], kept: number[], points: number, weight: numb
   return v[roll.length]![sum(kept)]! - now;
 }
 
+/** Golden dice: which numbers are kept matters, not only their total. A hand is a number in base 7, one digit for each face. */
+const CODE = [0, 1, 7, 49, 343, 2401, 16807];
+const codeOf = (d: number[]) => d.reduce((a, x) => a + CODE[x]!, 0);
+/** For n dice: every different throw, and every way to keep some of it. */
+const KEEPS: { p: number; subs: number[] }[][] = THROWS.map((list) =>
+  list.map(({ p, tops }) => {
+    const dice = tops.slice(1).map((x, i) => x - tops[i]!);
+    const subs = new Set<number>();
+    for (let m = 1; m < 1 << dice.length; m++) subs.add(codeOf(dice.filter((_, i) => m & (1 << i))));
+    return { p, subs: [...subs] };
+  }),
+);
+const HANDS: number[][][] = [[[]]];
+for (let n = 1; n <= DICE; n++) HANDS[n] = HANDS[n - 1]!.flatMap((h) => [1, 2, 3, 4, 5, 6].filter((f) => f >= (h.at(-1) ?? 1)).map((f) => [...h, f]));
+const goldPlans = new Map<string, Float64Array>();
+/** What every hand kept so far is worth with golden dice, playing perfectly from there. */
+function goldPlan(points: number, weight: number, ice: boolean, room: boolean): Float64Array {
+  const pts = Math.min(points, GOAL);
+  const key = [pts, weight, ice, room].join();
+  const old = goldPlans.get(key);
+  if (old) return old;
+  const plain = planFor(pts, weight, ice)[0]!;
+  const v = new Float64Array(7 ** 6);
+  for (const h of HANDS[DICE]!) {
+    const t = sum(h);
+    const { n, sets } = alike(h);
+    const war = Math.max(0, plain[t]!);
+    v[codeOf(h)] =
+      n === 6 ? GAIN.jackpot + 6 + war : n === 5 ? GAIN.five + war : n === 4 ? Math.max(GAIN.four, plain[t]!) : comboOf(h) ? GAIN.straight : plain[t]! + (n === 3 && room ? 4 * sets : 0);
+  }
+  for (let k = DICE - 1; k >= 0; k--)
+    for (const h of HANDS[k]!) {
+      const c = codeOf(h);
+      let x = 0;
+      for (const { p, subs } of KEEPS[DICE - k]!) {
+        let best = -Infinity;
+        for (const u of subs) if (v[c + u]! > best) best = v[c + u]!;
+        x += p * best;
+      }
+      v[c] = x;
+    }
+  if (goldPlans.size > 60) goldPlans.clear();
+  goldPlans.set(key, v);
+  return v;
+}
+
+/** Four of a kind: the points, unless the attack is worth more. Five: whatever is missing most. */
+function choosePrize(s: TState, level: number, weight: number, rng: Rng): TAction {
+  const list = prizes(s);
+  if (level === 1) return { t: 'prize', pick: list[Math.floor(rng() * list.length)]! };
+  const me = s.players[s.turn]!;
+  const over = sum(s.kept) - GOAL;
+  if (s.prize!.n === 4) return { t: 'prize', pick: over * HITS * weight > GAIN.four ? 'go' : 'points' };
+  // a big attack is about to start: make it bigger
+  const wish: Gift[] = over >= 4 ? ['storm', 'steal', 'double'] : me.points >= GOAL ? ['mirror', 'block'] : [];
+  return { t: 'prize', pick: wish.find((g) => list.includes(g)) ?? 'points' };
+}
+
 /** Easy blocks on a whim, Medium keeps the block for a real blow, Hard for a deadly one or a big one. */
 function wantsBlock(s: TState, level: number, rng: Rng): boolean {
   if (level === 1) return rng() < 0.5;
   const me = s.players.find((p) => p.id === s.ask!.who)!;
   const a = s.attack!;
   // an extra die only matters to its target
-  if (s.ask!.what === 'die') return a.who === me.id && a.face >= 5 && level === 3 && me.points <= a.face * power(s);
-  const blow = s.ask!.hits * a.face * power(s);
+  if (s.ask!.what === 'die') return a.who === me.id && a.face >= 5 && level === 3 && me.points <= bite(s);
+  const blow = s.ask!.hits * bite(s);
   return blow >= me.points || blow >= (level === 3 ? 6 : 4);
 }
 
@@ -625,21 +867,43 @@ export function trentoBot(s: TState, playerId: string, rng: Rng): TAction | null
   if (!me || me.id !== playerId || s.winner) return null;
   if (s.phase === 'attack') {
     const list = targets(s).map((id) => s.players.find((p) => p.id === id)!);
-    if (s.attack!.who) return { t: 'strike' };
+    if (s.attack!.who || s.attack!.all) return { t: 'strike' };
     if (level === 1) return { t: 'strike', who: list[Math.floor(rng() * list.length)]!.id };
+    // better not to hit a mirror
+    const plain = list.filter((p) => !p.mirror);
+    if (plain.length) list.splice(0, list.length, ...plain);
     const low = list.reduce((a, b) => (b.points < a.points ? b : a));
     const high = list.reduce((a, b) => (b.points > a.points ? b : a));
     // Hard finishes off whoever is within reach, otherwise wears down the strongest
-    return { t: 'strike', who: (level === 3 && low.points <= s.attack!.face * 2 * power(s) ? low : high).id };
+    return { t: 'strike', who: (level === 3 && low.points <= 2 * bite(s) ? low : high).id };
   }
+  const weight = ((me.double ? 2 : 1) * power(s)) / Math.sqrt(alive(s).length - 1);
+  if (s.phase === 'prize') return choosePrize(s, level, weight, rng);
   if (s.phase === 'start') return { t: 'roll' };
   const order = s.roll.map((_, i) => i).sort((a, b) => s.roll[b]! - s.roll[a]!);
   const over = (min: number) => Math.max(1, s.roll.filter((d) => d >= min).length);
-  const weight = power(s) / Math.sqrt(alive(s).length - 1);
   // a second throw: on a whim for Easy, when nothing good shows for Medium, when the odds say so for Hard
   if (me.reroll && s.roll.length > 1) {
     const poor = s.roll.every((d) => d < 5);
     if (level === 1 ? poor && rng() < 0.4 : level === 2 ? poor : rerollGain(s.roll, s.kept, me.points, weight, me.ice) > 2.5) return { t: 'reroll' };
+  }
+  if (golden(me) && level === 3) {
+    const v = goldPlan(me.points, weight, !!me.ice, held(me) < HAND);
+    const base = codeOf(s.kept);
+    let keep: number[] = [];
+    let best = -Infinity;
+    for (let m = 1; m < 1 << s.roll.length; m++) {
+      const pick = order.filter((_, i) => m & (1 << i));
+      const x = v[base + codeOf(pick.map((i) => s.roll[i]!))]!;
+      if (x > best + 1e-9) (best = x), (keep = pick);
+    }
+    return { t: 'roll', keep };
+  }
+  if (golden(me) && level === 2) {
+    // three alike on the table, or four with those already kept: worth taking
+    const all = alike([...s.kept, ...s.roll]);
+    const pick = order.filter((i) => s.roll[i] === all.face);
+    if (pick.length && all.n >= 4) return { t: 'roll', keep: pick };
   }
   const n = level === 1 ? over(rng() < 0.4 ? 4 : 5) : level === 2 ? over(5) : bestKeep(s.roll, s.kept, me.points, weight, me.ice);
   return { t: 'roll', keep: order.slice(0, n) };
