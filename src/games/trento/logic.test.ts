@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trento, trentoBot, alike, bestKeep, bite, power, prizes, EXIT_MS, FURY, FURY_SOON, GAIN, HITS, type TState } from './logic';
+import { trento, trentoBot, alike, bestKeep, bite, power, boosts, prizes, EXIT_MS, FURY, FURY_SOON, GAIN, HITS, type TState } from './logic';
 import { seeded } from '../../shared/rng';
 import { ranking } from '../../client/ui/ranking';
 
@@ -71,12 +71,14 @@ describe('Trento: points won and gifts', () => {
     Object.assign(s.players[0]!, { stars: 1, ...hand });
     return act(act(s, { t: 'roll' }, dice(6, 5, 5, 5, 5, 4)), { t: 'roll', keep: [0, 1, 2, 3, 4, 5] }, () => luck);
   };
-  it('new dice come with a gift, never twice the same one in hand', () => {
+  it('new dice come with a gift, and the same ones pile up', () => {
     expect(gift(0).players[0]).toMatchObject({ points: 30 + GAIN.even + GAIN.gift });
-    expect(gift(0.5).players[0]).toMatchObject({ points: 30 + GAIN.even, reroll: true });
-    expect(gift(0.9).players[0]).toMatchObject({ points: 30 + GAIN.even, ice: true });
-    expect(gift(0.9, { ice: true }).players[0]).toMatchObject({ reroll: true });
-    expect(gift(0.9, { ice: true, reroll: true }).players[0]!.points).toBe(30 + GAIN.even + GAIN.gift);
+    expect(gift(0.5).players[0]).toMatchObject({ points: 30 + GAIN.even, reroll: 1 });
+    expect(gift(0.9).players[0]).toMatchObject({ points: 30 + GAIN.even, ice: 1 });
+    expect(gift(0.9, { ice: 2 }).players[0]).toMatchObject({ ice: 3 });
+    // tables saved by older versions
+    expect(gift(0.9, { ice: true }).players[0]).toMatchObject({ ice: 2 });
+    expect(gift(0).players[0]!.points).toBe(30 + GAIN.even + GAIN.gift);
   });
   it('several levels at once bring several gifts, and gold none', () => {
     const s = start(2);
@@ -84,16 +86,23 @@ describe('Trento: points won and gifts', () => {
     const t = act(all(s, 6, 6, 6, 6, 5, 5), { t: 'strike' }, dice(4, 4, 4, 4, 4, 1));
     expect(t.players[0]!.stars).toBe(7);
     expect(t.ev.filter((e) => e.k === 'gift')).toHaveLength(2);
-    expect(t.players[0]).toMatchObject({ reroll: true, ice: true });
+    expect(t.players[0]).toMatchObject({ ice: 3 });
     t.players[0]!.stars = 13;
     expect(act(t, { t: 'strike' }, dice(4)).ev.filter((e) => e.k === 'gift')).toHaveLength(0);
   });
-  it('ice saves from one loss under 30', () => {
+  it('ice: its holder chooses which loss it cancels', () => {
     const s = start(2);
-    s.players[0]!.ice = true;
+    s.players[0]!.ice = 2;
     const t = all(s, 6, 6, 6, 4, 3, 1);
-    expect(t.players[0]).toMatchObject({ points: 30, ice: false });
-    expect(t.ev).toContainEqual({ k: 'under', by: 'p0', total: 26, lost: 0, saved: true });
+    expect(t).toMatchObject({ phase: 'block', turn: 0, kept: [6, 6, 6, 4, 3, 1], ask: { who: 'p0', what: 'loss', hits: 4 } });
+    expect(trento.activePlayers(t)).toEqual(['p0']);
+    for (const a of [{ t: 'roll' }, { t: 'block', use: 'mirror' }] as const) expect(trento.apply(t, 'p0', a, dice()).ok).toBe(false);
+    const used = act(t, { t: 'block', use: true });
+    expect(used).toMatchObject({ turn: 1, phase: 'start', ask: null, players: [{ points: 30, ice: 1 }, {}] });
+    expect(used.ev).toContainEqual({ k: 'under', by: 'p0', total: 26, lost: 0, saved: true });
+    expect(act(t, { t: 'block', use: false })).toMatchObject({ turn: 1, players: [{ points: 26, ice: 2 }, {}] });
+    // the player leaves instead of answering
+    expect(trento.onPlayerLeave!(t, 'p0', dice()).winner).toEqual(['p1']);
   });
   it('a second throw: every die on the table flies again, once', () => {
     const s = start(2);
@@ -171,7 +180,7 @@ describe('Trento: dice that change', () => {
   });
   it('two golden players: a block can come instead of the die', () => {
     const s = charge(golden(3, [0, 1]), 0, 0);
-    expect(s.players[0]!.block).toBe(true);
+    expect(s.players[0]!.block).toBe(1);
     expect(s.attack!.dice).toBe(6);
     expect(charge(golden(3, [0, 1]), 0, 0.9).attack!.dice).toBe(7);
   });
@@ -192,7 +201,7 @@ describe('Trento: dice that change', () => {
     expect(trento.apply(hit, 'p0', { t: 'strike' }, dice()).ok).toBe(false);
     expect(trento.apply(hit, 'p1', { t: 'roll' }, dice()).ok).toBe(false);
     const stopped = reply(hit, 'p1', true);
-    expect(stopped.players[1]).toMatchObject({ points: 30, block: false });
+    expect(stopped.players[1]).toMatchObject({ points: 30, block: 0 });
     expect(stopped).toMatchObject({ turn: 1, phase: 'start', ask: null });
     const kept = reply(hit, 'p1', false);
     expect(kept.players[1]).toMatchObject({ points: 22, block: true });
@@ -208,7 +217,7 @@ describe('Trento: dice that change', () => {
     expect(reply(two, 'p3', false)).toMatchObject({ phase: 'attack', attack: { dice: 7 } });
     const no = reply(two, 'p3', true);
     expect(no).toMatchObject({ phase: 'attack', attack: { dice: 6 } });
-    expect(no.players[3]!.block).toBe(false);
+    expect(no.players[3]!.block).toBe(0);
     expect(no.players[1]!.block).toBe(true);
     // on a big table, only three are asked
     let big = golden(8, [0]);
@@ -250,13 +259,13 @@ describe('Trento: the same numbers with golden dice', () => {
   });
   it('three: a defence or an attack gift, after the total has been played', () => {
     const d = keep(gold(2), [3, 3, 3, 5, 5, 6], 0, 0); // 25
-    expect(d).toMatchObject({ turn: 1, players: [{ points: 25, ice: true }, {}] });
-    expect(keep(gold(2), [3, 3, 3, 5, 5, 6], 0.9, 0).players[0]).toMatchObject({ points: 25, double: true });
+    expect(d).toMatchObject({ turn: 1, players: [{ points: 25, ice: 1 }, {}] });
+    expect(keep(gold(2), [3, 3, 3, 5, 5, 6], 0.9, 0).players[0]).toMatchObject({ points: 25, double: 1 });
     // two sets of three: one of each
-    expect(keep(gold(2), [3, 3, 3, 5, 5, 5], 0, 0, 0).players[0]).toMatchObject({ points: 24, ice: true, double: true });
-    // hands full
-    const full = keep(gold(2, (s) => Object.assign(s.players[0]!, { mirror: true, block: true, reroll: true })), [3, 3, 3, 5, 5, 6]);
-    expect(full.ev.some((e) => e.k === 'gift')).toBe(false);
+    expect(keep(gold(2), [3, 3, 3, 5, 5, 5], 0, 0, 0).players[0]).toMatchObject({ points: 24, ice: 1, double: 1 });
+    // no limit, and the same ones pile up
+    const full = keep(gold(2, (s) => Object.assign(s.players[0]!, { mirror: 2, block: 3, reroll: 1, double: 4 })), [3, 3, 3, 5, 5, 6], 0.9, 0);
+    expect(full.players[0]).toMatchObject({ mirror: 2, block: 3, reroll: 1, double: 5 });
     // out: nothing more to win
     expect(keep(gold(3, (s) => (s.players[0]!.points = 3)), [3, 3, 3, 5, 5, 6]).ev.some((e) => e.k === 'gift')).toBe(false);
   });
@@ -267,20 +276,20 @@ describe('Trento: the same numbers with golden dice', () => {
     expect(trento.apply(s, 'p0', { t: 'roll' }, dice()).ok).toBe(false);
     expect(trento.apply(s, 'p0', { t: 'prize', pick: 'ice' }, dice()).ok).toBe(false);
     expect(take(s, 'points')).toMatchObject({ turn: 1, phase: 'start', prize: null, players: [{ points: 30 + GAIN.four }, {}] });
-    expect(take(s, 'go', 0, 0)).toMatchObject({ turn: 1, players: [{ points: 19, ice: true }, {}] });
+    expect(take(s, 'go', 0, 0)).toMatchObject({ turn: 1, players: [{ points: 19, ice: 1 }, {}] });
     expect(take(keep(gold(2), [6, 6, 6, 6, 5, 5]), 'go')).toMatchObject({ phase: 'attack', attack: { face: 4 } });
     // the player leaves instead of choosing
     expect(trento.onPlayerLeave!(keep(gold(3), [2, 2, 2, 2, 5, 6]), 'p0', dice())).toMatchObject({ turn: 1, phase: 'start', prize: null });
   });
   it('five: any gift, and never a loss', () => {
-    const s = keep(gold(3, (x) => (x.players[0]!.ice = true)), [1, 1, 1, 1, 1, 4]);
-    expect(prizes(s)).toEqual(['points', 'block', 'mirror', 'double', 'steal', 'storm', 'reroll']);
-    expect(trento.apply(s, 'p0', { t: 'prize', pick: 'ice' }, dice()).ok).toBe(false);
-    expect(take(s, 'mirror')).toMatchObject({ turn: 1, players: [{ points: 30, mirror: true, ice: true }, {}, {}] });
+    const s = keep(gold(3, (x) => (x.players[0]!.mirror = 1)), [1, 1, 1, 1, 1, 4]);
+    expect(prizes(s)).toEqual(['points', 'ice', 'block', 'mirror', 'double', 'steal', 'storm', 'skip', 'reroll']);
+    expect(trento.apply(s, 'p0', { t: 'prize', pick: 'go' }, dice()).ok).toBe(false);
+    expect(take(s, 'mirror')).toMatchObject({ turn: 1, players: [{ points: 30, mirror: 2 }, {}, {}] });
     expect(take(s, 'points').players[0]!.points).toBe(30 + GAIN.five);
     expect(prizes(keep(gold(2), [1, 1, 1, 1, 1, 4]))).not.toContain('storm');
-    // over 30 the attack follows, with what was chosen
-    expect(take(keep(gold(3), [6, 6, 6, 6, 6, 3]), 'double')).toMatchObject({ phase: 'attack', attack: { face: 3, double: true }, players: [{ double: false }, {}, {}] });
+    // over 30 the attack follows, and what was chosen can be played at once
+    expect(take(keep(gold(3), [6, 6, 6, 6, 6, 3]), 'double')).toMatchObject({ phase: 'attack', attack: { face: 3 }, players: [{ double: 1 }, {}, {}] });
   });
   it('six: the jackpot, and nobody can touch the player until their next turn', () => {
     let s = keep(gold(3), [2, 2, 2, 2, 2, 2]);
@@ -296,37 +305,110 @@ describe('Trento: the same numbers with golden dice', () => {
     expect(two).toMatchObject({ turn: 0, phase: 'start', attack: null });
     expect(two.ev).toContainEqual({ k: 'bounce', by: 'p1', who: 'p0' });
   });
-  it('double hits and the magnet, for one attack', () => {
-    let s = keep(start(2), [6, 6, 6, 6, 5, 5]);
-    s = start(2);
-    Object.assign(s.players[0]!, { double: true, steal: true });
+  it('double hits and the magnet, for the attack the player chooses', () => {
+    let s = start(2);
+    Object.assign(s.players[0]!, { double: 2, steal: 1 });
+    expect(trento.apply(s, 'p0', { t: 'use', what: 'double' }, dice()).ok).toBe(false);
     s = keep(s, [6, 6, 6, 6, 5, 5]);
+    // nothing goes by itself
+    expect(bite(s)).toBe(4);
+    expect(boosts(s)).toEqual(['double', 'steal']);
+    expect(trento.apply(s, 'p1', { t: 'use', what: 'double' }, dice()).ok).toBe(false);
+    expect(trento.apply(s, 'p0', { t: 'use', what: 'storm' }, dice()).ok).toBe(false);
+    // too late once the attack has hit
+    expect(boosts(act(s, { t: 'strike' }, dice(4, 1, 1, 1, 1, 1)))).toEqual([]);
+    s = act(act(s, { t: 'use', what: 'double' }), { t: 'use', what: 'steal' });
+    // one of each per attack
+    expect(boosts(s)).toEqual([]);
     expect(bite(s)).toBe(8);
     s = act(s, { t: 'strike' }, dice(4, 1, 1, 1, 1, 1));
-    expect(s.players).toMatchObject([{ points: 38, double: false, steal: false }, { points: 22 }]);
+    expect(s.players).toMatchObject([{ points: 38, double: 1, steal: 0 }, { points: 22 }]);
   });
   it('rain of fire: everybody but the untouchable, no block', () => {
     let s = start(4);
-    s.players[0]!.storm = s.players[0]!.steal = true;
-    s.players[1]!.block = true;
+    s.players[0]!.storm = s.players[0]!.steal = 1;
+    s.players[1]!.block = 1;
     s.players[2]!.points = 3;
     s.players[3]!.safe = true;
     s = keep(s, [6, 6, 6, 6, 5, 5]);
+    expect(boosts(s)).toEqual(['steal', 'storm']);
+    expect(boosts(act(s, { t: 'use', what: 'steal' }))).toEqual([]);
+    s = act(s, { t: 'use', what: 'storm' });
     expect(s.attack).toMatchObject({ all: true, who: null });
+    expect(boosts(s)).toEqual([]);
     s = act(s, { t: 'strike' }, dice(4, 1, 1, 1, 1, 1));
-    expect(s.players).toMatchObject([{ points: 30 + GAIN.out, storm: false, steal: true }, { points: 26, block: true }, { points: 0, out: 1 }, { points: 30 }]);
+    expect(s.players).toMatchObject([{ points: 30 + GAIN.out, storm: 0, steal: 1 }, { points: 26, block: 1 }, { points: 0, out: 1 }, { points: 30 }]);
     expect(s).toMatchObject({ phase: 'attack', turn: 0, attack: { dice: 5 } });
     expect(trento.onPlayerLeave!(s, 'p1', dice())).toMatchObject({ turn: 3, phase: 'start' });
     expect(act(s, { t: 'strike' }, dice(1, 1, 1, 1, 1))).toMatchObject({ turn: 1, phase: 'start' });
   });
+  it('skip: a rival misses one turn, never two in a row', () => {
+    let s = start(3);
+    expect(trento.apply(s, 'p0', { t: 'skip', who: 'p1' }, dice()).ok).toBe(false);
+    s.players[0]!.skip = true;
+    for (const who of ['p0', 'p9']) expect(trento.apply(s, 'p0', { t: 'skip', who }, dice()).ok).toBe(false);
+    s = act(s, { t: 'skip', who: 'p1' });
+    expect(s).toMatchObject({ turn: 0, phase: 'start', players: [{ skip: 0 }, { miss: true }, {}] });
+    s = keep(s, [6, 6, 6, 5, 5, 1]);
+    expect(s).toMatchObject({ turn: 2, players: [{}, { miss: false, missed: true }, {}] });
+    expect(s.ev).toContainEqual({ k: 'missed', who: 'p1' });
+    s.players[2]!.skip = true;
+    expect(trento.apply(s, 'p2', { t: 'skip', who: 'p1' }, dice()).ok).toBe(false);
+    s = keep(keep(s, [6, 6, 6, 5, 5, 1]), [6, 6, 6, 5, 5, 1]);
+    expect(s).toMatchObject({ turn: 1, round: 2, players: [{}, { missed: false }, {}] });
+    // two players: one more turn, in the next round
+    const two = start(2);
+    two.players[0]!.skip = true;
+    expect(keep(act(two, { t: 'skip', who: 'p1' }), [6, 6, 6, 5, 5, 1])).toMatchObject({ turn: 0, round: 2, phase: 'start' });
+    // the untouchable cannot be chosen
+    two.players[1]!.safe = true;
+    expect(trento.apply(two, 'p0', { t: 'skip', who: 'p1' }, dice()).ok).toBe(false);
+  });
   it('send back: the attacker takes the hits, and can fall', () => {
     let s = start(3);
-    Object.assign(s.players[1]!, { mirror: true, block: true });
+    Object.assign(s.players[1]!, { mirror: 1, block: 1 });
     s = keep(s, [6, 6, 6, 6, 5, 5]);
-    const back = act(s, { t: 'strike', who: 'p1' }, dice(4, 4, 1, 1, 1, 1));
-    expect(back).toMatchObject({ turn: 1, phase: 'start', players: [{ points: 22 }, { points: 30, mirror: false, block: true }, {}] });
+    const answer = (use: boolean | 'mirror', t = s) => {
+      const r = trento.apply(act(t, { t: 'strike', who: 'p1' }, dice(4, 4, 1, 1, 1, 1)), 'p1', { t: 'block', use }, dice());
+      return r.ok ? r.state : null;
+    };
+    expect(answer('mirror')).toMatchObject({ turn: 1, phase: 'start', ask: null, players: [{ points: 22 }, { points: 30, mirror: 0, block: 1 }, {}] });
+    expect(answer(true)).toMatchObject({ players: [{ points: 30 }, { points: 30, mirror: 1, block: 0 }, {}] });
+    expect(answer(false)).toMatchObject({ players: [{ points: 30 }, { points: 22, mirror: 1, block: 1 }, {}] });
+    // only what is in the hand
+    s.players[1]!.block = 0;
+    expect(answer(true)).toBeNull();
     s.players[0]!.points = 5;
-    expect(act(s, { t: 'strike', who: 'p1' }, dice(4, 4, 1, 1, 1, 1)).players).toMatchObject([{ points: 0, out: 1 }, { points: 30 + GAIN.out }, {}]);
+    expect(answer('mirror')!.players).toMatchObject([{ points: 0, out: 1 }, { points: 30 + GAIN.out }, {}]);
+  });
+  it('send back a send back: until somebody has none left, or takes the hits', () => {
+    let s = start(3);
+    s.players[0]!.mirror = 1;
+    s.players[1]!.mirror = 2;
+    s = act(keep(s, [6, 6, 6, 6, 5, 5]), { t: 'strike', who: 'p1' }, dice(4, 4, 1, 1, 1, 1));
+    const say = (t: TState, id: string, use: boolean | 'mirror') => {
+      const r = trento.apply(t, id, { t: 'block', use }, dice());
+      if (!r.ok) throw new Error(r.error);
+      return r.state;
+    };
+    const one = say(s, 'p1', 'mirror');
+    expect(one).toMatchObject({ phase: 'block', ask: { who: 'p0', what: 'back', hits: 2 }, players: [{ points: 30 }, { points: 30, mirror: 1 }, {}] });
+    expect(trento.activePlayers(one)).toEqual(['p0']);
+    // a block does not stop them
+    expect(trento.apply(one, 'p0', { t: 'block', use: true }, dice()).ok).toBe(false);
+    expect(say(one, 'p0', false)).toMatchObject({ turn: 1, phase: 'start', players: [{ points: 22, mirror: 1 }, { points: 30 }, {}] });
+    const two = say(one, 'p0', 'mirror');
+    expect(two).toMatchObject({ ask: { who: 'p1', what: 'back', nth: 2 }, players: [{ points: 30, mirror: 0 }, { points: 30 }, {}] });
+    expect(say(two, 'p1', false)).toMatchObject({ turn: 1, players: [{ points: 30 }, { points: 22, mirror: 1 }, {}] });
+    const three = say(two, 'p1', 'mirror');
+    expect(three).toMatchObject({ turn: 1, phase: 'start', ask: null, attack: null, players: [{ points: 22 }, { points: 30, mirror: 0 }, {}] });
+    expect(three.ev).toContainEqual({ k: 'mirror', who: 'p1', by: 'p0', dealt: 8, nth: 3 });
+    // the target can fall by their own attack coming back twice
+    two.players[1]!.points = 5;
+    expect(say(two, 'p1', false)).toMatchObject({ turn: 2, players: [{ points: 30 + GAIN.out }, { points: 0, out: 1 }, {}] });
+    // either of them leaves
+    expect(trento.onPlayerLeave!(one, 'p0', dice())).toMatchObject({ turn: 1, phase: 'start', ask: null });
+    expect(trento.onPlayerLeave!(one, 'p1', dice())).toMatchObject({ turn: 2, phase: 'start', ask: null });
   });
 });
 
@@ -342,7 +424,7 @@ describe('Trento: the end', () => {
     s = act(s, { t: 'roll', keep: [0, 1, 2, 3, 4, 5] });
     expect(s.winner).toEqual(['p0']);
     const r = ranking({ view: trento.view(s, null), winners: s.winner, players: people(3) as any });
-    expect(r.map((x) => [x.id, x.place, x.score])).toEqual([['p0', 1, 30 + GAIN.six + GAIN.out + GAIN.gift], ['p1', 2, 0], ['p2', 3, 0]]);
+    expect(r.map((x) => [x.id, x.place, x.score])).toEqual([['p0', 1, 30 + GAIN.six + GAIN.out], ['p1', 2, 0], ['p2', 3, 0]]);
   });
   describe('in heats', () => {
     /** p0 hits p1 (4 points left) down to 0, in this heat */

@@ -1,6 +1,6 @@
 // Live check: Trento. A phone joins a PC table (two people + a robot) and they play to the end; ten players on a
 // tablet; the 3D scene of a player going out (ONLY=exit, real 3D).
-// Run with: node scripts/check-trento.mjs   (same servers as check-play.mjs; ONLY=pc|rounds|gifts|gold|tablet|small|exit)
+// Run with: node scripts/check-trento.mjs   (same servers as check-play.mjs; ONLY=pc|rounds|gifts|gold|tablet|small|exit; gold: CASES=three,storm…)
 import { chromium } from 'playwright';
 import { skipShow } from './skip-show.mjs';
 import fs from 'node:fs';
@@ -49,7 +49,7 @@ async function step(p) {
   const s = await p.evaluate(() => {
     const has = (id) => !!document.querySelector(`[data-testid=${id}]`);
     return {
-      over: !!document.querySelector('[data-over]'), heat: has('tr-heat-card'), coach: has('coach'), roll: has('tr-roll'), reroll: has('tr-reroll'), keep: has('tr-keep') || has('tr-best'), strike: has('tr-strike'), block: has('tr-block'), prize: has('tr-prize-points'), target: has('tr-target'), exit: has('tr-exit'),
+      over: !!document.querySelector('[data-over]'), heat: has('tr-heat-card'), coach: has('coach'), roll: has('tr-roll'), reroll: has('tr-reroll'), keep: has('tr-keep') || has('tr-best'), strike: has('tr-strike'), block: has('tr-noblock'), use: document.querySelector('.tr-use')?.dataset.testid, prize: has('tr-prize-points'), target: has('tr-target'), exit: has('tr-exit'),
       rolling: !!document.querySelector('.is-rolling'),
       say: document.querySelector('[data-testid=tr-say]')?.className.match(/is-(\w+)/)?.[1],
       dice: [...document.querySelectorAll('button.tr-die')].map((d) => +d.dataset.value),
@@ -61,9 +61,11 @@ async function step(p) {
   if (s.coach) return await shot(p, 'coach'), await tap('[data-testid=coach-next]'), 'ui';
   if (s.exit) return await shot(p, 'exit', 500), 'wait';
   if (s.say && s.say !== 'plain') await shot(p, 'say-' + s.say, 250);
-  // use the block one time out of two
+  // use the block (or the ice) one time out of two
   if (s.prize) return await shot(p, 'prize', 300), await tap('[data-testid=tr-prize-points]'), 'prize';
-  if (s.block) return await shot(p, 'block', 300), await tap((count.block ?? 0) % 2 ? '[data-testid=tr-noblock]' : '[data-testid=tr-block]'), 'block';
+  if (s.block) return await shot(p, 'block', 300), await tap((count.block ?? 0) % 2 ? '[data-testid=tr-noblock]' : '[data-testid=tr-block], [data-testid=tr-mirror]'), 'block';
+  // gifts go into every attack
+  if (s.use) return await shot(p, 'use', 300), await tap(`[data-testid=${s.use}]`), 'use';
   if (s.roll) return await shot(p, 'start'), await tap('[data-testid=tr-roll]'), 'roll';
   if (s.target) return await shot(p, 'aim', 300), await tap('[data-testid=tr-target]'), 'strike';
   if (s.strike) return await shot(p, 'attack', 300), await tap('[data-testid=tr-strike]'), 'strike';
@@ -126,36 +128,77 @@ if (!only || only === 'gold') {
   const FR = LANG === 'fr';
   const size = JSON.parse(process.env.SIZE || '[360,780]');
   const p = await open({ width: size[0], height: size[1] }, size[0] < 1000, 'gold' + size[0]);
-  await p.evaluate(() => ['tgos.trento.coach', 'tgos.trento.coach.gifts'].forEach((k) => localStorage.setItem(k, '1')));
+  await p.evaluate((cases) => ['tgos.trento.coach', 'tgos.trento.coach.gifts', ...(cases ? ['tgos.trento.coach.gold'] : [])].forEach((k) => localStorage.setItem(k, '1')), !!process.env.CASES && !process.env.CASES.includes('three'));
   await p.reload();
   await p.fill('[data-testid=name]', 'Martin');
   await host(p, Number(process.env.BOTS || 3));
   await p.click('[data-testid=start]');
   await p.waitForSelector('.tr');
-  const all3 = { ice: true, double: true, steal: true };
+  const many = { ice: 2, block: 1, mirror: 3, double: 1, steal: 4, storm: 1, skip: 2, reroll: 12 };
   for (const [name, kept, roll, mine, foes, then, points] of [
     ['three', [3, 3, 3, 5], [5, 6], {}, {}, '', [25]],
     ['take', [2, 2, 2, 2], [5, 6], {}, {}, 'points', [36]],
     ['go', [6, 6, 6, 6], [5, 5], {}, {}, 'go', []],
     ['five', [1, 1, 1, 1], [1, 4], { ice: true }, {}, 'mirror', [30]],
     ['six', [2, 2, 2, 2], [2, 2], {}, {}, '', [45]],
-    ['storm', [6, 6, 6, 5], [5, 4], { storm: true, double: true }, { block: true }, 'strike', []],
+    ['storm', [6, 6, 6, 5], [5, 4], { storm: 1, double: 2, steal: 1 }, { block: 1 }, 'strike', []],
+    ['loss', [6, 6, 5, 4], [3, 1], { ice: 2 }, {}, 'ice', [30]],
+    ['asked', [], [], { mirror: 1, block: 2 }, {}, 'asked', [30]],
+    ['again', [], [], { mirror: 2, block: 2 }, { mirror: 1 }, 'asked', [30]],
     ['mirror', [6, 6, 6, 5], [5, 4], {}, { mirror: true, stars: 99 }, 'strike', []],
-    ['hands', [6, 6, 6, 5], [5, 4], { mirror: true, safe: true, ...all3 }, { ice: true, block: true, storm: true, safe: true, stars: 99 }, 'look', []],
-  ]) {
+    ['skip', [], [], { skip: true }, {}, 'skip', []],
+    ['hands', [6, 6, 6, 5], [5, 4], { safe: true, ...many }, { ...many, safe: true, stars: 99 }, 'look', []],
+  ].filter(([name]) => !process.env.CASES || process.env.CASES.split(',').includes(name))) {
     await p.goto('about:blank');
     await p.goto(URL + 'manifest.webmanifest').catch(() => {});
-    await p.evaluate(([kept, roll, mine, foes]) => {
+    await p.evaluate(([kept, roll, mine, foes, name]) => {
       const k = Object.keys(localStorage).find((x) => x.startsWith('tgos.host.'));
       const room = JSON.parse(localStorage.getItem(k));
       const me = room.state.players.findIndex((x) => x.id === room.hostId);
       room.state.players = room.state.players.map((x, i) => ({ id: x.id, points: 30, out: 0, stars: i === me ? 99 : 0, ...(i === me ? mine : foes) }));
-      Object.assign(room.state, { round: 1, turn: me, first: me, phase: 'pick', kept, roll, attack: null, ask: null, prize: null, shown: null, winner: null, ev: [] });
+      Object.assign(room.state, { round: 1, turn: me, first: me, phase: roll.length ? 'pick' : 'start', kept, roll, attack: null, ask: null, prize: null, shown: null, winner: null, ev: [] });
+      // a robot is about to hit me, with so many dice that it cannot miss
+      if (name === 'asked' || name === 'again') Object.assign(room.state, { turn: (me + 1) % room.state.players.length, phase: 'attack', attack: { face: 5, who: room.hostId, dice: 40, dealt: 0, hits: 0 } });
       Object.assign(room, { status: 'playing', winners: null });
       localStorage.setItem(k, JSON.stringify(room));
-    }, [kept, roll, mine, foes]);
+    }, [kept, roll, mine, foes, name]);
     await p.goto(URL);
     await p.click('[data-testid=resume]');
+    if (then === 'skip') {
+      await p.waitForSelector('[data-testid=tr-skip]');
+      await shot(p, 'skip-start', 300);
+      await p.click('[data-testid=tr-skip]');
+      if (Number(process.env.BOTS || 3) > 1) {
+        await p.waitForSelector('[data-testid=tr-target]');
+        await shot(p, 'skip-who', 300);
+        await p.click('[data-testid=tr-target]', { force: true });
+      }
+      await p.waitForSelector('.tr-seat.is-missing', { timeout: 5000 });
+      await shot(p, 'skip-done', 250);
+      await p.waitForSelector('[data-testid=tr-roll]');
+      await p.waitForSelector('[data-testid=tr-skip]', { state: 'detached' });
+      await shot(p, 'skip-roll', 300);
+      continue;
+    }
+    if (then === 'asked') {
+      await p.waitForSelector('[data-testid=tr-mirror]', { timeout: 15000 });
+      await shot(p, name, 500);
+      await p.click('[data-testid=tr-mirror]');
+      if (name === 'again') {
+        // the robot sends it back again, and so do I
+        await p.waitForSelector('[data-testid=tr-mirror]', { state: 'detached' });
+        await p.waitForSelector('[data-testid=tr-mirror]', { timeout: 15000 });
+        await shot(p, 'again-ask', 500);
+        if (await p.$('[data-testid=tr-block]')) errors.push('gold again: a block cannot stop hits sent back');
+        await p.click('[data-testid=tr-mirror]');
+        await shot(p, 'again-sent', 350);
+      }
+      await p.waitForFunction(() => !document.querySelector('[data-testid=tr-bag] [title^="Renvoi"], [data-testid=tr-bag] [title^="Send back"]'), null, { timeout: 8000 });
+      await shot(p, name + '-back', 250);
+      const now = await p.evaluate(() => +document.querySelector('.tr-seat.is-me .tr-shield b').textContent);
+      if (now < 30) errors.push(`gold ${name}: ${now} points after sending the hits back`);
+      continue;
+    }
     await p.waitForSelector('[data-testid=tr-all]', { state: 'attached' });
     if (name === 'three') {
       await p.waitForSelector('[data-testid=coach]');
@@ -165,7 +208,7 @@ if (!only || only === 'gold') {
     await p.waitForTimeout(300);
     if (then === 'look') {
       await shot(p, name);
-      await p.click('.tr-seat.is-me [data-testid=tr-hand]');
+      await p.click('[data-testid=tr-bag]');
       await shot(p, name + '-say', 400);
       continue;
     }
@@ -180,6 +223,20 @@ if (!only || only === 'gold') {
     if (then === 'strike') {
       await p.waitForSelector('[data-testid=tr-strike], [data-testid=tr-target]', { timeout: 25000 });
       await shot(p, name + '-attack', 300);
+      // nothing goes by itself: the gifts are there to be played, and the magnet leaves with rain of fire
+      for (const g of name === 'storm' ? ['double', Number(process.env.BOTS || 3) > 1 ? 'storm' : 'steal'] : []) {
+        await p.click(`[data-testid=tr-use-${g}]`);
+        await p.waitForSelector(`[data-testid=tr-use-${g}]`, { state: 'detached' });
+        await shot(p, `${name}-use-${g}`, 750);
+        await p.waitForSelector('[data-testid=tr-strike], [data-testid=tr-target]', { timeout: 8000 });
+      }
+      if (name === 'storm' && (await p.$('.tr-use'))) errors.push('gold storm: a gift too many can be played');
+      if (name === 'storm') await shot(p, 'storm-ready', 300);
+    }
+    if (then === 'ice') {
+      await p.waitForSelector('[data-testid=tr-noblock]', { timeout: 8000 });
+      await shot(p, 'loss-ask', 400);
+      await p.click('[data-testid=tr-block]');
     }
     const seen = [];
     for (const t0 = Date.now(); Date.now() - t0 < (then === 'strike' ? 9000 : 5000); await p.waitForTimeout(40)) {
@@ -254,7 +311,7 @@ if (!only || only === 'gifts') {
       const room = JSON.parse(localStorage.getItem(k));
       const me = room.state.players.findIndex((x) => x.id === room.hostId);
       const n = room.state.players.length;
-      room.state.players.forEach((x, i) => Object.assign(x, { points: 30, out: 0, stars: 0, block: false, reroll: false, ice: false, wins: 0, sit: false }, i === me ? mine : {}));
+      room.state.players.forEach((x, i) => Object.assign(x, { points: 30, out: 0, stars: 0, block: 0, reroll: 0, ice: 0, wins: 0, sit: false }, i === me ? mine : {}));
       Object.assign(room.state, { round: 1, turn: me, first: me, phase: 'pick', kept, roll, attack: null, ask: null, shown: null, winner: null, ev: [] }, more);
       room.state.rules.rounds = more.rounds ?? 0;
       delete room.state.rounds;
@@ -278,6 +335,7 @@ if (!only || only === 'gifts') {
     if (name === 'straight') (await p.click('[data-testid=tr-die-0]')), await p.waitForSelector('[data-testid=tr-near]'), await shot(p, 'near');
     await p.click('[data-testid=tr-all]');
     await p.click('[data-testid=tr-keep]');
+    if (name === 'ice' || name === 'fury') await p.click('[data-testid=tr-block]');
     const seen = [];
     for (const t0 = Date.now(); Date.now() - t0 < 7000; await p.waitForTimeout(40)) {
       if (await p.$('[data-testid=tr-exit]')) await shot(p, name + '-exit', 700);
