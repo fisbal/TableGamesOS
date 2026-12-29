@@ -352,13 +352,21 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
       const min = least();
       for (z = from; ; z = Math.max(min, z - 0.05)) {
         css.setProperty('--lcd', z.toFixed(2));
+        css.setProperty('--in', (box.clientHeight - 12) / Number(z.toFixed(2)) + 'px');
         if (z <= min || !over()) return;
       }
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // a phone that is turned goes through sizes that are neither the old one nor the new one: measured in between, the board stayed too small
+    let calmed = 0;
+    const turned = () => {
+      fit();
+      clearTimeout(calmed);
+      calmed = window.setTimeout(fit, 700);
+    };
+    const ro = new ResizeObserver(turned);
     ro.observe(box);
-    addEventListener('resize', fit);
+    addEventListener('resize', turned);
     const finger = () => void (calm.current = Date.now() + 6000);
     el.addEventListener('pointerdown', finger);
     let twice = 0, room = 0;
@@ -373,17 +381,21 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
       twice = z > least() && over() ? twice + 1 : 0;
       if (twice > 1) size(z);
       // much less on the board than before (a new turn): larger again
-      const all = el.firstElementChild!.getBoundingClientRect().height;
+      // (what stands on it, not the sheet under it: some boards are always as high as the screen)
+      const on = document.createRange();
+      on.selectNodeContents(el.firstElementChild!);
+      const all = Math.min(el.firstElementChild!.getBoundingClientRect().height, on.getBoundingClientRect().height || Infinity);
       room = z < 0.85 && !w && all < el.clientHeight * 0.82 ? room + 1 : 0;
       if (room === 6) size();
     }, 250);
     return () => {
       ro.disconnect();
-      removeEventListener('resize', fit);
+      clearTimeout(calmed);
+      removeEventListener('resize', turned);
       el.removeEventListener('pointerdown', finger);
       clearInterval(id);
       el.classList.remove('is-lcd', 'has-win');
-      for (const k of ['--x', '--y', '--w-lcd', '--h-lcd', '--lcd']) css.removeProperty(k);
+      for (const k of ['--x', '--y', '--w-lcd', '--h-lcd', '--lcd', '--in']) css.removeProperty(k);
       for (const x of el.querySelectorAll<HTMLElement>('[data-point]')) delete x.dataset.point;
     };
   }, [root, open, late]);

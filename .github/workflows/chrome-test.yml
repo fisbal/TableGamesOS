@@ -1,0 +1,74 @@
+name: Real Chrome with Desktop site
+
+# The website in the real Chrome of an emulated Android phone with "Desktop site" on (src/client/desk.ts). Publishes nothing.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/client/desk.ts
+      - scripts/check-chrome.mjs
+      - .github/workflows/chrome-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  chrome:
+    name: Desktop site in the real Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36] # an old Chrome and a recent one
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: "false"
+        run: npm ci && npx vite build
+      - name: Test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: timeout 600 node scripts/check-chrome.mjs
+      # The pictures, small, as text in the log: base64 of one JPEG.
+      - name: Contact sheet
+        if: always()
+        run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(glob.glob("screens/chrome/*.png"))[:16]
+          sheet = Image.new("RGB", (8 * 300, 1300))
+          for i, f in enumerate(files):
+              im = Image.open(f).convert("RGB"); im.thumbnail((292, 640)); sheet.paste(im, (i % 8 * 300, i // 8 * 650))
+          b = io.BytesIO(); sheet.save(b, "JPEG", quality=70)
+          t = base64.b64encode(b.getvalue()).decode()
+          print(" ".join(files))
+          for i in range(0, len(t), 4000): print("SHEET " + t[i:i + 4000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chrome-${{ matrix.api }}
+          path: screens/chrome

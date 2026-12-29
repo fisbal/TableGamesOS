@@ -124,6 +124,8 @@
   left, hand on the right); a new game needs one: look at it with `SIDE=1 SIZE=780x277 scripts/check-pad.mjs` (the size inside his installed app).
 - "Desktop site" (Martin's Samsung, in the browser and in the installed icon): the browser lays the page out 980 wide and ignores the viewport. `src/client/desk.ts` then draws the page again in a frame as wide as the phone. In that frame
   use `topWindow` for what belongs to the browser (install, display mode). Live check: `scripts/check-desk.mjs`.
+  That browser also zooms in by itself on two quick taps, and keeps the zoom (Martin, 2026-12-29: "The zoom locks"): the frame follows `visualViewport` and looks again twice a second. Playwright cannot show this: `chrome-test.yml`
+  (`scripts/check-chrome.mjs`) opens the page in the real Chrome, old and recent, of an emulated phone with "Desktop site" on, and turns it.
 - The link to share (Martin, 2026-12-29: "a new link for phones to share build something cool"): `/play/`, an invitation (`play/index.html`, `src/invite/`): a round table with one free seat; tapping it picks the visitor's character, which the
   game then opens with. Signed when a name is given (`?from=Martin&who=rex`: that character sits across the table). With `?t=CODE` (Martin, 2026-12-29: "the link to share the table ... and be able to auto update"; `tableLink`, the gold button of the lobby and the QR code on the TV) it
   asks the name and seats people at that table: `/?t=CODE&sit=1`, read in `App.tsx`. The code to copy stays beside it. The page renews itself (`keepFresh`, and the small script in its HTML for a saved copy whose files are gone; `scripts/check-fresh.mjs`). Keep it light: no React, no game code. A new game: a line in

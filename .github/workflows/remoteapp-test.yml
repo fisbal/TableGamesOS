@@ -1,0 +1,105 @@
+name: Controller app test
+
+# Our small Android app of the controller (remoteapp/) on emulated phones, with a TV page on the same computer. Publishes nothing.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - remoteapp/**
+      - src/client/remote/**
+      - scripts/check-remoteapp.mjs
+      - .github/workflows/remoteapp-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Our controller app on an emulated phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: "false"
+        run: |
+          (cd remoteapp && gradle assembleDebug --no-daemon -q) &
+          npm ci && npx vite build && npx playwright install --with-deps chromium
+          wait
+          ls -la remoteapp/app/build/outputs/apk/debug
+      - name: Test
+        id: first
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: timeout 600 node scripts/check-remoteapp.mjs
+      - name: What stopped it
+        if: steps.first.outcome == 'failure'
+        run: |
+          # only an emulator that died gives a second try; a failed check stays a failure
+          test -f emulator-stopped && rm emulator-stopped
+      - name: Test again on a new emulator
+        if: steps.first.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: timeout 600 node scripts/check-remoteapp.mjs
+      # The pictures, small, as text in the log: base64 of one JPEG.
+      - name: Contact sheet
+        if: always()
+        run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(glob.glob("screens/remoteapp/*.png"))[:16]
+          sheet = Image.new("RGB", (8 * 300, 1300))
+          for i, f in enumerate(files):
+              im = Image.open(f).convert("RGB"); im.thumbnail((292, 640)); sheet.paste(im, (i % 8 * 300, i // 8 * 650))
+          b = io.BytesIO(); sheet.save(b, "JPEG", quality=70)
+          t = base64.b64encode(b.getvalue()).decode()
+          print(" ".join(files))
+          for i in range(0, len(t), 4000): print("SHEET " + t[i:i + 4000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: remoteapp-${{ matrix.api }}
+          path: screens/remoteapp
