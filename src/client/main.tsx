@@ -8,9 +8,11 @@ import './solo.css';
 import './level.css';
 import './voice.css';
 import { asPhone } from './desk';
+import { markLight } from './light';
 import { ownEmoji } from './ui/emoji';
 import { I18nProvider } from './i18n';
 import { App } from './App';
+import { Rescue } from './Rescue';
 
 // ?tv=CODE: this screen is the TV (src/client/tv). The table itself is drawn in a frame of that page, ?tvframe=CODE.
 // ?tvbox: our TV app (tvapp/) and /tv on the website: the screen shows its own number and waits for a phone to send it a table.
@@ -23,10 +25,14 @@ const TvShell = lazy(() => import('./tv/Shell').then((m) => ({ default: m.TvShel
 const TvBox = lazy(() => import('./tv/Box').then((m) => ({ default: m.TvBox })));
 const TvScreen = lazy(() => import('./tv/Screen').then((m) => ({ default: m.TvScreen })));
 
-ownEmoji(ask.has('tv') || ask.has('tvframe') || ask.has('tvbox'));
+const onTv = ask.has('tv') || ask.has('tvframe') || ask.has('tvbox');
+ownEmoji(onTv);
+markLight(onTv);
 
 if (!asPhone()) createRoot(document.getElementById('root')!).render(
+  <Rescue>
   <I18nProvider>
     <Suspense fallback={null}>{table('tvframe') ? <TvScreen table={table('tvframe')} /> : table('tv') ? <TvShell table={table('tv')} /> : ask.has('tvbox') ? <TvBox /> : <App />}</Suspense>
-  </I18nProvider>,
+  </I18nProvider>
+  </Rescue>,
 );

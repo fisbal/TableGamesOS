@@ -6,6 +6,7 @@
  *
  * Squares: index = row * n + col, row 0 = the bottom edge from White's side (a1 = 0).
  */
+import { onLight, sharp } from '../light';
 import { sfx } from '../sound/sound';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -81,7 +82,7 @@ export class Board3D {
     this.flipped = flipped;
     this.camId = theme.id ?? 'board';
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(sharp(2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -116,7 +117,7 @@ export class Board3D {
     spot.position.set(-n * 0.25, n * 2, n * 0.45);
     spot.target.position.set(0, 0, 0);
     spot.castShadow = true;
-    spot.shadow.mapSize.set(2048, 2048);
+    spot.shadow.mapSize.setScalar(onLight() ? 1024 : 2048);
     spot.shadow.camera.near = n * 0.8;
     spot.shadow.camera.far = n * 4;
     spot.shadow.bias = -0.0003;
@@ -697,6 +698,7 @@ export class Board3D {
     this.textures.forEach((t) => t.dispose());
     this.scene.environment?.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 }

@@ -6,6 +6,7 @@ import { EXIT_MS, HIT_MS, HOME_MS, HOP_MS, ROLL_MS, STABLE, cellOf, hasShelters,
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
 import { Die, useDicePictures } from '../../ui/Die';
+import { onLoss } from '../../three/loss';
 import { RaceBoard } from '../../three/race/RaceBoard';
 import { GOLD, burst, fountain, rays, shake, wave } from '../finalo/fx';
 import { DIE_SKINS, HORSE_COLORS } from './colors';
@@ -31,9 +32,10 @@ export default function RaceView({ snap, send, playerName: fullName, playerColor
   const tags = useRef<HTMLDivElement>(null);
   const [board, setBoard] = useState<RaceBoard | null>(null);
   const [failed, setFailed] = useState(false);
+  const [built, setBuilt] = useState(0);
   const table = v.players.map((p) => p.id + p.arm + color(p.id) + p.horses.length).join() + v.arms;
   useEffect(() => {
-    let b: RaceBoard | null = null, gone = false;
+    let b: RaceBoard | null = null, gone = false, calm = () => {};
     // the numbers on the stairs are drawn with the display font
     void document.fonts.load('700 20px Cinzel').catch(() => {}).then(() => {
       if (gone || !host.current) return;
@@ -50,15 +52,17 @@ export default function RaceView({ snap, send, playerName: fullName, playerColor
         }
       };
       b.onFrame = place;
+      calm = onLoss(host.current.querySelector('canvas')!, () => setBuilt((k) => k + 1));
       setBoard(b);
     });
     return () => {
       gone = true;
+      calm();
       b?.dispose();
       setBoard(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table]);
+  }, [table, built]);
   const [view, setView] = useState<'3d' | 'top'>('3d');
   const [locked, setLocked] = useState(false);
   useEffect(() => setLocked(!!board?.locked), [board]);

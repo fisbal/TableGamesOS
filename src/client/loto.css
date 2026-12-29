@@ -148,8 +148,8 @@ button.lo-cell .lo-token { animation: lo-drop .32s cubic-bezier(.3,1.5,.5,1); }
 .cover-loto .lo-bagpic { position: absolute; left: 50%; top: 50%; width: 116px; transform: translate(-104%, -50%) rotate(-4deg); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
 .cover-keg { position: absolute; left: 50%; top: 50%; transform: translate(calc(-8px + var(--i) * 45px), calc(-26% + abs(var(--i) - 1) * -26px)) rotate(calc((var(--i) - 1) * 10deg)); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
 .cover-keg .lo-keg { --k: 56px; }
-.game-card:hover .cover-loto .lo-bagpic { transform: translate(-104%, -52%) rotate(4deg); }
-.game-card:hover .cover-keg { transform: translate(calc(-2px + var(--i) * 48px), calc(-40% + abs(var(--i) - 1) * -22px)) rotate(calc((var(--i) - 1) * 4deg)); }
+@media (hover: hover) { .game-card:hover .cover-loto .lo-bagpic { transform: translate(-104%, -52%) rotate(4deg); } }
+@media (hover: hover) { .game-card:hover .cover-keg { transform: translate(calc(-2px + var(--i) * 48px), calc(-40% + abs(var(--i) - 1) * -22px)) rotate(calc((var(--i) - 1) * 4deg)); } }
 .lobby-game .cover-loto { position: relative; width: 250px; height: 150px; }
 
 /* ---------- sizes ---------- */

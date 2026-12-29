@@ -2,6 +2,7 @@
  * The Petits Chevaux table in 3D: an inlaid wooden board (a square one with four arms, a round one with up to ten),
  * raised staircases, a stable for each player and the horses. It only draws: the game tells it which move to play.
  */
+import { sharp } from '../../light';
 import { sfx } from '../../sound/sound';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -54,7 +55,7 @@ export class RaceBoard {
     this.riders = riders.map((r) => ({ ...r, horses: r.horses.slice() }));
     const S = this.L.half;
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.setPixelRatio(sharp(2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -505,6 +506,7 @@ export class RaceBoard {
     this.textures.forEach((t) => t.dispose());
     this.scene.environment?.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 

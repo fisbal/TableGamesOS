@@ -98,14 +98,16 @@
 .pc-back svg { width: 46%; fill: #e9c766; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 
 /* ------------------------------------------------------------ covers */
+/* cards that never turn over: without this each one is a layer of its own in the graphics memory, in a list of games that has twenty of them */
+:is(.cover-cards, .cover-spider, .cover-jokero) :is(.pc, .pc-in, .pc-face) { perspective: none; transform-style: flat; backface-visibility: visible; -webkit-backface-visibility: visible; will-change: auto; }
 .cover-cards { --w: 66px; position: relative; width: 240px; height: 130px; }
 .cover-pc { left: 50%; top: 50%; margin: -46px 0 0 -33px; transform: translateX(calc(var(--i) * 37px)) rotate(calc(var(--i) * 9deg)) translateY(calc(var(--i) * var(--i) * 3px)); }
-.game-card:hover .cover-pc { transform: translateX(calc(var(--i) * 43px)) rotate(calc(var(--i) * 11deg)) translateY(calc(var(--i) * var(--i) * 3px)); }
+@media (hover: hover) { .game-card:hover .cover-pc { transform: translateX(calc(var(--i) * 43px)) rotate(calc(var(--i) * 11deg)) translateY(calc(var(--i) * var(--i) * 3px)); } }
 .cover-spider { --w: 62px; position: relative; width: 100%; height: 100%; min-width: 170px; min-height: 120px; overflow: hidden; }
 .cover-web { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgba(242,217,138,.34); stroke-width: 1.2; }
 .cover-run { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .cover-step { transform: translate(calc(-50% + (var(--i) - 1.5) * 34px), calc(-50% + (var(--i) - 1.5) * 9px)); }
-.game-card:hover .cover-step { transform: translate(calc(-50% + (var(--i) - 1.5) * 42px), calc(-50% + (var(--i) - 1.5) * 11px)); }
+@media (hover: hover) { .game-card:hover .cover-step { transform: translate(calc(-50% + (var(--i) - 1.5) * 42px), calc(-50% + (var(--i) - 1.5) * 11px)); } }
 .lobby-game .cover-spider { flex: none; width: 170px; }
 .cover-mj { --tw: 46px; --d: 6px; position: relative; width: 226px; height: 138px; }
 .cover-tile { left: calc(24px + min(var(--i), var(--i) - 0) * 46px); }

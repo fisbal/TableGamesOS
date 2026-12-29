@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { en } from './en';
 import { fr } from './fr';
 import { podiumStrings } from './podium';
@@ -54,8 +54,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-    document.documentElement.lang = l;
   }, []);
+  useLayoutEffect(() => void (document.documentElement.lang = lang), [lang]);
   const t = useCallback((k: string, p?: Record<string, string | number>) => translate(lang, k, p), [lang]);
   const v = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
