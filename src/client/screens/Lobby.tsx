@@ -13,14 +13,12 @@ import { LevelBars, LevelPicker } from '../ui/Level';
 import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
 import { TvButton } from '../tv/TvButton';
-import { REMOTE, webUrl } from '../../shared/site';
+import { REMOTE } from '../../shared/site';
+import { tableLink } from '../../invite/link';
 import { PadButton } from '../pad/Pad';
 import { GetRemote } from '../remote/GetRemote';
 import { Shelf, ShelfIcon, Wishes } from '../ui/Shelf';
 import { Rules } from '../ui/Rules';
-
-/** Invite link. Inside the installed app the page has no public address, so use the website's. */
-export const inviteUrl = (code: string) => `${webUrl()}?t=${code}`;
 
 async function writeClip(text: string) {
   try {
@@ -54,7 +52,7 @@ export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnap
   const me = snap.players.find((p) => p.id === snap.you);
   const host = snap.players.find((p) => p.isHost);
   const isHost = !!me?.isHost;
-  const url = inviteUrl(snap.code);
+  const url = tableLink(snap.code, me?.name, me?.avatar);
   const level = game.options.find((o) => o.key === 'level');
   const options = game.options.filter((o) => o !== level && (!o.when || o.when(snap.options)));
 
@@ -70,7 +68,9 @@ export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnap
     setCopied(what);
     setTimeout(() => setCopied(''), 1800);
   };
-  const share = () => navigator.share?.({ title: t('app.name'), text: t('room.shareText', { url, code: snap.code }) }).catch(() => {});
+  // the phone's own window (WhatsApp, messages…); the installed app has none: there the link is copied
+  const canShare = 'share' in navigator;
+  const invite = () => (canShare ? void navigator.share({ title: t('app.name'), text: t('room.shareText', { url, code: snap.code }) }).catch(() => {}) : void copy('link'));
 
   return (
     <div className="lobby">
@@ -111,16 +111,17 @@ export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnap
               <span key={i}>{c}</span>
             ))}
           </div>
+          <button className="btn btn-gold invite-btn" onClick={invite} data-testid="invite">
+            {!canShare && copied === 'link' ? t('room.linkCopied') : t('room.invite')}
+          </button>
+          <p className="muted small invite-note">{t(canShare ? 'room.inviteNote' : 'room.inviteNoteCopy')}</p>
           <div className="code-actions">
-            <button className="btn btn-small btn-gold" onClick={() => copy('code')} data-testid="copy">
+            <button className="btn btn-small btn-ghost" onClick={() => copy('code')} data-testid="copy">
               {copied === 'code' ? t('room.copied') : t('room.copy')}
             </button>
-            <button className="btn btn-small btn-ghost" onClick={() => copy('link')} data-testid="copy-link">
-              {copied === 'link' ? t('room.linkCopied') : t('room.copyLink')}
-            </button>
-            {'share' in navigator && (
-              <button className="btn btn-small btn-ghost" onClick={share}>
-                {t('room.share')}
+            {canShare && (
+              <button className="btn btn-small btn-ghost" onClick={() => copy('link')} data-testid="copy-link">
+                {copied === 'link' ? t('room.linkCopied') : t('room.copyLink')}
               </button>
             )}
           </div>
@@ -222,8 +223,8 @@ export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnap
                       <span aria-hidden>🤖</span> {t('room.addBot')}
                     </button>
                   )}
-                  <button className={'btn ' + (game.bot ? 'btn-ghost' : 'btn-gold btn-big')} onClick={() => copy('code')}>
-                    {copied === 'code' ? t('room.copied') : t('room.inviteCode', { code: snap.code })}
+                  <button className={'btn ' + (game.bot ? 'btn-ghost' : 'btn-gold btn-big')} onClick={invite}>
+                    {!canShare && copied === 'link' ? t('room.linkCopied') : t('room.invite')}
                   </button>
                 </div>
               </div>

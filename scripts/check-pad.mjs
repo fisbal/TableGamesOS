@@ -137,8 +137,9 @@ async function run(game) {
     if (HAND.has(game)) {
       const at = () => p.evaluate(() => { const b = document.querySelector('.is-lcd [data-point]'); return b && (b.dataset.testid ?? b.textContent); });
       const inSight = () => p.evaluate(() => {
-        const b = document.querySelector('.is-lcd [data-point]')?.getBoundingClientRect(), s = document.querySelector('.is-lcd').getBoundingClientRect();
-        return !b || (b.top > s.top - 8 && b.bottom < s.bottom + 8 && b.left > s.left - 8 && b.right < s.right + 8);
+        const b = document.querySelector('.is-lcd [data-point]')?.getBoundingClientRect(), s = document.querySelector('.is-lcd')?.getBoundingClientRect();
+        // a game that ends at this very moment has left the console's screen
+        return !b || !s || (b.top > s.top - 8 && b.bottom < s.bottom + 8 && b.left > s.left - 8 && b.right < s.right + 8);
       });
       await p.locator('.pad.is-live').waitFor({ timeout: 60000 });
       if (game === 'lettra') {

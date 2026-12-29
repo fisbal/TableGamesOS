@@ -58,11 +58,15 @@ const still = async (p, where) => {
   ok(!bad.length, `${p.label}, ${where}: everything in place ${bad.join(' | ')}`);
 };
 const join = async (p, name, code) => {
-  await p.goto(`${URL}?t=${code}`); // what the QR code and the invitation open
+  await p.goto(`${URL}play/?t=${code}`); // what the QR code and the invitation open
+  await p.locator('body[data-ready]').waitFor();
+  await p.waitForTimeout(1500);
+  await p.locator(id('seat')).tap({ force: true });
+  await p.locator('.seat-me.is-taken:not(.is-turning)').waitFor();
   await p.fill(id('name'), name);
-  ok((await p.inputValue(id('code'))) === code, `${p.label}: the code is filled in already`);
-  await still(p, 'home');
-  await p.click(id('join'));
+  await still(p, 'invitation');
+  await shot(p, `0-link-${p.label}`);
+  await p.click(id('sit'));
   await p.locator(id('room-code')).waitFor();
 };
 /** one real touch on the edge of the joystick */

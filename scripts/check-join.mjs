@@ -1,4 +1,4 @@
-// Live check of joining and leaving: the host copies the code, a guest pastes the
+// Live check of joining and leaving: a guest sits down with the link of the table (/play/?t=CODE), the host copies the code, a guest pastes the
 // whole invite message on the home screen and joins, the phone's back gesture
 // leaves the lobby, and the ← button in a game asks before leaving.
 import { chromium } from 'playwright';
@@ -47,6 +47,42 @@ await pc.click('[data-testid=copy]');
 const clip = await pc.evaluate(() => navigator.clipboard.readText());
 ok(clip === code, `copy button copies the code only (${clip})`);
 await shot(pc, 'lobby');
+
+// the link: a character, a name, and the seat, without any code to type
+await pc.click('[data-testid=invite]');
+const link = await pc.evaluate(() => navigator.clipboard.readText());
+ok(link.endsWith(`/play/?t=${code}&from=Martin&who=${await pc.evaluate(() => localStorage.getItem('tgos.avatar'))}`), 'the invite button gives the link of this table ' + link);
+const friend = await mk('friend', { width: 390, height: 780 }, true);
+await friend.goto(link);
+await friend.waitForSelector('body[data-ready]');
+await friend.waitForTimeout(1900);
+await shot(friend, 'link');
+await friend.click('[data-testid=sit]');
+ok((await friend.locator('[data-testid=missing]').innerText()).length > 5, 'without a name, the page asks for it');
+await friend.click('[data-testid=seat]', { force: true });
+await friend.waitForSelector('.seat-me.is-taken:not(.is-turning)');
+const chosen = await friend.evaluate(() => localStorage.getItem('tgos.avatar'));
+await friend.fill('[data-testid=name]', 'Rosalie');
+await friend.waitForTimeout(300);
+await shot(friend, 'link-named');
+await friend.click('[data-testid=sit]');
+await friend.waitForSelector('[data-testid=seats]', { timeout: 30000 });
+await pc.waitForFunction(() => /Rosalie/.test(document.querySelector('[data-testid=seats]').textContent), null, { timeout: 15000 });
+ok((await friend.evaluate(() => localStorage.getItem('tgos.avatar'))) === chosen && !/sit/.test(friend.url()), 'the link seats Rosalie at the table, with the character chosen');
+await friend.reload();
+await friend.waitForSelector('[data-testid=seats]', { timeout: 30000 });
+ok((await friend.locator('.seat:not(.seat-empty)').count()) === 2, 'a reload keeps the same seat');
+// the link of a table that is closed says so, on the home screen
+const lost = await mk('lost', { width: 390, height: 780 }, true);
+await lost.goto(link.replace(code, 'ZZZZZ'));
+await lost.fill('[data-testid=name]', 'Zoe');
+await lost.click('[data-testid=sit]');
+await lost.waitForSelector('.notice[role=alert]', { timeout: 40000 });
+await shot(lost, 'link-closed');
+ok(true, 'a table that is closed says so');
+await friend.click('.topbar [data-testid=back]');
+await friend.waitForSelector('[data-testid=create-surpass]');
+await pc.waitForFunction(() => document.querySelectorAll('.seat:not(.seat-empty)').length === 1, null, { timeout: 15000 });
 
 for (const [p, n] of [[phone, 'Lucie'], [tablet, 'Jean']]) {
   await p.goto(URL);

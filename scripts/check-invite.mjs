@@ -93,6 +93,16 @@ await Promise.all(Object.entries(SIZES).map(async ([name, [width, height, lang, 
   const cta = await q.locator(id('play')).boundingBox();
   ok(cta.y + cta.height <= height + 1, name + ': Play is on the first screen, signed too');
   await q.screenshot({ path: `${OUT}/${name}-6-signed.png` });
+  // the link of a table: name and seat on the first screen
+  await q.goto(URL_ + 'play/?t=ABCDE&from=Mamie%20Lucie&who=regina');
+  await q.locator('body[data-ready]').waitFor();
+  await q.waitForTimeout(2600);
+  for (const x of ['name', 'sit']) {
+    const r = await q.locator(id(x)).boundingBox();
+    ok(r && r.y + r.height <= height + 1 && r.x >= 0 && r.x + r.width <= width, `${name}: ${x} is on the first screen of a table's link`);
+  }
+  ok((await q.locator('.free').innerText()).includes('ABCDE') && (await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), name + ": the table's link shows the code and fits");
+  await q.screenshot({ path: `${OUT}/${name}-7-table.png` });
   await c2.close();
 }));
 // what a message shows

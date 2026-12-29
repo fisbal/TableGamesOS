@@ -2,9 +2,10 @@
  * Website only: browsers keep a saved copy of the page for a while, so a new
  * version could stay hidden. This asks the site which version is current and
  * reloads into it. The caller says when that is allowed (never during a game).
+ * The invitation (/play/) does the same with its own file.
  * The installed apps bundle their files and update themselves.
  */
-const entryIn = (html: string) => /assets\/index-[\w-]+\.js/.exec(html)?.[0] ?? null;
+const entryIn = (html: string) => /assets\/(?:index|play)-[\w-]+\.js/.exec(html)?.[0] ?? null;
 const DONE = 'tgos.fresh';
 
 export function keepFresh(allowed: () => boolean): () => void {
