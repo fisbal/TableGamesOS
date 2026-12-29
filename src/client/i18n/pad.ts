@@ -1,0 +1,26 @@
+export const padStrings = {
+  en: {
+    'pad.on': 'Play with the gamepad',
+    'pad.off': 'See the table here',
+    'pad.look': 'Look at the TV',
+    'pad.wait': '{name} is playing',
+    'pad.ok': 'OK',
+    'pad.undo': 'Undo',
+    'pad.up': 'Up',
+    'pad.down': 'Down',
+    'pad.left': 'Left',
+    'pad.right': 'Right',
+  },
+  fr: {
+    'pad.on': 'Jouer avec la manette',
+    'pad.off': 'Voir la table ici',
+    'pad.look': 'Regarde la télé',
+    'pad.wait': '{name} joue',
+    'pad.ok': 'OK',
+    'pad.undo': 'Annuler',
+    'pad.up': 'Haut',
+    'pad.down': 'Bas',
+    'pad.left': 'Gauche',
+    'pad.right': 'Droite',
+  },
+};

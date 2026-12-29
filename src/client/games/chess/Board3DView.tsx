@@ -4,6 +4,7 @@ import type { BoardProps } from '../registry';
 import type { CView, Kind, Move } from '../../../games/chess/logic';
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
+import { usePoint, type PadBoard } from '../../pad/point';
 import { useBoard3D } from '../../three/useBoard3D';
 import { chessPiece } from '../../three/pieces';
 import type { MoveAnim } from '../../three/Board3D';
@@ -54,8 +55,23 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
 
   const targets = useMemo(() => (sel === null ? [] : v.legal.filter((m) => m.from === sel)), [sel, v.legal]);
 
+  // a gamepad: this phone's own (it presses squares), or the one the TV shows
+  const point = usePoint()?.board;
+  const caps = (m: Move) => !!v.board[m.to] || (v.board[m.from]?.[1] === 'p' && m.from % 8 !== m.to % 8);
+  useEffect(() => {
+    if (host.current)
+      (host.current as PadBoard).pad = {
+        n: 8,
+        start: you === 'b' ? 52 : 12,
+        press: (sq) => board?.onSquare(sq),
+        cancel: () => (setSel(null), setPromo(null)),
+        state: () => ({ sel, targets: targets.filter((m) => !caps(m)).map((m) => m.to), captures: targets.filter(caps).map((m) => m.to) }),
+      };
+  });
+
   useEffect(() => {
     if (!board) return;
+    if (point) return board.setHighlights({ selected: point.sel, targets: point.targets, captures: point.captures, cursor: point.at, last: last ? [last.from, last.to] : [], check: v.check });
     board.setHighlights({
       selected: sel,
       targets: [...new Set(targets.filter((m) => !v.board[m.to] && !(v.board[m.from]?.[1] === 'p' && m.from % 8 !== m.to % 8)).map((m) => m.to))],
@@ -63,7 +79,7 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
       last: last ? [last.from, last.to] : [],
       check: v.check,
     });
-  }, [board, sel, targets, last, v.check, v.board]);
+  }, [board, sel, targets, last, v.check, v.board, point]);
 
   useEffect(() => board?.setView(view), [board, view]);
   // check: a bell, once the piece has landed

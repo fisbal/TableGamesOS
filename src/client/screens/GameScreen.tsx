@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientMsg, RoomSnapshot } from '../../shared/types';
 import type { RoomLink } from '../../net/peer';
 import { clientGame, type BoardProps } from '../games/registry';
@@ -6,6 +6,8 @@ import { useI18n } from '../i18n';
 import { Brand } from '../ui/Brand';
 import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
+import { Pad, PadButton } from '../pad/Pad';
+import { PAD_GAMES, usePadOn } from '../pad/point';
 import { Rules } from '../ui/Rules';
 import { SoloEnd } from '../games/solo/Solo';
 import { Avatar, AVATAR_COLORS } from '../ui/Avatar';
@@ -14,11 +16,13 @@ import { placeEmoji, ranking } from '../ui/ranking';
 import { sfx } from '../sound/sound';
 import { IdleNudge, PlayersPanel, VoteBanner } from '../ui/Vote';
 
-export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; link: RoomLink; live: BoardProps['live']; onLeave(): void }) {
+export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: RoomSnapshot; link: RoomLink; live: BoardProps['live']; onLeave(): void; onAnother(): void }) {
   const { t } = useI18n();
   const [rules, setRules] = useState(false);
   const [people, setPeople] = useState(false);
   const [peek, setPeek] = useState(false);
+  const table = useRef<HTMLElement>(null);
+  const wantPad = usePadOn();
   // the winners' show plays once, for those who saw the game end (not after a reload)
   const [saw, setSaw] = useState(false);
   useEffect(() => {
@@ -52,6 +56,9 @@ export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; 
     const id = setTimeout(() => sfx('turn'), 650);
     return () => clearTimeout(id);
   }, [myTurn]);
+  // with the table on a TV, the phone can be a gamepad
+  const canPad = !!snap.screens && PAD_GAMES.has(snap.gameId) && snap.status === 'playing';
+  const pad = canPad && wantPad;
   const iWon = winners.includes(snap.you);
 
   return (
@@ -89,9 +96,11 @@ export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; 
         </div>
       </header>
 
-      <main className="felt">
+      {canPad && !pad && <PadButton />}
+      <main className="felt" ref={table}>
         <cg.Board snap={boardSnap} send={send} live={live} playerName={name} playerColor={color} />
       </main>
+      {pad && <Pad root={table} send={send} active={snap.activePlayers.includes(snap.you)} beat={snap.rev} waiting={snap.activePlayers.length === 1 ? name(snap.activePlayers[0]!) : ''} />}
 
       {snap.status === 'ended' && peek && (
         <button className="btn btn-gold end-chip" onClick={() => setPeek(false)}>
@@ -124,6 +133,11 @@ export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; 
                 {isHost && (
                   <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} data-testid="again">
                     {t('end.again')}
+                  </button>
+                )}
+                {isHost && (
+                  <button className="btn btn-ghost" onClick={onAnother} data-testid="end-another">
+                    {t('room.another')}
                   </button>
                 )}
                 <button className="btn btn-ghost" onClick={onPeek} data-testid="peek">

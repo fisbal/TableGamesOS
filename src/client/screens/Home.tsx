@@ -25,6 +25,7 @@ export function codeFrom(text: string): string {
 
 export function Home({
   onCreate,
+  onTogether,
   onSolo,
   onJoin,
   onResume,
@@ -32,6 +33,8 @@ export function Home({
   clearNotice,
 }: {
   onCreate(gameId: string, name: string): void;
+  /** opens a table where the players choose the game */
+  onTogether(name: string): void;
   onSolo(gameId: string, name: string): void;
   onJoin(code: string, name: string): void;
   onResume(): void;
@@ -181,6 +184,18 @@ export function Home({
           )}
         </form>
       </section>
+
+      {!invite && (
+        <section className="together">
+          <div>
+            <h2 className="together-title">{t('home.together')}</h2>
+            <p>{t('home.togetherSub')}</p>
+          </div>
+          <button className="btn btn-gold btn-big" onClick={() => withName(onTogether)} data-testid="open-table">
+            {t('home.create')}
+          </button>
+        </section>
+      )}
 
       <nav className="seg" aria-label={t('home.games')}>
         {(['all', 'family', 'solo'] as const).map((k) => (

@@ -4,6 +4,7 @@ import type { BoardProps } from '../registry';
 import type { DView } from '../../../games/checkers/logic';
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
+import { usePoint, type PadBoard } from '../../pad/point';
 import { useBoard3D } from '../../three/useBoard3D';
 import { draughtsPiece } from '../../three/pieces';
 
@@ -49,8 +50,27 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
   // moves that continue the squares tapped so far
   const matching = useMemo(() => v.legal.filter((m) => path.every((s, i) => m.path[i] === s)), [v.legal, path]);
 
+  // a gamepad: this phone's own (it presses squares), or the one the TV shows
+  const point = usePoint()?.board;
+  useEffect(() => {
+    if (host.current)
+      (host.current as PadBoard).pad = {
+        n,
+        dark: true,
+        start: you === 'b' ? n * n - 1 - 2 * n - (n / 2) - ((n / 2) % 2 ? 1 : 0) : 2 * n + n / 2 - ((n / 2) % 2 ? 1 : 0),
+        press: (sq) => board?.onSquare(sq),
+        cancel: () => setPath([]),
+        state: () => ({
+          sel: path.length ? path[path.length - 1]! : null,
+          targets: path.length ? [...new Set(matching.map((m) => m.path[path.length]).filter((x): x is number => x !== undefined))] : mustTake && myTurn ? [...new Set(v.legal.map((m) => m.path[0]!))] : [],
+          captures: path.length > 1 ? (matching[0]?.taken.slice(0, path.length - 1) ?? []) : [],
+        }),
+      };
+  });
+
   useEffect(() => {
     if (!board) return;
+    if (point) return board.setHighlights({ selected: point.sel, targets: point.targets, captures: point.captures, cursor: point.at, last: last ? [last.path[0]!, last.path[last.path.length - 1]!] : [] });
     const next = path.length ? [...new Set(matching.map((m) => m.path[path.length]).filter((x): x is number => x !== undefined))] : [];
     const takenSoFar = path.length > 1 ? (matching[0]?.taken.slice(0, path.length - 1) ?? []) : [];
     board.setHighlights({
@@ -60,7 +80,7 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
       movable: myTurn && !path.length && mustTake ? [...new Set(v.legal.map((m) => m.path[0]!))] : [],
       last: last ? [last.path[0]!, last.path[last.path.length - 1]!] : [],
     });
-  }, [board, path, matching, last, myTurn, mustTake, v.legal]);
+  }, [board, path, matching, last, myTurn, mustTake, v.legal, point]);
 
   useEffect(() => board?.setView(view), [board, view]);
   useEffect(() => {

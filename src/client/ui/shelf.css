@@ -1,0 +1,55 @@
+/* The shelf of games. --k = how large the picture of a game is drawn (they are made for a box of 250 x 140). */
+.shelf { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; --k: .43; --pic: 66px; }
+.shelf li { min-width: 0; display: flex; }
+.shelf-game { position: relative; flex: 1; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; font: inherit; color: var(--ink); text-align: center;
+  background: linear-gradient(180deg, var(--surface-2), var(--surface)); display: flex; flex-direction: column; transition: transform .2s, box-shadow .2s, border-color .2s; }
+div.shelf-game { cursor: inherit; }
+.shelf-pic { position: relative; display: block; height: var(--pic); overflow: hidden; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 26%, #164234), #0d2a21 95%); }
+.shelf-cover { position: absolute; left: 50%; top: 50%; width: 250px; height: 140px; display: grid; place-items: center; transform: translate(-50%, -50%) scale(var(--k)); pointer-events: none; }
+.shelf-name { flex: 1; display: grid; place-items: center; padding: 6px 4px; font: 700 .82rem/1.1 var(--f-display); letter-spacing: .02em; min-height: 2.2em; }
+.shelf-game.is-on { border-color: var(--gold-hi); box-shadow: 0 0 0 2px var(--gold-hi), 0 8px 26px rgba(242,217,138,.28); }
+.shelf-game.is-on .shelf-name { background: var(--gold-grad); color: #1a1405; }
+.shelf-game.is-mine:not(.is-on) { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.shelf-game.is-full { cursor: default; }
+.shelf-game.is-full :is(.shelf-pic, .shelf-name) { opacity: .38; }
+.shelf-full { position: absolute; left: 6px; right: 6px; top: calc(var(--pic) / 2); transform: translateY(-50%); padding: 4px 6px; border-radius: 8px; background: rgba(11,10,8,.86); color: var(--gold-hi); font-size: .74rem; line-height: 1.15; font-weight: 650; }
+.shelf-fans { position: absolute; right: 4px; top: 4px; display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.shelf-fans > * { margin-left: -9px; animation: shelf-in .45s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes shelf-in { from { opacity: 0; transform: scale(.3); } }
+button.shelf-game:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+
+.modal.shelf-modal { width: min(860px, 100%); max-height: 92dvh; overflow: hidden; padding: 20px 16px 16px; gap: 10px; text-align: center; }
+.shelf-sub { margin: 0; font-size: .95rem; }
+.shelf-scroll { overflow-y: auto; min-height: 0; padding: 4px; }
+.modal .shelf-ok { align-self: stretch; }
+.shelf-open { gap: 7px; margin-top: 10px; display: inline-flex; align-items: center; background: rgba(11,10,8,.45); border: 1px solid var(--gold); color: var(--gold-hi); }
+.lobby-game .link { display: block; }
+@media (max-width: 640px) { .lobby-game .link { margin: 0 auto; } }
+.wishes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.wish { display: flex; align-items: center; gap: 9px; padding: 5px 14px 5px 6px; border-radius: 999px; border: 1px solid var(--line); background: rgba(8,18,14,.6); color: var(--ink); font: inherit; font-size: .92rem; text-align: left; cursor: pointer; }
+.wish:not(:disabled) { border-color: var(--gold); }
+.wish:disabled { cursor: default; }
+
+.together { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 22px; border-radius: 20px; border: 1px solid var(--gold); background: radial-gradient(ellipse at 15% 0%, #23634f, #164234 55%, #0d2a21); }
+.together-title { margin: 0 0 4px; font: 700 1.45rem/1.15 var(--f-display); color: var(--gold-hi); }
+.together p { margin: 0; }
+.together .btn { flex: none; }
+
+@media (max-width: 560px) {
+  .shelf-back { padding: 10px; }
+  .together { flex-direction: column; align-items: stretch; text-align: center; }
+}
+@media (max-width: 350px) { .shelf { gap: 7px; --k: .37; --pic: 58px; } .shelf-name { font-size: .72rem; } }
+@media (min-width: 700px) {
+  .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; --k: .72; --pic: 106px; }
+  .shelf-name { font-size: 1.05rem; padding: 9px 6px; }
+  .modal.shelf-modal { padding: 26px 24px 22px; }
+  .shelf-scroll { padding: 6px; }
+}
+/* a phone lying on its side */
+@media (max-height: 480px) and (min-width: 560px) {
+  .shelf { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; --k: .4; --pic: 60px; }
+  .shelf-name { font-size: .78rem; padding: 4px; }
+  .modal.shelf-modal { padding: 12px 14px; }
+  .shelf-sub { display: none; }
+}

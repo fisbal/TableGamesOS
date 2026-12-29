@@ -516,5 +516,5 @@ describe('Trento: robots', () => {
           expect(++moves).toBeLessThan(9000);
         }
       }
-  });
+  }, 60_000); // 30 whole games each: a slow machine needs more than the usual 5 s
 });
