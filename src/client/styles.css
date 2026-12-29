@@ -172,7 +172,7 @@ button { font: inherit; color: inherit; }
 
 /* ------------------------------------------------------------- lobby */
 .lobby { max-width: 860px; }
-.lobby-hero { display: grid; gap: 18px; grid-template-columns: 1fr; align-items: center; padding: 22px; border-radius: 20px; border: 1px solid var(--line);
+.lobby-hero { overflow-x: clip; display: grid; gap: 18px; grid-template-columns: 1fr; align-items: center; padding: 22px; border-radius: 20px; border: 1px solid var(--line);
   background: radial-gradient(ellipse at 20% 30%, #23634f 0%, #164234 55%, #0d2a21 100%); }
 @media (min-width: 680px) { .lobby-hero { grid-template-columns: 1fr auto; } }
 .lobby-game { display: flex; align-items: center; gap: 8px; }
