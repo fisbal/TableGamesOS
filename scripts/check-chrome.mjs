@@ -134,9 +134,15 @@ try {
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '1');
     await wait(3000);
     await fits(name + ' sideways', judge);
+    await wait(1500);
+    photo(name + '-sideways-later');
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
     await wait(3000);
     await fits(name + ' upright again', judge);
+    await wait(1500);
+    photo(name + '-upright-1500-later');
+    await wait(3000);
+    photo(name + '-upright-4500-later');
     await open(site);
     await until('home', () => has('[data-testid=open-table]'));
     await wait(2000);
