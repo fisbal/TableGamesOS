@@ -86,8 +86,12 @@ try {
     photo('2-lobby');
     console.log('the table is on the TV');
 
+    await tv(`(() => { const f = window.__tvBack; window.heard = 0; window.__tvBack = () => (window.heard++, f()); return true })()`);
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-    if ((await until('number again', waiting)) !== number) throw new Error('another number');
+    const again = await until('number again', waiting).catch(async (e) => {
+      throw new Error(`${e.message} · Back reached the page ${await tv('window.heard').catch(() => '?')} times`);
+    });
+    if (again !== number) throw new Error('another number');
     console.log('Back returns to the number');
     // the phone still has this TV in its list: one tap lets it go, one more sends the table again
     await p.click(id('tv-box-' + number));
