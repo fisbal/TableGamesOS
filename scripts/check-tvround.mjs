@@ -1,12 +1,12 @@
 // Live check: a round ends, the players go on, and the TV goes on with them. Nobody can press a button on the TV: no window may stay there
 // (2026-12-29, Martin: the TV stood still at "Fin de la manche 1"). A phone presses whatever it can against one robot until a round has ended.
-// GAMES=finalo,jokero,surpass · SECS=55 (per game, they run side by side). Same servers as check-play.mjs.
+// GAMES=finalo,jokero,surpass · SECS=130 (at most, per game, side by side: with random taps a round of Finalo took 21 to 74 s). Same servers as check-play.mjs.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import { skipShow } from './skip-show.mjs';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/', OUT = process.env.SHOTS || 'screens/tvround';
-const SECS = Number(process.env.SECS || 55);
+const SECS = Number(process.env.SECS || 130);
 const id = (x) => `[data-testid=${x}]`;
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }));

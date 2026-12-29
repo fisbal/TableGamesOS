@@ -92,7 +92,7 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/remote timeout 150 node scripts/check-remote.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en PHONE=1024x768 SHOTS=screens/remote-tablet timeout 150 node scripts/check-remote.mjs
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/invite timeout 120 node scripts/check-invite.mjs
-          APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvround timeout 150 node scripts/check-tvround.mjs
+          APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvround timeout 200 node scripts/check-tvround.mjs
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvsolo timeout 180 node scripts/check-tvsolo.mjs
           APP_URL=http://127.0.0.1:4173/ SIDE=1 LANG_UI=en GAMES=spider,sudoku,blocks SHOTS=screens/tvsolo-side timeout 150 node scripts/check-tvsolo.mjs
       - name: Keep the screenshots
