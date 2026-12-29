@@ -1,6 +1,7 @@
 /** Can this phone keep the page as an app? Android's browsers ask with one button when they are ready; an iPhone only has its Share menu. */
 import { useSyncExternalStore } from 'react';
 import { inFrame, topWindow } from '../desk';
+import { phone } from './native';
 
 type Ask = Event & { prompt(): Promise<unknown>; userChoice: Promise<{ outcome: string }> };
 /** The browser asks the page it shows, not the frame in it (`desk.ts`): both look here. */
@@ -24,7 +25,7 @@ const inside = () => topWindow.matchMedia('(display-mode: fullscreen), (display-
 const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 export type Way = 'none' | 'button' | 'apple' | 'menu';
-const way = (): Way => (kept.done || inside() ? 'none' : kept.ask ? 'button' : apple() ? 'apple' : /Android/.test(navigator.userAgent) || inFrame ? 'menu' : 'none');
+const way = (): Way => (phone || kept.done || inside() ? 'none' : kept.ask ? 'button' : apple() ? 'apple' : /Android/.test(navigator.userAgent) || inFrame ? 'menu' : 'none');
 export const useInstall = () => useSyncExternalStore((f) => (kept.subs.add(f), () => void kept.subs.delete(f)), way);
 
 export async function install() {

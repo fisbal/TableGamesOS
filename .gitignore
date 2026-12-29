@@ -10,4 +10,8 @@ __pycache__/
 /tvapp/build/
 /tvapp/app/build/
 /tvapp/local.properties
+/remoteapp/.gradle/
+/remoteapp/build/
+/remoteapp/app/build/
+/remoteapp/local.properties
 emulator-stopped

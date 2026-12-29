@@ -1,3 +1,4 @@
+import { phone } from '../remote/native';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { CLIENT_GAMES, PLANNED_GAMES } from '../games/registry';
@@ -49,7 +50,7 @@ export function Home({
   const [avatar, setAvatar] = useState(myAvatar);
   const nameRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
-  const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  const canPaste = typeof navigator !== 'undefined' && (!!phone || !!navigator.clipboard?.readText);
   const last = lastSession();
 
   useEffect(() => {
@@ -162,7 +163,7 @@ export function Home({
                   data-testid="paste"
                   onClick={async () => {
                     try {
-                      const txt = await navigator.clipboard.readText();
+                      const txt = phone ? phone.paste() : await navigator.clipboard.readText();
                       if (txt) setCode(codeFrom(txt));
                     } catch {
                       codeRef.current?.focus();

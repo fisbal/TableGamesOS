@@ -387,7 +387,8 @@ button { font: inherit; color: inherit; }
   :root { --cw: 14.5vw; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  /* 0s, not .01ms: any other time makes a transition of every change of size, and a script that measures right after its change reads the old size */
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
 }
 
 /* -------------------------------------------------------------- chat */

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { siteUrl, webUrl } from '../../shared/site';
 import { useI18n } from '../i18n';
+import { appUrl, canApp } from './native';
 import '../tv/button.css';
 import './remote.css';
 
@@ -41,14 +42,14 @@ export function GetRemote() {
                 </>
               ) : (
                 <ol className="tv-steps">
-                  {['remote.get1', 'remote.get2', 'remote.get3'].map((k) => (
+                  {(canApp ? ['remote.app1', 'remote.app2', 'remote.app3'] : ['remote.get1', 'remote.get2', 'remote.get3']).map((k) => (
                     <li key={k}>{t(k)}</li>
                   ))}
                 </ol>
               )}
               {!desk && (
-                <a className="btn btn-gold btn-big" href={url} target="_blank" rel="noopener" data-testid="remote-open">
-                  {t('remote.open')}
+                <a className="btn btn-gold btn-big" href={canApp ? appUrl() : url} target="_blank" rel="noopener" data-testid="remote-open">
+                  {t(canApp ? 'remote.appGet' : 'remote.open')}
                 </a>
               )}
               <button className="btn btn-ghost" onClick={() => setOpen(false)} data-testid="remote-close">

@@ -352,7 +352,6 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
       const min = least();
       for (z = from; ; z = Math.max(min, z - 0.05)) {
         css.setProperty('--lcd', z.toFixed(2));
-        // written here and not as a calc() in pad.css: after a turn of the phone Chrome 133 kept the old answer, and the board stayed too small
         css.setProperty('--in', (box.clientHeight - 12) / Number(z.toFixed(2)) + 'px');
         if (z <= min || !over()) return;
       }

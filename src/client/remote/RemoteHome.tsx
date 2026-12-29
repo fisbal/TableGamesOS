@@ -5,6 +5,7 @@ import { cleanName, NAME_MAX } from '../../net/host';
 import { lastSession } from '../../net/peer';
 import { callBox, forgetTv, isNumber, myTvs, prettyNumber, rememberTv, renameTv, watchBoxes, type BoxState } from '../../net/tvbox';
 import { siteUrl } from '../../shared/site';
+import { appUrl, canApp } from './native';
 import { clientGame } from '../games/registry';
 import { useI18n } from '../i18n';
 import { setPadOn } from '../pad/point';
@@ -96,10 +97,13 @@ export function RemoteHome({ onJoin, onTv, onResume, notice, clearNotice }: { on
   };
   const ready = typed.length === 5 || isNumber(typed);
   const warn = wrong || (gone ? 'remote.gone' : notice);
+  // Android has our own app, the best way there; the browser's icon stays the second one
+  const direct = way === 'button' && !canApp;
+  const keep = () => (direct ? void install() : setPage('icon'));
   const icon = way !== 'none' && (
-    <button type="button" className="rc-line" onClick={() => (way === 'button' ? void install() : setPage('icon'))} data-testid={way === 'button' ? 'remote-install' : 'remote-how'}>
+    <button type="button" className="rc-line" onClick={keep} data-testid={direct ? 'remote-install' : 'remote-how'}>
       <img src={siteUrl('remote/icon-192.png')} alt="" width={34} height={34} />
-      <b>{t('remote.addBtn')}</b>
+      <b>{t(canApp ? 'remote.appBtn' : 'remote.addBtn')}</b>
     </button>
   );
   const menu = (
@@ -107,9 +111,9 @@ export function RemoteHome({ onJoin, onTv, onResume, notice, clearNotice }: { on
       <button className="btn btn-ghost" data-shut onClick={() => setPage('who')} data-testid="remote-who">
         {t('remote.change')}
       </button>
-      {way !== 'none' && (
-        <button className="btn btn-ghost" data-shut onClick={() => (way === 'button' ? void install() : setPage('icon'))}>
-          {t('remote.addBtn')}
+      {(way !== 'none' || canApp) && (
+        <button className="btn btn-ghost" data-shut onClick={keep}>
+          {t(canApp ? 'remote.appBtn' : 'remote.addBtn')}
         </button>
       )}
       <a className="btn btn-ghost rem-whole" href={siteUrl()} target="_top">
@@ -256,14 +260,24 @@ export function RemoteHome({ onJoin, onTv, onResume, notice, clearNotice }: { on
         <div data-testid="remote-keep">
           <p className="rc-icon">
             <img src={siteUrl('remote/icon-192.png')} alt="" width={76} height={76} />
-            <b>{t('remote.addNote')}</b>
+            <b>{t(canApp ? 'remote.appNote' : 'remote.addNote')}</b>
           </p>
           <ol className="tv-steps">
             {[1, 2, 3].map((i) => (
-              <li key={i}>{t(`remote.${way === 'apple' ? 'ios' : 'and'}${i}`)}</li>
+              <li key={i}>{t(`remote.${canApp ? 'app' : way === 'apple' ? 'ios' : 'and'}${i}`)}</li>
             ))}
           </ol>
-          <button className="btn btn-gold btn-big" onClick={() => setPage(localStorage.getItem('tgos.name') ? home() : 'who')} data-testid="remote-icon-ok">
+          {canApp && (
+            <button className="btn btn-gold btn-big" onClick={() => window.open(appUrl(), '_blank')} data-pad-first="" data-testid="remote-app">
+              {t('remote.appGet')}
+            </button>
+          )}
+          {canApp && way === 'button' && (
+            <button className="btn btn-ghost" onClick={() => void install()} data-testid="remote-install">
+              {t('remote.addBtn')}
+            </button>
+          )}
+          <button className={'btn ' + (canApp ? 'btn-ghost' : 'btn-gold btn-big')} onClick={() => setPage(localStorage.getItem('tgos.name') ? home() : 'who')} data-testid="remote-icon-ok">
             {t('remote.ok')}
           </button>
         </div>

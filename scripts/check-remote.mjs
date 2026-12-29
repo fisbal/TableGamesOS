@@ -71,6 +71,17 @@ await p.fill(id('remote-code'), number === '111111' ? '222222' : '111111');
 await p.click(id('remote-join'));
 await p.locator('.tv-warn').waitFor();
 await p.fill(id('remote-code'), '');
+// turned and back, on a phone that is asked for less movement too: the keys are as large as before
+const size = () => p.evaluate(() => Number(document.querySelector('.is-lcd').style.getPropertyValue('--lcd')));
+await p.emulateMedia({ reducedMotion: 'reduce' });
+await p.waitForTimeout(400);
+const before = await size();
+await p.setViewportSize({ width: PH, height: PW - 60 });
+await p.waitForTimeout(900);
+await p.setViewportSize({ width: PW, height: PH });
+await p.waitForTimeout(2500);
+ok((await size()) >= before, 'turned and back: as large as before ' + before + ' ' + (await size()));
+await p.emulateMedia({ reducedMotion: 'no-preference' });
 // the number on the console's own keys: the last digit is enough
 for (const k of number) await p.locator(id('key-' + k)).tap();
 const go = (q) => q.locator(id('remote-go-' + number));
@@ -123,7 +134,7 @@ await g.locator('.game ' + id('pad')).waitFor();
 ok(/\/remote\/\?t=/.test(g.url()), 'back in the game after a restart');
 
 // somebody whose controller already knows the TV sees what is on
-const s = await mk('third');
+const s = await mk('third', iphone ? {} : { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36' });
 await s.addInitScript((n) => (localStorage.setItem('tgos.name', 'Max'), localStorage.setItem('tgos.boxes', JSON.stringify([{ n, name: '' }, { n: '100001', name: 'Sous-sol' }]))), number);
 await s.goto(URL + 'remote/');
 await s.locator('.rem-tv.is-live', { hasText: 'Trento' }).waitFor();
@@ -152,7 +163,7 @@ await s.click(id('remote-get'));
 await fits(s, '"Get the controller"');
 await s.waitForTimeout(400);
 await shot(s, '8-get');
-ok(/\/remote\/$/.test(await s.locator(id('remote-open')).getAttribute('href')), 'the game leads to the controller');
+ok((iphone ? /\/remote\/$/ : /\/remote\.apk$/).test(await s.locator(id('remote-open')).getAttribute('href')), 'the game leads to the controller: our app on Android, the page on an iPhone');
 // files of the site are found from the controller's folder too
 const w = await s.evaluate(async () => (await fetch(new URL('../dict/fr.txt', location.origin + location.pathname + 'remote/'))).ok);
 ok(w, 'word lists');

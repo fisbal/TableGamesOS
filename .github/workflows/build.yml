@@ -449,11 +449,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: TV app
+      - name: TV app and controller app
         run: |
           curl -fsSL -o /tmp/family.jks https://raw.githubusercontent.com/fisbal/fisbal.github.io/main/factory/android/keys/martinb.jks
           (cd tvapp && gradle assembleRelease --no-daemon -q -PmbStoreFile=/tmp/family.jks -PmbVersionCode=${{ github.run_number }})
           cp tvapp/app/build/outputs/apk/release/app-release.apk dist/tv.apk
+          (cd remoteapp && gradle assembleRelease --no-daemon -q -PmbStoreFile=/tmp/family.jks -PmbVersionCode=${{ github.run_number }})
+          cp remoteapp/app/build/outputs/apk/release/app-release.apk dist/remote.apk
       - name: Publish to gh-pages
         run: |
           cd dist
