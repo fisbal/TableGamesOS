@@ -1,4 +1,5 @@
 export type Lang = 'en' | 'fr';
+/** Never a number of games here, nor in the preview: more keep coming (Martin, 2026-12-29), and messages keep an old preview for long. */
 export const WORDS = {
   en: {
     title: 'Your seat is waiting',
@@ -14,9 +15,9 @@ export const WORDS = {
     hello: 'I kept you a seat!',
     cheers: ['At last!', 'Welcome!', 'You’re on my left, watch out!', 'Shall we deal?', 'Get ready to lose!', 'We were waiting for you!'],
     family: 'Play together',
-    familySub: '{n} games, 2 to 10 players, with chat and voice. Someone missing? Add a robot.',
+    familySub: '2 to 10 players, with chat and voice. Someone missing? Add a robot. New games keep coming.',
     solo: 'Play alone',
-    soloSub: '{n} games for a quiet moment.',
+    soloSub: 'For a quiet moment.',
     tv: 'On the TV too',
     tvSub: 'The TV shows the table, every phone is a controller.',
     tvBtn: 'See the controller',
@@ -49,9 +50,9 @@ export const WORDS = {
     hello: 'Je vous ai gardé une place !',
     cheers: ['Enfin !', 'Bienvenue !', 'À ma gauche ? Attention à vous !', 'On distribue ?', 'Préparez-vous à perdre !', 'On n’attendait que vous !'],
     family: 'Jouer ensemble',
-    familySub: '{n} jeux, de 2 à 10 joueurs, avec messages et voix. Il manque quelqu’un ? Ajoutez un robot.',
+    familySub: 'De 2 à 10 joueurs, avec messages et voix. Il manque quelqu’un ? Ajoutez un robot. De nouveaux jeux arrivent régulièrement.',
     solo: 'Jouer en solo',
-    soloSub: '{n} jeux pour un moment tranquille.',
+    soloSub: 'Pour un moment tranquille.',
     tv: 'Sur la télé aussi',
     tvSub: 'La télé montre la table, chaque téléphone devient une manette.',
     tvBtn: 'Voir la manette',

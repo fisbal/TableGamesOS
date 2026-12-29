@@ -381,7 +381,7 @@ const shelf = (solo: boolean) => {
     pic.loading = 'lazy';
     grid.append(el('li', '', pic, say(el('span'), () => g[lang])));
   }
-  return el('section', '', say(el('h2'), () => (solo ? w().solo : w().family)), say(el('p'), () => put(solo ? w().soloSub : w().familySub, list.length)), grid);
+  return el('section', '', say(el('h2'), () => (solo ? w().solo : w().family)), say(el('p'), () => (solo ? w().soloSub : w().familySub)), grid);
 };
 const pad = say(el('a', 'btn'), () => w().tvBtn);
 pad.href = '../remote/';
