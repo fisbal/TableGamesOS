@@ -1,0 +1,46 @@
+/* ---------- the controller: its first screen, and "Get the controller" in the game ---------- */
+.rem { min-height: 100dvh; box-sizing: border-box; padding: 0 max(18px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); display: flex; flex-direction: column; align-items: center; gap: 16px; background: radial-gradient(ellipse 120% 70% at 50% 0, #22775a, #0f3e2d 60%, #0b3022); }
+.rem > * { width: 100%; max-width: 560px; box-sizing: border-box; }
+.rem .topbar { margin: 0; padding-left: 0; padding-right: 0; }
+.rem-brand { display: flex; align-items: center; gap: 12px; font: 700 1.3rem/1 var(--f-display); letter-spacing: .04em; }
+.rem-brand img { border-radius: 11px; box-shadow: 0 4px 12px rgba(0,0,0,.45); }
+.rem h2 { margin: 0; font: 700 1.15rem/1.2 var(--f-display); color: var(--gold-hi); }
+.rem p { margin: 0; }
+.rem .muted { color: #b9c9bf; }
+.rem-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: rgba(5,12,9,.6); border: 1px solid rgba(217,179,86,.4); }
+.rem-card .btn { justify-content: center; }
+.rem-keep { border-color: var(--gold); }
+.rem-keep summary { list-style: none; display: flex; }
+.rem-keep summary::-webkit-details-marker { display: none; }
+.rem-keep details[open] summary { margin-bottom: 14px; }
+.rem-row { display: flex; gap: 10px; }
+.rem-row .input { flex: 1; min-width: 0; }
+.rem-row .btn { flex: none; min-width: 84px; }
+.rem-code { text-align: center; font-size: 1.5rem; font-weight: 750; letter-spacing: .16em; }
+.rem-code::placeholder { opacity: .4; }
+.rem-me { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(5,12,9,.4); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rem-me > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rem-me small { color: #b9c9bf; }
+.rem-me b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.08rem; }
+.rem-me i { font-style: normal; color: var(--gold-hi); font-weight: 650; }
+.rem-face { flex: none; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 30%, #e6c46a, #8d6516); box-shadow: 0 0 0 2px var(--gold); }
+.rem-tvs { display: flex; flex-direction: column; gap: 10px; }
+.rem .tv-mine li { background: rgba(5,12,9,.6); box-shadow: inset 0 0 0 1px rgba(217,179,86,.4); }
+.rem .tv-mine .is-live { box-shadow: inset 0 0 0 1.5px #4dff9f, 0 0 20px rgba(77,255,159,.25); }
+.rem .is-live :is(small, .tv-row > svg) { color: #7dffba; }
+.rem .tv-row { padding: 15px 2px 15px 15px; }
+.rem .tv-row:disabled { cursor: default; opacity: .72; }
+.rem .tv-row b { font-size: 1.12rem; }
+.rem .tv-row em { flex: none; font-style: normal; font-weight: 750; font-size: .95rem; padding: 10px 13px; border-radius: 12px; border: 1px solid rgba(242,217,138,.45); color: var(--gold-hi); }
+.rem .tv-row em.is-play { background: var(--gold-grad); color: #1a1405; border-color: transparent; padding: 10px 18px; }
+.rem-whole { text-align: center; margin-top: auto; padding: 10px; }
+@media (max-width: 360px) { .rem .ava-change { padding-left: 9px; padding-right: 9px; } .rem .ava-mine img { width: 76px; margin-left: -8px; } .rem .tv-row { gap: 8px; padding-left: 10px; } .rem .tv-row em { padding: 9px; font-size: .86rem; max-width: 84px; text-align: center; } .rem .tv-pen { width: 32px; } }
+
+/* above the console's menu */
+.rem-over { z-index: 80; }
+.rem-get { align-items: center; text-align: center; }
+.rem-get > img { border-radius: 20px; }
+.rem-get > img.rem-qr { border-radius: 12px; }
+.modal.rem-get > .btn { text-decoration: none; align-self: stretch; text-align: center; justify-content: center; }
+.rem-url { color: var(--gold-hi); overflow-wrap: anywhere; user-select: all; }
+.tv-btn img { border-radius: 6px; }

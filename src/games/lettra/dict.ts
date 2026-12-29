@@ -2,6 +2,8 @@
  * Word lists for Lettra, held as a compact trie (typed arrays, a few MB even for 300,000 words).
  * The same trie checks words and lets robots find their moves.
  */
+import { siteUrl } from '../../shared/site';
+
 export type Lang = 'fr' | 'en';
 
 export class Trie {
@@ -88,7 +90,7 @@ const loading: Partial<Record<Lang, Promise<void>>> = {};
 
 /** How word lists are fetched: the app fetches public/dict, tests read files or pass small lists. */
 let loader: (lang: Lang) => Promise<string> = async (lang) => {
-  const res = await fetch(new URL(`dict/${lang}.txt`, document.baseURI).toString());
+  const res = await fetch(siteUrl(`dict/${lang}.txt`));
   if (!res.ok) throw new Error('dictionary ' + res.status);
   return res.text();
 };

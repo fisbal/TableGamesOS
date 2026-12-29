@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { openBox, prettyNumber } from '../../net/tvbox';
+import { openBox, prettyNumber, type OnBox } from '../../net/tvbox';
 import { useI18n, type Lang } from '../i18n';
 import { Brand } from '../ui/Brand';
 import { TvShell } from './Shell';
@@ -23,6 +23,8 @@ export function TvBox() {
   const [table, setTable] = useState('');
   const now = useRef('');
   now.current = table;
+  const news = useRef<Omit<OnBox, 'code'> | null>(null);
+  if (!table) news.current = null;
 
   useEffect(() => {
     const off = () => setTable('');
@@ -30,7 +32,9 @@ export function TvBox() {
       number: setNumber,
       line: setUp,
       name: tvName,
+      now: () => (now.current ? { game: '', n: 0, playing: false, ...news.current, code: now.current } : null),
       ask(a) {
+        if (a.t === 'what') return;
         if (a.t === 'stop') return void (now.current === a.code && history.back());
         setLang(a.lang as Lang);
         // one step in the history for "a table is on": Back leaves it, and Back again leaves the app
@@ -48,7 +52,7 @@ export function TvBox() {
   // "the table is closed" stays readable for a moment
   const bye = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(bye.current), [table]);
-  if (table) return <TvShell key={table} table={table} box={{ closed: () => void (bye.current = setTimeout(() => history.back(), 7000)) }} />;
+  if (table) return <TvShell key={table} table={table} box={{ news: (x) => void (news.current = x), closed: () => void (bye.current = setTimeout(() => history.back(), 7000)) }} />;
 
   return (
     <div className="box" data-testid="box">

@@ -3,7 +3,7 @@
  * Transport-agnostic: the host page wires it to PeerJS connections (peer.ts),
  * tests wire it to plain functions. Game rules live in GameModule (pure).
  */
-import type { ChatMsg, ClientMsg, HostMsg, PublicPlayer, RoomSnapshot, RoomStatus, Rng, VoteView } from '../shared/types';
+import type { ChatMsg, ClientMsg, HostMsg, PadView, PublicPlayer, RoomSnapshot, RoomStatus, Rng, VoteView } from '../shared/types';
 import { CLIP_MAX_MS, CLIP_PART, CLIP_PARTS, MAX_PLAYERS } from '../shared/types';
 import { GAMES } from '../games/registry';
 import { BRAGS, type Memo } from '../games/brag';
@@ -216,6 +216,9 @@ export class RoomHost {
     return { ok: true, playerId: p.id, token: p.token };
   }
 
+  /** what each gamepad points at, for a TV that comes later than the gamepad (the controller, src/client/remote) */
+  private pads = new Map<string, PadView>();
+
   /** A TV wants to show this table. Returns the id its messages go to. */
   watch(): string {
     const id = 'tv_' + ++this.screenSeq;
@@ -231,7 +234,11 @@ export class RoomHost {
   /** What a TV may ask for: nothing but a new picture of the table, or what it missed of a drawing. */
   fromScreen(id: string, msg: ClientMsg) {
     if (!this.screens.has(id)) return;
-    if (msg?.t === 'watch') this.send(id, { t: 'snapshot', snap: this.snapshotFor(id) });
+    if (msg?.t === 'watch') {
+      this.send(id, { t: 'snapshot', snap: this.snapshotFor(id) });
+      // the last one that moved comes last
+      for (const [from, pad] of this.pads) this.send(id, { t: 'pad', from, pad });
+    }
     if (msg?.t === 'sync') this.sync(id, msg.what);
   }
 
@@ -248,6 +255,7 @@ export class RoomHost {
   }
 
   disconnected(playerId: string) {
+    this.pads.delete(playerId);
     const p = this.room.players.find((x) => x.id === playerId);
     if (p && p.connected) {
       p.connected = false;
@@ -352,7 +360,9 @@ export class RoomHost {
         return this.changed();
       }
       case 'pad': {
-        if (!this.screens.size || JSON.stringify(msg.pad ?? null).length > 6000) return;
+        if (JSON.stringify(msg.pad ?? null).length > 6000) return;
+        this.pads.delete(playerId);
+        if (msg.pad) this.pads.set(playerId, msg.pad);
         for (const id of this.screens) this.send(id, { t: 'pad', from: playerId, pad: msg.pad ?? null });
         return;
       }
