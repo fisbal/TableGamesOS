@@ -165,7 +165,11 @@ export function App() {
     const name = cleanName(localStorage.getItem('tgos.name'));
     if (last.role === 'host') {
       const saved = savedHostRoom(last.code);
-      if (saved) open(hostRoom({ gameId: saved.gameId, name, avatar: myAvatar(), restore: saved }, events()));
+      if (saved) return open(hostRoom({ gameId: saved.gameId, name, avatar: myAvatar(), restore: saved }, events()));
+      // nothing kept of that table: say so, and do not offer it again (the button did nothing, 2026-12-29)
+      localStorage.removeItem('tgos.last');
+      history.replaceState(null, '', location.pathname);
+      setNotice('err.noRoom');
     } else join(last.code, name);
   };
   const leave = () => {

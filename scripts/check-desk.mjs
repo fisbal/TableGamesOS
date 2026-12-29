@@ -60,6 +60,34 @@ ok(new globalThis.URL(p.url()).search === '?t=' + code, 'the address keeps the t
 await p.screenshot({ path: `${OUT}/4-lobby.png` });
 await p.reload();
 ok((await f.locator(id('room-code')).innerText()).replace(/\W/g, '') === code, 'back at the table after a reload');
+
+// the browser zooms by itself in that mode (a field, two quick taps): whatever the zoom, all of it stays on the screen
+const cdp = await ctx.newCDPSession(p);
+const whole = () => p.evaluate(() => { const v = visualViewport, b = document.querySelector('iframe').getBoundingClientRect(); return { zoom: +v.scale.toFixed(2), off: Math.round(Math.max(Math.abs(b.left - v.offsetLeft), Math.abs(b.top - v.offsetTop), Math.abs(b.width - v.width), Math.abs(b.height - v.height))) }; });
+for (const at of ['remote/', '']) {
+  await p.goto(URL + at);
+  await f.locator(at ? id('console') : id('open-table')).waitFor();
+  for (const z of [1.6, 3, 1]) {
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: z });
+    await p.waitForTimeout(400);
+    const n = await whole();
+    ok((n.zoom === z) && n.off <= 2, `${at || 'home'}: zoomed by the browser, still the whole screen ${JSON.stringify(n)}`);
+    if (z === 1.6) await p.screenshot({ path: `${OUT}/zoom-${at ? 'remote' : 'home'}.png` });
+  }
+}
+// two fingers do nothing, one finger still scrolls the page
+const y = () => p.evaluate(() => document.querySelector('iframe').contentWindow.scrollY);
+await cdp.send('Input.synthesizePinchGesture', { x: 190, y: 420, scaleFactor: 2, gestureSourceType: 'touch' });
+ok((await whole()).zoom === 1, 'two fingers do not zoom');
+await cdp.send('Input.synthesizeScrollGesture', { x: 190, y: 600, yDistance: -400, gestureSourceType: 'touch' });
+ok((await y()) > 100, 'one finger scrolls ' + (await y()));
+
+// a table of one's own of which nothing was kept
+await p.evaluate(() => localStorage.setItem('tgos.last', JSON.stringify({ code: 'G3MCB', role: 'host' })));
+await p.goto(URL + 'remote/');
+await f.locator(id('resume')).tap();
+await f.locator('.tv-warn').waitFor();
+ok(!(await f.locator(id('resume')).count()), 'one\'s own table that is gone: said, and not offered again');
 await p.setViewportSize({ width: h, height: w });
 await p.waitForTimeout(500);
 s = await seen();
