@@ -626,6 +626,9 @@ button { font: inherit; color: inherit; }
 .pile.ladder .card-empty.is-target, .discard-col.is-target { transition: transform .2s; }
 .cleared::before { content: ''; position: absolute; inset: -30px -40px; background: radial-gradient(circle, rgba(255,230,150,.55), transparent 65%); z-index: -1; animation: fade 1.2s ease reverse forwards; }
 .fly-label { font-family: var(--f-display); font-weight: 700; font-size: 1.6rem; color: #fff3c4; text-shadow: 0 0 18px rgba(242,217,138,.9), 0 3px 6px rgba(0,0,0,.6); white-space: nowrap; }
+/* a drawing in a line of text (ui/icons.ts) */
+.art { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -.27em; object-fit: contain; }
+.fly-label > .art:only-child { width: 2em; height: 2em; }
 .fly-label.bad { color: #ffb4a8; text-shadow: 0 0 18px rgba(232,111,111,.8), 0 3px 6px rgba(0,0,0,.6); }
 .fly-label.good { color: #b8ffd6; text-shadow: 0 0 18px rgba(80,220,140,.9), 0 3px 6px rgba(0,0,0,.6); }
 .tray.is-bust { animation: shake .5s ease; }
