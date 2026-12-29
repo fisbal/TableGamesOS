@@ -1,12 +1,24 @@
 /** The table as the TV shows it: big faces seated all around, in the order of play, and the middle left to the game. */
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { AVATAR_COLORS, Avatar, useFace } from '../ui/Avatar';
 import { painting } from '../ui/portraits';
 import './table.css';
+import './games.css';
 
 /** Is this board drawn on the TV? */
 export const OnTv = createContext(false);
 export const useTv = () => useContext(OnTv);
+
+/** Nobody can press a button on the TV: the result of a round leaves by itself, before the next round has gone far. */
+export function useTvClose(open: unknown, close: () => void, ms = 9000) {
+  const tv = useTv();
+  useEffect(() => {
+    if (!tv || !open) return;
+    const id = setTimeout(close, ms);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tv, open]);
+}
 
 /** How many sit on the left, at the top, on the right. The sides first: what is played in the middle needs the height. */
 const PLACES: Record<number, [number, number, number]> = { 1: [1, 0, 0], 2: [1, 0, 1], 3: [1, 1, 1], 4: [2, 0, 2], 5: [2, 1, 2], 6: [3, 0, 3], 7: [3, 1, 3], 8: [3, 2, 3], 9: [3, 3, 3], 10: [3, 4, 3] };
@@ -26,6 +38,11 @@ export interface TvPlayer {
   beat?: number;
   small?: ReactNode;
   flag?: ReactNode;
+  /** next to the face: a shield, a pile of cards */
+  beside?: ReactNode;
+  /** last line of the plate */
+  under?: ReactNode;
+  className?: string;
 }
 
 export function TvTable({ players, children }: { players: TvPlayer[]; children: ReactNode }) {
@@ -54,10 +71,13 @@ export function TvTable({ players, children }: { players: TvPlayer[]; children: 
 function Seat({ p }: { p: TvPlayer }) {
   const face = useFace(p.color);
   return (
-    <div className={'tvt-seat' + (p.active ? ' is-active' : '') + (p.hot ? ' is-hot' : '') + (p.away ? ' is-away' : '')} data-seat={p.id} style={{ ['--c' as any]: AVATAR_COLORS[p.color % AVATAR_COLORS.length] }}>
-      <span className="tvt-face">
-        <i />
-        {face ? <img src={painting(face)} alt="" draggable={false} /> : <Avatar name={p.name} color={p.color} size={96} />}
+    <div className={'tvt-seat' + (p.active ? ' is-active' : '') + (p.hot ? ' is-hot' : '') + (p.away ? ' is-away' : '') + (p.beside ? ' has-beside' : '') + (p.className ? ' ' + p.className : '')} data-seat={p.id} style={{ ['--c' as any]: AVATAR_COLORS[p.color % AVATAR_COLORS.length] }}>
+      <span className="tvt-head">
+        <span className="tvt-face">
+          <i />
+          {face ? <img src={painting(face)} alt="" draggable={false} /> : <Avatar name={p.name} color={p.color} size={96} />}
+        </span>
+        {p.beside && <span className="tvt-beside">{p.beside}</span>}
       </span>
       <span className="tvt-plate">
         <b className="tvt-name">{p.name}</b>
@@ -67,8 +87,12 @@ function Seat({ p }: { p: TvPlayer }) {
             {p.small && <small>{p.small}</small>}
           </span>
         )}
+        {p.under && <span className="tvt-under">{p.under}</span>}
       </span>
       {p.flag && <span className="tvt-flag">{p.flag}</span>}
     </div>
   );
 }
+
+/** A small card to count by. */
+export const MiniCard = () => <i className="tvt-mini" aria-hidden />;

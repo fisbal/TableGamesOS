@@ -16,8 +16,11 @@ export function flyTo(from: Element | null, target: Element | null, opts: { dura
   const z = (target as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
   ghost.removeAttribute('data-testid');
   // cards size their drawing from --w, which the copy no longer inherits out on the page
-  const w = getComputedStyle(target).getPropertyValue('--w');
-  if (w) ghost.style.setProperty('--w', w);
+  // (and a size counted from the table on the TV means nothing out there: the real one instead)
+  for (const k of ['--w', '--mw', '--s']) {
+    const w = getComputedStyle(target).getPropertyValue(k);
+    if (w) ghost.style.setProperty(k, /cq/.test(w) ? `${(target as HTMLElement).offsetWidth}px` : w);
+  }
   Object.assign(ghost.style, {
     position: 'fixed',
     zoom: `${z}`,

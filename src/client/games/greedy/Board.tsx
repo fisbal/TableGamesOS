@@ -9,6 +9,7 @@ import { Avatar } from '../../ui/Avatar';
 import { tierOf } from '../../../shared/dice';
 import { boxOf, burst, rays, wave } from '../finalo/fx';
 import { Die, TIER_SPARKS, TierDie, useDicePictures } from '../../ui/Die';
+import { TvTable, useTv } from '../../tv/table';
 
 const fmt = (n: number, lang: string) => n.toLocaleString(lang === 'fr' ? 'fr-CA' : 'en-CA');
 
@@ -117,7 +118,7 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
     const root = rootRef.current;
     if (!e || !root) return;
     const tray = root.querySelector('[data-testid=tray]');
-    if (e.kind === 'bank') flyLabel(`+${fmt(e.points, lang)}`, tray, root.querySelector(`[data-score-row="${e.playerId}"] .score-pts`));
+    if (e.kind === 'bank') flyLabel(`+${fmt(e.points, lang)}`, tray, root.querySelector(`:is([data-score-row="${e.playerId}"], [data-seat="${e.playerId}"]) .score-pts`));
     if (e.kind === 'bust' && e.lost > 0) flyLabel(`−${fmt(e.lost, lang)}`, root.querySelector('.turn-score'), tray, 'fly-label bad');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap.rev]);
@@ -154,42 +155,8 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
   const canRoll = myTurn && (v.phase === 'start' || v.phase === 'kept' || (v.phase === 'choose' && selPts > 0 && remaining > 0)) && !(v.phase === 'kept' && v.diceLeft === 0);
   const canBank = myTurn && v.phase !== 'start' && (v.phase === 'kept' || selPts > 0) && !needEntry;
 
-  return (
-    <div className="greedy" ref={rootRef}>
-      <aside className="scores" data-testid="scores">
-        <div className="scores-head">
-          <span>{t('greedy.target', { n: fmt(v.rules.target, lang) })}</span>
-          {v.finalFrom !== null && <span className="tag tag-gold">{t('greedy.finalBadge')}</span>}
-        </div>
-        <ol className="score-list">
-          {v.players.map((p) => {
-            const active = p.id === v.turnPlayer && !v.winner;
-            const pct = Math.min(100, (p.score / v.rules.target) * 100);
-            return (
-              <li key={p.id} data-score-row={p.id} className={'score-row' + (active ? ' is-active' : '') + (p.score === leader && leader > 0 ? ' is-leader' : '')}>
-                <Avatar name={playerName(p.id)} color={playerColor(p.id)} size={30} />
-                <div className="score-main">
-                  <div className="score-line">
-                    <span className="score-name">
-                      {playerName(p.id)}
-                      <TierDie tier={tier(p.id)} label={t('dice.' + tier(p.id))} />
-                      {p.id === snap.you && <span className="tag">{t('room.you')}</span>}
-                    </span>
-                    <Num className="score-pts" value={p.score} lang={lang} />
-                  </div>
-                  <div className="score-bar">
-                    <span style={{ width: `${pct}%` }} />
-                    {active && v.turnScore > 0 && <span className="score-bar-turn" style={{ left: `${pct}%`, width: `${Math.min(100 - pct, (v.turnScore / v.rules.target) * 100)}%` }} />}
-                  </div>
-                  {!p.onBoard && <span className="score-note">{t('greedy.notOnBoard', { n: fmt(v.rules.entry, lang) })}</span>}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-        <Guide variant={v.rules.variant} />
-      </aside>
-
+  const tv = useTv();
+  const table = (
       <section className="dice-table">
         <div className={'turn-banner' + (myTurn ? ' is-mine' : '')} data-testid="turn-banner" key={v.turnPlayer}>
           {v.winner ? '' : myTurn ? t('greedy.yourTurn') : t('greedy.theirTurn', { name: playerName(v.turnPlayer) })}
@@ -261,6 +228,73 @@ export function GreedyBoard({ snap, send, playerName, playerColor }: BoardProps)
         )}
         {myTurn && needEntry && v.phase !== 'start' && <p className="hint">{t('greedy.notOnBoard', { n: fmt(v.rules.entry, lang) })}</p>}
       </section>
+  );
+  if (tv)
+    return (
+      <div className="greedy" ref={rootRef}>
+        <TvTable
+          players={v.players.map((p) => {
+            const active = p.id === v.turnPlayer && !v.winner;
+            const pct = Math.min(100, (p.score / v.rules.target) * 100);
+            return {
+              id: p.id,
+              name: playerName(p.id),
+              color: playerColor(p.id),
+              active,
+              beside: <TierDie tier={tier(p.id)} label={t('dice.' + tier(p.id))} />,
+              big: <Num className="score-pts" value={p.score} lang={lang} />,
+              under: (
+                <span className="score-bar">
+                  <span style={{ width: `${pct}%` }} />
+                  {active && v.turnScore > 0 && <span className="score-bar-turn" style={{ left: `${pct}%`, width: `${Math.min(100 - pct, (v.turnScore / v.rules.target) * 100)}%` }} />}
+                </span>
+              ),
+              flag: p.score === leader && leader > 0 && '👑',
+            };
+          })}
+        >
+          {table}
+        </TvTable>
+      </div>
+    );
+
+  return (
+    <div className="greedy" ref={rootRef}>
+      <aside className="scores" data-testid="scores">
+        <div className="scores-head">
+          <span>{t('greedy.target', { n: fmt(v.rules.target, lang) })}</span>
+          {v.finalFrom !== null && <span className="tag tag-gold">{t('greedy.finalBadge')}</span>}
+        </div>
+        <ol className="score-list">
+          {v.players.map((p) => {
+            const active = p.id === v.turnPlayer && !v.winner;
+            const pct = Math.min(100, (p.score / v.rules.target) * 100);
+            return (
+              <li key={p.id} data-score-row={p.id} className={'score-row' + (active ? ' is-active' : '') + (p.score === leader && leader > 0 ? ' is-leader' : '')}>
+                <Avatar name={playerName(p.id)} color={playerColor(p.id)} size={30} />
+                <div className="score-main">
+                  <div className="score-line">
+                    <span className="score-name">
+                      {playerName(p.id)}
+                      <TierDie tier={tier(p.id)} label={t('dice.' + tier(p.id))} />
+                      {p.id === snap.you && <span className="tag">{t('room.you')}</span>}
+                    </span>
+                    <Num className="score-pts" value={p.score} lang={lang} />
+                  </div>
+                  <div className="score-bar">
+                    <span style={{ width: `${pct}%` }} />
+                    {active && v.turnScore > 0 && <span className="score-bar-turn" style={{ left: `${pct}%`, width: `${Math.min(100 - pct, (v.turnScore / v.rules.target) * 100)}%` }} />}
+                  </div>
+                  {!p.onBoard && <span className="score-note">{t('greedy.notOnBoard', { n: fmt(v.rules.entry, lang) })}</span>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <Guide variant={v.rules.variant} />
+      </aside>
+
+      {table}
     </div>
   );
 }

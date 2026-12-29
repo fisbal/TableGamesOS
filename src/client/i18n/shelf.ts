@@ -30,7 +30,7 @@ export const shelfStrings = {
     'shelf.take': 'Jouer à {game}',
     'shelf.max': '{n} joueurs au plus',
     'shelf.done': 'Terminé',
-    'shelf.tv': 'Touche sur ton téléphone le jeu qui te tente. {name} décide.',
+    'shelf.tv': 'Touchez sur votre téléphone le jeu qui vous tente. {name} décide.',
     'err.tooMany': 'Vous êtes trop nombreux pour ce jeu.',
   },
 };

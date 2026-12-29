@@ -6,7 +6,7 @@ import { FOUR, PRISM, TWO, cardOf, colourOf, isPrism, kindOf } from '../../../ga
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
 import { flyLabel, flyTo } from '../../ui/fly';
-import { TvTable, useTv } from '../../tv/table';
+import { MiniCard, TvTable, useTv, useTvClose } from '../../tv/table';
 import { FCard, Mark } from './Card';
 import { GOLD, boxOf, burst, fountain, jolt, paint, rays, shake, sign, slam, wave } from './fx';
 import '../../finalo.css';
@@ -123,6 +123,7 @@ export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: B
     reading.current = false;
     setSummary(null);
   };
+  useTvClose(summary, closeSummary);
 
   /* ---------- show every move: where it comes from, where it goes, what it does ---------- */
   const seen = useRef({ seq: v.seq, hand: v.hand });
@@ -343,7 +344,7 @@ export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: B
             active: v.turn === p.id && !over,
             hot: p.cards === 1,
             beat: p.cards,
-            big: <><i className="fo-mini" aria-hidden /> {p.cards}</>,
+            big: <><MiniCard /> {p.cards}</>,
             small: v.goal > 0 && t('finalo.points', { n: p.score }),
             flag: p.called && t('finalo.call'),
           }))}

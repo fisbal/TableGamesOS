@@ -1,0 +1,127 @@
+/* What each game puts in the middle of the TV's table (table.tsx). Sizes are parts of the height there is (cqh). */
+.tvt-middle > * { min-width: 0; min-height: 0; }
+.tvt .turn-banner { font-size: 5cqh; line-height: 1.1; margin: 0; }
+
+/* ---------- Surpass ---------- */
+.tvt .sp-score { font: inherit; color: inherit; }
+.sp-tv { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5cqh; --cw: 25cqh; }
+.tvt:not([data-top="0"]) .sp-tv { --cw: 20cqh; gap: 1.5cqh; }
+.sp-tv .sp-info { margin: 0; gap: 1.6cqh; justify-content: center; }
+.sp-tv .sp-chip { font-size: 3.4cqh; padding: .8cqh 2.4cqh; }
+.sp-tv .sp-called { --cw: 14cqh; }
+.sp-tv .sp-table { flex: 1; width: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 2cqh; }
+.sp-tv .sp-pile { min-height: 48cqh; width: 100%; box-sizing: border-box; }
+.tvt:not([data-top="0"]) .sp-tv .sp-pile { min-height: 40cqh; }
+.sp-tv .sp-pile-by { font-size: 4cqh; }
+.sp-tv .sp-pile-empty { font-size: 4cqh; }
+.tvt .sp-badges { font-size: 3.2cqh; }
+.tvt .sp-badge { width: 5cqh; height: 5cqh; font-size: 3cqh; }
+.tvt-under:not(:has(*:not(.sp-badges))) { min-height: 0; }
+
+/* ---------- Cascade ---------- */
+.tvt .centre { justify-content: center; gap: 4cqh; padding: 0; --cw: 19cqh; }
+.tvt .centre .hint { display: none; }
+.tvt .ladders { gap: 2.4cqh; padding: 5cqh 3cqh 4cqh; border-radius: 4cqh; align-items: flex-start; }
+.tvt .ladders .card-md { --w: var(--cw); }
+.tvt .pile { gap: 1.6cqh; }
+.tvt .pile.draw { margin-right: 2cqh; }
+.tvt .pile-label { font-size: 3.2cqh; letter-spacing: .02em; }
+.tvt .lbl-long { display: none; }
+.tvt .ladder-as { font-size: 3cqh; }
+.tvt .next-n { font-size: 4cqh; }
+.tvt .opp-stock { display: block; --cw: 13cqh; }
+.tvt[data-side="3"] .opp-stock { --cw: 10cqh; }
+.tvt .opp-stock .badge { font-size: 3.6cqh; min-width: 6cqh; height: 6cqh; line-height: 6cqh; padding: 0 1cqh; box-sizing: border-box; border-radius: 3cqh; right: -2cqh; top: -2.4cqh; }
+.cascade .tvt-under { --cw: 11cqh; }
+
+/* ---------- Jokero ---------- */
+.jk-tv { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2cqh; padding-block: 1cqh 1.5cqh; }
+.jk-tv .jk-melds { flex: 1; width: 100%; box-sizing: border-box; min-height: 0; max-height: none; overflow: hidden; --mw: 6cqh; gap: 2cqh 4cqh; padding: 2cqh; }
+.jk-tv .jk-melds p { font-size: 3.6cqh; }
+.jk-tv .jk-owner h3 { font-size: 3.2cqh; }
+.jk-tv .jk-pile { --w: 17cqh; padding: 0; flex-direction: row; gap: 2cqh; }
+.jk-tv .jk-piles { gap: 6cqh; }
+.jk-tv .jk-pile small { font-size: 3.2cqh; }
+.tvt .jk-steps { display: flex; gap: .7cqh; }
+.tvt .jk-steps i { width: 2.2cqh; height: 2.2cqh; }
+.tvt-seat.is-active .jk-steps i { box-shadow: inset 0 0 0 .4cqh rgba(40,28,4,.6); }
+.tvt-seat.is-active .jk-steps i.is-on { background: #1a1405; }
+
+/* ---------- Greedy ---------- */
+.tvt .dice-table { justify-content: center; gap: 2.5cqh; }
+.tvt .turn-score { gap: 2cqh; }
+.tvt .turn-score-label { font-size: 3cqh; }
+.tvt .turn-score-val { font-size: 9cqh; line-height: 1; }
+/* five or six dice in two rows of three: twice as large as in one line */
+.tvt { --d: 16cqh; }
+.tvt:not([data-top="0"]) { --d: 12.5cqh; }
+.tvt .tray { max-width: none; box-sizing: border-box; min-height: calc(var(--d) * 2 + 16cqh); padding: 5cqh 3cqh; gap: 5cqh 6cqh; border-radius: 5cqh; }
+.tvt .tray:has(> :is(.die, .die-ghost):nth-child(5)) { padding-inline: calc((100% - var(--d) * 3 - 14cqh) / 2); }
+.tvt .tray:has(> :is(.die, .die-ghost):nth-child(7)) { padding-inline: calc((100% - var(--d) * 4 - 20cqh) / 2); }
+.tvt .die-lg { --s: var(--d); }
+.tvt .die-ghost { width: var(--d); height: var(--d); }
+.tvt .dice-flash { font-size: 4.4cqh; padding: 1.6cqh 4cqh; }
+.tvt .kept .zone-label { font-size: 2.8cqh; }
+.tvt .kept-row { gap: 1.2cqh; flex-wrap: nowrap; }
+.tvt .die-sm { --s: 6cqh; }
+.tvt .kept-group { gap: 1.2cqh; padding: .9cqh 1.2cqh; }
+.tvt .kept-pts { font-size: 3cqh; margin: 0; }
+.tvt .tier-die .die { --s: 7cqh; }
+.tvt .score-bar { display: block; width: 100%; height: 1.4cqh; margin: .4cqh 0 .3cqh; }
+.tvt .score-pts { font-size: inherit; }
+
+/* ---------- Trento ---------- */
+.tvt .tr-arena { gap: 2cqh; justify-content: center; }
+.tvt .tr-status { font-size: 4.6cqh; }
+.tvt .tr-round { font-size: 3cqh; padding: .6cqh 2.4cqh; }
+.tvt .tr-tray { width: 100%; box-sizing: border-box; min-height: calc(var(--d) * 2 + 15cqh); padding: 5cqh 2cqh; border-radius: 6cqh; }
+.tvt .tr-tray::before { inset: 2cqh; border-radius: 4cqh; }
+.tvt .tr-dice { gap: 4.5cqh 6cqh; }
+.tvt .tr-dice:has(> :nth-child(5)) { max-width: calc(var(--d) * 3 + 14cqh); }
+.tvt .tr-dice:has(> :nth-child(7)) { max-width: calc(var(--d) * 4 + 20cqh); }
+.tvt .tr-tray :is(.tr-die, .tr-ghost) { --s: var(--d); width: var(--s); height: var(--s); }
+.tvt .tr-kept { --s: 7.5cqh; gap: 2.4cqh; min-height: 8cqh; }
+.tvt .tr-gauge { width: 92%; }
+.tvt .tr-bar { height: 3.6cqh; margin-top: 4.4cqh; }
+.tvt .tr-bar-goal b { font-size: 3.4cqh; top: -4.4cqh; }
+.tvt .tr-sum { min-height: 8cqh; margin: 0; font-size: 3.6cqh; gap: 2cqh; }
+.tvt .tr-sum strong { font-size: 7cqh; }
+.tvt .tr-near { font-size: 3.4cqh; }
+.tvt .tr-warline { min-height: 10cqh; font-size: 3.8cqh; }
+.tvt .tr-warline b { font-size: 4.6cqh; }
+.tvt .tr-say { font-size: 4.4cqh; padding: 1.8cqh 4cqh; border-radius: 3cqh; bottom: -4cqh; }
+.tr-tv .tvt-beside { --sh: 16cqh; }
+.tvt[data-side="3"] .tr-tv .tvt-beside { --sh: 13cqh; }
+.tr-tv .tier-die { position: absolute; right: -1cqh; top: -3.4cqh; }
+.tr-tv .tr-hand { top: auto; bottom: -2.6cqh; gap: .4cqh; }
+.tr-tv .tr-block { --b: 5.4cqh; }
+.tr-tv .tr-block b { font-size: 2.6cqh; line-height: 3.2cqh; min-width: 3.2cqh; height: 3.2cqh; border-radius: 2cqh; right: -1.2cqh; bottom: -1.2cqh; }
+.tr-tv.is-out .tr-shield { filter: grayscale(1); }
+.tr-tv.is-target .tvt-face i, .tr-tv.is-foe .tvt-face i { box-shadow: 0 0 0 .9cqh #ff7a45, 0 0 4cqh rgba(255,90,40,.7); }
+.tr-tv.is-foe .tvt-plate { background: #7a1c0c; color: #fff; }
+.tr-tv.is-missing .tr-shield svg { filter: saturate(.35) brightness(.75); }
+.tr-tv.is-safe .tr-shield::before { content: ''; position: absolute; inset: -9% -16%; z-index: 1; border-radius: 50%; background: radial-gradient(circle at 34% 24%, rgba(255,255,255,.65), transparent 26%), radial-gradient(closest-side, transparent 62%, rgba(255,215,90,.5) 92%, rgba(255,243,196,.95) 97%, transparent); }
+
+.tvt .is-top .opp-stock { --cw: 9.4cqh; }
+.tvt .is-top .opp-stock .badge { top: -1cqh; }
+.cascade .tvt .is-top .tvt-under { --cw: 8.6cqh; }
+.tvt .is-top .tr-tv .tvt-beside, .tvt .is-top .tr-tv.tvt-seat .tvt-beside { --sh: 12cqh; }
+.tvt .is-top .tr-tv .tier-die { top: -1.4cqh; }
+.jk-tv .jk-melds:has(.jk-owner:nth-child(3)) { --mw: 4.4cqh; gap: 1.6cqh 3cqh; }
+.tvt:not([data-top="0"]) .jk-pile { --w: 13cqh; }
+.tvt:not([data-top="0"]) .jk-tv { gap: 1.2cqh; }
+
+/* ---------- ten players: the strip along the top ---------- */
+.tvt[data-top="4"] .is-top .opp-stock { --cw: 7.6cqh; }
+.tvt[data-top="4"] .is-top .opp-stock .badge { font-size: 3cqh; height: 4.6cqh; line-height: 4.6cqh; min-width: 4.6cqh; top: -.6cqh; right: -2.6cqh; }
+.tvt[data-top="4"] .is-top .tvt-beside { margin-bottom: 2.6cqh; }
+.cascade .tvt[data-top="4"] .is-top .tvt-under { --cw: 8cqh; }
+.tvt[data-top="4"] .is-top .tr-tv .tvt-beside, .tvt[data-top="4"] .is-top .tr-tv.tvt-seat .tvt-beside { --sh: 10cqh; }
+.tvt[data-top="4"] .is-top .tier-die .die { --s: 5cqh; }
+.tvt[data-top="4"] .is-top .tr-tv .tier-die { top: -1cqh; right: -3cqh; }
+.tvt[data-top="4"] .is-top .sp-badge { width: 3.6cqh; height: 3.6cqh; font-size: 2.4cqh; }
+.tvt[data-top="4"] .is-top .score-bar { height: .9cqh; }
+.tvt:not([data-top="0"]) .kept .zone-label { display: none; }
+.tvt:not([data-top="0"]) .turn-score-val { font-size: 6.5cqh; }
+.tvt:not([data-top="0"]) .dice-table { gap: 1.8cqh; }
+.tvt:not([data-top="0"]) .tr-arena { gap: 1.2cqh; }

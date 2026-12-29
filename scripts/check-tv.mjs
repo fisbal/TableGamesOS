@@ -79,6 +79,17 @@ for (const game of (process.env.GAMES || (app ? 'finalo' : ALL.join())).split(',
     const f = tv.frames().find((x) => /tvframe/.test(x.url()));
     const bad = await f.evaluate(() => {
       const m = document.querySelector('.tv-main'), out = [];
+      if (m?.querySelector('.tvt')) {
+        // the round table (tv/table.tsx): dice and labels in the air may leave the picture, faces and what lies on the table may not
+        const r = m.getBoundingClientRect(), mid = m.querySelector('.tvt-middle').getBoundingClientRect();
+        const cut = (e, q = e.getBoundingClientRect()) => q.width && (q.left < r.left - 3 || q.right > r.right + 3 || q.top < r.top - 3 || q.bottom > r.bottom + 3);
+        for (const e of m.querySelectorAll('.tvt-face, .tvt-plate, .tvt-beside, .tvt-middle > *, .tvt-middle > * > *')) if (cut(e)) out.push(`${e.className} is cut`);
+        for (const e of m.querySelectorAll('.tvt-plate, .tvt-beside')) {
+          const q = e.getBoundingClientRect();
+          if (q.right > mid.left + 8 && q.left < mid.right - 8 && q.bottom > mid.top + 8) out.push(`${e.className} lies over the middle`);
+        }
+        return [...new Set(out)];
+      }
       if (m && m.scrollHeight > m.clientHeight + 3) out.push(`table ${m.scrollHeight - m.clientHeight}px too tall`);
       if (m && m.scrollWidth > m.clientWidth + 3) out.push(`table ${m.scrollWidth - m.clientWidth}px too wide`);
       return out;

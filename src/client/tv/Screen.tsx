@@ -19,11 +19,6 @@ import { ShelfGrid } from '../ui/Shelf';
 import { OnTv } from './table';
 import './tv.css';
 
-/** Tables of cards and dice are enlarged as far as they fit (the others already fill the screen). Needs the `zoom` of browsers since
- *  2024, which measures and draws in the same pixels; older ones keep the plain size. */
-const ENLARGED = new Set(['surpass', 'jokero', 'trento', 'greedy', 'cascade']);
-const MOST = 1.8;
-const canZoom = 'currentCSSZoom' in Element.prototype;
 
 const bare = (s: string) => s.replace(/^🤖\s*/, '');
 
@@ -108,26 +103,16 @@ export function TvScreen({ table }: { table: string }) {
   useEffect(() => {
     if (!screen) return;
     window.parent.postMessage({ tv: 'fresh', min: screen.startsWith('game:loto') ? 1100 : 0 }, location.origin);
-    let over = 0, zoom = 1, was = Infinity;
+    let over = 0, was = Infinity;
     const tooBig = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 3 || el.scrollWidth > el.clientWidth + 3;
-    /** the largest size, not above `from`, at which nothing is cut */
-    const enlarge = (el: HTMLElement, from: number) => {
-      for (zoom = from; ; zoom = Math.max(1, zoom - 0.05)) {
-        el.style.setProperty('--tv-zoom', zoom.toFixed(2));
-        if (zoom === 1 || !tooBig(el)) return;
-      }
-    };
-    const grows = canZoom && ENLARGED.has(screen.slice(5).replace(/\d+$/, ''));
-    main.current?.style.removeProperty('--tv-zoom');
-    if (grows && main.current) enlarge(main.current, MOST);
     const id = setInterval(() => {
       const el = main.current;
-      if (!el) return;
+      // the round table (table.tsx) always fits
+      if (!el || el.querySelector('.tvt')) return;
       // twice in a row: a card in the air is not a table that is too big
       over = tooBig(el) ? over + 1 : 0;
       if (over < 2) return;
       over = 0;
-      if (zoom > 1) return enlarge(el, zoom);
       // a table that grows with the room it gets would become smaller and smaller on the screen, and never fit
       const by = Math.max(el.scrollHeight / el.clientHeight, el.scrollWidth / el.clientWidth);
       if (by > was - 0.005 && by < 1.12) return;

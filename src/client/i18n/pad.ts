@@ -20,9 +20,9 @@ export const padStrings = {
   fr: {
     'pad.on': 'Jouer avec la manette',
     'pad.off': 'Voir toute la table ici',
-    'pad.look': 'Regarde la télé',
+    'pad.look': 'Regardez la télé',
     'pad.wait': '{name} joue',
-    'pad.turn': 'À toi de jouer',
+    'pad.turn': 'À vous de jouer',
     'pad.menu': 'Menu',
     'pad.chat': 'Chat',
     'pad.close': 'Retour au jeu',

@@ -7,6 +7,7 @@ import { Avatar } from '../../ui/Avatar';
 import { flyLabel, flyTo } from '../../ui/fly';
 import { CardFace, Suit } from '../solo/PlayingCard';
 import '../../jokero.css';
+import { MiniCard, TvTable, useTv, useTvClose } from '../../tv/table';
 
 /* ------------------------------------------------------------- card art */
 
@@ -108,6 +109,7 @@ export function JokeroBoard({ snap, send, playerName, playerColor }: BoardProps)
   const [tip, setTip] = useState<{ text: string; zone?: 'stock' | 'pile' } | null>(null);
   const [by, setBy] = useState<'rank' | 'suit'>(() => (mission?.parts.some((p) => p.k === 'suit' || p.k === 'line') ? 'suit' : 'rank'));
   const [summary, setSummary] = useState<MView['lastRound']>(null);
+  useTvClose(summary, () => setSummary(null));
   const [coach, setCoach] = useState(() => {
     try {
       return localStorage.getItem(COACH) ? -1 : 0;
@@ -260,35 +262,13 @@ export function JokeroBoard({ snap, send, playerName, playerColor }: BoardProps)
     else if (me?.laid) feedback = targets.size ? t('jokero.tapMeld') : isSet ? '' : sel.length === 1 ? t('jokero.selNoFit') : t('jokero.selMany');
   }
 
-  return (
-    <div className="jk" ref={rootRef}>
-      {/* ---------- other players ---------- */}
-      <div className={'jk-seats' + (others.length > 4 ? ' is-many' : '')} ref={seatsRef} data-count={others.length}>
-        {others.map((p) => (
-          <div key={p.id} className={'jk-seat' + (v.turn === p.id ? ' is-active' : '') + (p.laid ? ' is-laid' : '') + (p.gone ? ' is-gone' : '')} data-seat={p.id}>
-            <Avatar name={playerName(p.id)} color={playerColor(p.id)} size={30} />
-            <div className="jk-seat-body">
-              <span className="jk-seat-top">
-                <span className="jk-name">{playerName(p.id)}</span>
-                <span className="jk-count" title={t('jokero.cards', { n: String(p.cards) })}>
-                  <i />
-                  {p.cards}
-                </span>
-              </span>
-              <span className="jk-seat-top">
-                <Steps n={p.done.length} />
-                {p.laid && <span className="jk-ok">✓</span>}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-
+  const tv = useTv();
+  const banner = (
       <div key={status} className={'turn-banner jk-status' + (myTurn ? ' is-mine' : '')} data-testid="jstatus">
         {status}
       </div>
-
-      {/* ---------- the table ---------- */}
+  );
+  const table = (
       <div className={'jk-melds' + (v.melds.length ? '' : ' is-empty')} ref={meldsRef} data-testid="melds">
         {!v.melds.length && <p>{t('jokero.empty')}</p>}
         {owners.map((o) => (
@@ -315,8 +295,8 @@ export function JokeroBoard({ snap, send, playerName, playerColor }: BoardProps)
           </section>
         ))}
       </div>
-
-      {/* ---------- piles and mission ---------- */}
+  );
+  const piles = (
       <div className={'jk-mid' + (me?.laid ? ' is-laid' : '')}>
         <div className="jk-piles">
           <button type="button" className={'jk-pile' + (drawing ? ' is-hot' : '') + (tip?.zone === 'stock' ? ' is-tip' : '')} disabled={!drawing} onClick={() => act({ t: 'draw', from: 'stock' })} data-testid="stock">
@@ -383,6 +363,60 @@ export function JokeroBoard({ snap, send, playerName, playerColor }: BoardProps)
           </div>
         )}
       </div>
+  );
+
+  return (
+    <div className="jk" ref={rootRef}>
+      {tv ? (
+        <TvTable
+          players={v.players.map((p) => ({
+            id: p.id,
+            name: playerName(p.id),
+            color: playerColor(p.id),
+            active: v.turn === p.id && !over,
+            hot: p.cards <= 2,
+            away: p.gone,
+            beat: p.cards,
+            big: <><MiniCard /> {p.cards}</>,
+            under: <Steps n={p.done.length} />,
+            flag: p.laid && '✓',
+          }))}
+        >
+          <div className="jk-tv">
+            {banner}
+            {table}
+            {piles}
+          </div>
+        </TvTable>
+      ) : (
+        <>
+      {/* ---------- other players ---------- */}
+      <div className={'jk-seats' + (others.length > 4 ? ' is-many' : '')} ref={seatsRef} data-count={others.length}>
+        {others.map((p) => (
+          <div key={p.id} className={'jk-seat' + (v.turn === p.id ? ' is-active' : '') + (p.laid ? ' is-laid' : '') + (p.gone ? ' is-gone' : '')} data-seat={p.id}>
+            <Avatar name={playerName(p.id)} color={playerColor(p.id)} size={30} />
+            <div className="jk-seat-body">
+              <span className="jk-seat-top">
+                <span className="jk-name">{playerName(p.id)}</span>
+                <span className="jk-count" title={t('jokero.cards', { n: String(p.cards) })}>
+                  <i />
+                  {p.cards}
+                </span>
+              </span>
+              <span className="jk-seat-top">
+                <Steps n={p.done.length} />
+                {p.laid && <span className="jk-ok">✓</span>}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+          {banner}
+          {table}
+          {piles}
+        </>
+      )}
 
       {/* ---------- me ---------- */}
       {me && (
