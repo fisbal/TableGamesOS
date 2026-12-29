@@ -100,9 +100,11 @@ try {
   adb('shell', `input tap ${W / 2} ${Math.round(H * 0.93)}; input tap ${W / 2} ${Math.round(H * 0.93)}`);
   await wait(1200);
   await fills('two quick taps');
+  adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
   adb('shell', 'settings', 'put', 'system', 'user_rotation', '1');
   lying = true;
   await wait(5000);
+  console.log(adb('shell', 'dumpsys', 'window').split('\n').filter((l) => /mCurrentAppOrientation|mUserRotation|mLastOrientation|mRotation=/.test(l)).join(' ').slice(0, 600));
   await fills('sideways');
   adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
   lying = false;
@@ -110,9 +112,13 @@ try {
   await fills('upright again');
   await page(`document.activeElement?.blur()`);
   for (const k of number) await tap(`[data-testid=key-${k}]`);
-  const at = await until('the table or the choice of a game', () => page(`document.querySelector('[data-testid=remote-lobby],[data-testid=start],[data-testid^=shelf]')?.dataset.testid`));
-  console.log('at', at);
-  await tv.locator('iframe').waitFor();
+  await until('the TV in the list', () => has('[data-testid=remote-go-' + number + ']'));
+  await wait(1500);
+  await fills('my TVs');
+  await tap('[data-testid=remote-go-' + number + ']');
+  await until('the console with a table', () => has('[data-testid=pad]'));
+  await tv.frameLocator('iframe').locator('[data-testid=tv-lobby]').waitFor();
+  ok(true, 'the TV shows the choice of games');
   await wait(5000);
   await fills('table for the TV');
   await tv.screenshot({ path: `${OUT}/${String(shots++).padStart(2, '0')}-the-tv.png` });
