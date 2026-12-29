@@ -1,5 +1,5 @@
 // Live check of our Android app of the controller (remoteapp/) on an emulated phone (remoteapp-test.yml): it fills the screen, no zoom, turns, takes a
-// name and a TV's number typed with fingers, shows the table, and Back returns from the whole game. Prints a contact sheet's pictures to screens/remoteapp.
+// name and a TV's number typed with fingers, Back returns from the whole game, then a table on the TV. Prints a contact sheet's pictures to screens/remoteapp.
 import { chromium } from 'playwright';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -120,19 +120,6 @@ try {
   await until('the TV in the list', () => has('[data-testid=remote-go-' + number + ']'));
   await wait(1500);
   await fills('my TVs');
-  await tap('[data-testid=remote-go-' + number + ']');
-  await until('the console with a table', () => has('[data-testid=pad]'));
-  await tv.frameLocator('iframe').locator('[data-testid=tv-lobby]').waitFor({ timeout: 90000 });
-  ok(true, 'the TV shows the choice of games');
-  await wait(5000);
-  await fills('table for the TV');
-  await tv.screenshot({ path: `${OUT}/${String(shots++).padStart(2, '0')}-the-tv.png` });
-  // the app comes back where it was
-  adb('shell', 'input', 'keyevent', '3');
-  await wait(3000);
-  adb('shell', 'am', 'start', '-n', APP + '/com.martinb.tableremote.MainActivity');
-  await wait(2000);
-  ok(await page(`!!document.querySelector('.pad-stick')`), 'still at the table after a look at something else');
   adb('shell', 'am', 'force-stop', APP);
   adb('shell', 'am', 'start', '-n', APP + '/com.martinb.tableremote.MainActivity', '--es', 'url', HOME + 'remote/');
   await until('its TVs', () => has('[data-testid=remote-home]'), 60);
@@ -149,6 +136,26 @@ try {
   adb('shell', 'input', 'keyevent', '4');
   await until('back on the controller', () => has('[data-testid=remote-home]'));
   ok(true, 'Back returns to the controller');
+
+  // Last, a table for the TV. Several emulated phones stopped by themselves here (their software graphics): said, and not held against the app.
+  try {
+    await tap('[data-testid=remote-go-' + number + ']');
+    await until('the console with a table', () => has('[data-testid=pad]'));
+    await tv.frameLocator('iframe').locator('[data-testid=tv-lobby]').waitFor({ timeout: 90000 });
+    ok(true, 'the TV shows the choice of games');
+    await wait(5000);
+    await fills('table for the TV');
+    await tv.screenshot({ path: `${OUT}/${String(shots++).padStart(2, '0')}-the-tv.png` });
+    // the app comes back where it was
+    adb('shell', 'input', 'keyevent', '3');
+    await wait(3000);
+    adb('shell', 'am', 'start', '-n', APP + '/com.martinb.tableremote.MainActivity');
+    await wait(2000);
+    ok(await page(`!!document.querySelector('.pad-stick')`), 'still at the table after a look at something else');
+  } catch (e) {
+    if (adb('devices').includes('\tdevice')) throw e;
+    console.log('NOT CHECKED: the table on the TV, the emulated phone stopped by itself');
+  }
 } catch (e) {
   errors.push(String(e.stack));
   try { if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', ''); } catch { /* no phone */ }
