@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { ClientMsg, RoomSnapshot } from '../../../shared/types';
 import { GAMES } from '../../../games/registry';
 import { useI18n } from '../../i18n';
+import { useTv } from '../../tv/on';
+import { usePoint } from '../../pad/point';
 import { LevelBars, LevelPicker } from '../../ui/Level';
 import { clockOf, mmss, record, saveResult, useClock, type SoloInfo } from './records';
 
@@ -45,6 +47,8 @@ export function SoloFrame({
   tools,
   facts,
   message,
+  tell,
+  main = 'hint',
   children,
 }: {
   snap: RoomSnapshot;
@@ -53,6 +57,10 @@ export function SoloFrame({
   /** 'extra' facts are left out on narrow screens */
   facts: [string, ReactNode, 'extra'?][];
   message?: ReactNode;
+  /** what the TV must know of what is going on in this hand (a card picked up): it comes with the gamepad's news, see `useTold` */
+  tell?: string;
+  /** the tool that the gamepad's green button presses */
+  main?: string;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -62,6 +70,7 @@ export function SoloFrame({
   const act = (a: string) => send({ t: 'action', action: { t: a } });
   const canUndo = !!(snap.view as { canUndo?: boolean }).canUndo;
   const live = snap.status === 'playing';
+  const tv = useTv();
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -83,12 +92,14 @@ export function SoloFrame({
     ...tools,
   ];
   return (
-    <div className={'solo solo-' + snap.gameId}>
+    <div className={'solo solo-' + snap.gameId} data-pad-tell={tell}>
       <div className="solo-facts">
-        <span className="solo-fact">
-          <small>{t('solo.time')}</small>
-          <b className="mono-n">{mmss(ms)}</b>
-        </span>
+        {!tv && (
+          <span className="solo-fact">
+            <small>{t('solo.time')}</small>
+            <b className="mono-n">{mmss(ms)}</b>
+          </span>
+        )}
         <button className={'solo-level lv-' + v.level} onClick={() => setSheet(true)} title={t('level.title')} data-testid="solo-level">
           <LevelBars value={v.level} />
           {t('level.' + v.level)}
@@ -104,9 +115,9 @@ export function SoloFrame({
       <div className="solo-msg" role="status">
         {message}
       </div>
-      <div className="solo-tools">
+      <div className="solo-tools" data-pad-stay>
         {all.map((x) => (
-          <button key={x.id} className={'stool' + (x.on ? ' is-on' : '') + (x.glow ? ' is-glow' : '')} onClick={x.onClick} disabled={x.disabled} data-testid={'tool-' + x.id} aria-pressed={x.on}>
+          <button key={x.id} className={'stool' + (x.on ? ' is-on' : '') + (x.glow ? ' is-glow' : '')} onClick={x.onClick} disabled={x.disabled} data-testid={'tool-' + x.id} data-pad-name={x.label} data-pad-main={x.id === main || undefined} aria-pressed={x.on}>
             <Icon name={x.icon ?? x.id} />
             <span>{x.label}</span>
             {x.badge !== undefined && <i className="stool-badge">{x.badge}</i>}
@@ -177,7 +188,7 @@ function NewSheet({ snap, send, onClose }: { snap: RoomSnapshot; send(m: ClientM
 }
 
 /** End of a one-player game: this game's numbers next to the player's own records. */
-export function SoloEnd({ snap, live, send, onPeek }: { snap: RoomSnapshot; live: boolean; send(m: ClientMsg): void; onPeek(): void }) {
+export function SoloEnd({ snap, live, send, onPeek, onAnother }: { snap: RoomSnapshot; live: boolean; send(m: ClientMsg): void; onPeek(): void; onAnother?(): void }) {
   const { t, lang } = useI18n();
   const v = snap.view as SoloView;
   const [{ rec, fell, ms }] = useState(() => {
@@ -233,6 +244,11 @@ export function SoloEnd({ snap, live, send, onPeek }: { snap: RoomSnapshot; live
         <button className="btn btn-gold btn-big" onClick={() => send({ t: 'newDeal' })} data-testid="again">
           {t('solo.start')}
         </button>
+        {onAnother && (
+          <button className="btn btn-ghost" onClick={onAnother} data-testid="end-another">
+            {t('room.another')}
+          </button>
+        )}
         <button className="btn btn-ghost btn-small" onClick={onPeek} data-testid="peek">
           {t('end.seeBoard')}
         </button>
@@ -241,6 +257,16 @@ export function SoloEnd({ snap, live, send, onPeek }: { snap: RoomSnapshot; live
     </EndStage>
   );
 }
+
+/** On the TV: what the player's own screen tells (`tell` of SoloFrame), with a mark in front that says what kind of news it is. */
+export function useTold(kind: string): string | null {
+  const tv = useTv();
+  const s = usePoint()?.tell;
+  return tv && s?.startsWith(kind) ? s.slice(kind.length) : null;
+}
+
+/** The console's screen shows the board smaller (`zoom`): how much, for fingers that drag. */
+export const scaleOf = (el: HTMLElement) => el.getBoundingClientRect().width / el.offsetWidth || 1;
 
 /** Size of an element, kept up to date. */
 export function useSize<T extends HTMLElement>() {

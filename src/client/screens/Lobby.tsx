@@ -54,7 +54,7 @@ export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnap
   const [rules, setRules] = useState(false);
   const game = GAMES[snap.gameId];
   const cg = clientGame(snap.gameId)!;
-  const max = Math.min(MAX_PLAYERS, game.maxPlayers);
+  const max = game.solo ? MAX_PLAYERS : Math.min(MAX_PLAYERS, game.maxPlayers);
   const me = snap.players.find((p) => p.id === snap.you);
   const host = snap.players.find((p) => p.isHost);
   const isHost = !!me?.isHost;

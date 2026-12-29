@@ -189,6 +189,7 @@
 .bk-4 { --a: #a8b06a; --b: #7d8742; --e: #4f5722; }
 .bk-5 { --a: #e8b83e; --b: #c18c1c; --e: #80590c; }
 .bk.is-ghost { opacity: .55; }
+:is(.is-lcd, .tv) .bk.is-ghost { opacity: .8; outline: 2px solid #4fd8ff; outline-offset: -2px; }
 .bk.is-glow { filter: brightness(1.22) saturate(1.1); box-shadow: 0 0 0 1.5px #ffe9a8, 0 0 14px rgba(255,226,140,.8), inset 0 2px 1px rgba(255,248,225,.7); z-index: 1; }
 .bk.is-new { animation: bk-new .26s cubic-bezier(.2,1.5,.4,1); }
 @keyframes bk-new { from { transform: scale(1.18); } }
@@ -212,3 +213,24 @@
   .pc, .pc-in, .mj, .bk, .bk-gone, .bk-gain, .sud-n, .stool, .pc.is-hot, .mj.is-hint { animation: none !important; transition: none !important; }
   .bk-gone, .bk-gain { display: none; }
 }
+
+/* ------------------------------------------- at a family table, with the TV and the console */
+.pc.is-held .pc-face { box-shadow: 0 0 0 3px #4fd8ff, 0 12px 22px rgba(0,0,0,.5); }
+.solo-watch { margin: 6px 12px 0; text-align: center; font-weight: 700; color: var(--gold-hi); }
+.tv .felt.is-solo { padding: 6px 26px 14px; }
+.tv .felt > .solo { margin: 0; height: 100%; gap: 6px 22px; grid-template-columns: minmax(0, 1fr) 190px; }
+.tv .solo-msg { min-height: 0; font-size: 1.1rem; }
+.tv .stool { min-height: 44px; font-size: .95rem; }
+.tv .solo-fact { padding: 5px 16px; }
+.tv .solo-fact b { font-size: 1.15rem; }
+.tv .stool.is-glow, .tv .pc.is-hot { animation: none; }
+.tv .pc { will-change: auto; }
+.is-lcd .solo { --lcd: .62; zoom: .62; height: calc((var(--h-lcd) - 12px) / .62); max-width: none; display: flex; padding: 0; gap: 6px; }
+.is-lcd .solo :is(.solo-facts, .solo-msg) { display: none; }
+.is-lcd .solo-stage { flex: 1; }
+.is-lcd .solo-tools { display: flex; gap: 8px; }
+.is-lcd .stool { flex: 1; flex-direction: row; min-width: 0; min-height: 50px; padding: 4px 6px; font-size: 1.05rem; gap: 6px; }
+.is-lcd .stool-badge { top: -4px; }
+.is-lcd .bk-cell[data-point~=at], .tv .bk-cell[data-point~=at] { outline: 0 !important; box-shadow: none !important; animation: none !important; }
+.is-lcd .sud.is-wide .sud-pad { flex: 1; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.solo-watch ~ .felt .solo-tools { display: none; }

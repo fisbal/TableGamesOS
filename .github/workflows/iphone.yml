@@ -1,0 +1,48 @@
+name: iPhone with Android
+
+# The browser of the iPhone (WebKit) and the one of Android (Chromium) at one table, with the gamepad and the TV.
+# On a Mac, because WebKit for Linux has no direct links between devices.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  together:
+    name: iPhone and Android at one table
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --outDir dist-check
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: 'false'
+      - name: Play together
+        run: |
+          npx playwright install webkit chromium
+          node scripts/peer-server.mjs &
+          npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
+          npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
+          APP_URL=http://127.0.0.1:4173/ SHOTS=screens/iphone node scripts/check-iphone.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-iphone
+          path: screens/
+          if-no-files-found: ignore
+          retention-days: 3

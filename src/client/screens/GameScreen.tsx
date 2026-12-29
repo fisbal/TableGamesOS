@@ -39,6 +39,8 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
   };
   const endReason = (snap.view as { end?: { reason?: string } } | null)?.end?.reason;
   const cg = clientGame(snap.gameId)!;
+  // a one-player game on its own, without a table; at a family table the host plays and the others look on
+  const alone = snap.code === 'SOLO';
   // Boards still need the name and colour of someone removed during this game.
   const boardSnap = useMemo(() => (snap.former?.length ? { ...snap, players: [...snap.players, ...snap.former] } : snap), [snap]);
   const byId = new Map(boardSnap.players.map((p) => [p.id, p]));
@@ -57,7 +59,7 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
     return () => clearTimeout(id);
   }, [myTurn]);
   // with the table on a TV, the phone can be a gamepad
-  const canPad = !!snap.screens && !cg.solo && snap.status === 'playing';
+  const canPad = !!snap.screens && (!cg.solo || isHost) && snap.status === 'playing';
   const pad = canPad && wantPad;
   const iWon = winners.includes(snap.you);
 
@@ -65,14 +67,14 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
     <div className={'game' + (cg.solo ? ' game-solo' : '')} data-over={snap.status === 'ended' || undefined}>
       <header className="topbar topbar-game">
         <div className="topbar-left">
-          <button className="btn btn-ghost btn-small back-btn" onClick={onLeave} data-testid="back" aria-label={cg.solo ? t('solo.back') : t('room.back')}>
+          <button className="btn btn-ghost btn-small back-btn" onClick={onLeave} data-testid="back" aria-label={alone ? t('solo.back') : t('room.back')}>
             <span className="ico">←</span>
           </button>
           <Brand small />
         </div>
         <span className="game-title">
           <span className="title-name">{t(`${snap.gameId}.name`)}</span>
-          {!cg.solo && (
+          {!alone && (
             <span className="title-code">
               &nbsp;· <span className="mono">{snap.code}</span>
             </span>
@@ -92,12 +94,13 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
           </button>
           <SoundButton />
           <LangSwitch />
-          {!cg.solo && !pad && <span className="chat-slot" id="chat-slot" />}
+          {!alone && !pad && <span className="chat-slot" id="chat-slot" />}
         </div>
       </header>
 
       {canPad && !pad && <PadButton />}
-      <main className="felt" ref={table}>
+      {cg.solo && !alone && !isHost && snap.status === 'playing' && <p className="solo-watch" data-testid="solo-watch">{t('solo.watch', { name: name(snap.activePlayers[0] ?? '') })}</p>}
+      <main className="felt" ref={table} inert={cg.solo && !alone && !isHost}>
         <cg.Board snap={boardSnap} send={send} live={live} playerName={name} playerColor={color} />
       </main>
       {pad && (
@@ -108,6 +111,7 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
           beat={snap.rev}
           waiting={snap.activePlayers.length === 1 ? name(snap.activePlayers[0]!) : ''}
           open={OPEN_GAMES.has(snap.gameId)}
+          glow={cg.solo}
           title={t(`${snap.gameId}.name`)}
           chat
           menu={
@@ -138,13 +142,13 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
         </button>
       )}
       {snap.status === 'ended' && !peek &&
-        (cg.solo ? (
-          <SoloEnd snap={snap} live={saw} send={(m) => link.send(m)} onPeek={onPeek} />
+        (cg.solo && (alone || isHost) ? (
+          <SoloEnd snap={snap} live={saw} send={(m) => link.send(m)} onPeek={onPeek} onAnother={alone ? undefined : onAnother} />
         ) : (
           <EndStage live={saw} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: snap.you, entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
             <div className="modal end" role="dialog" aria-modal data-testid="end">
               {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
-              <h2 className="end-title">{winners.length === 0 ? t('end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map(name).join(', ') })}</h2>
+              <h2 className="end-title">{winners.length === 0 ? t(cg.solo ? 'solo.over' : 'end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map((w) => name(w).replace(/^🤖\s*/, '')).join(', ') })}</h2>
               {winners.length > 0 && <p className="pod-trophy">{t(`trophy.${snap.gameId}`)}</p>}
               {endReason && <p className="end-reason">{t(`${snap.gameId}.end.${endReason}`)}</p>}
               {ranks.length > 1 && (

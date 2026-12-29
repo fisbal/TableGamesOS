@@ -138,6 +138,8 @@
 .shelf-body { display: contents; }
 .shelf-body.is-lcd { display: block; background: #0d3527; text-align: center; }
 .is-lcd .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.is-lcd .shelf.is-solo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.is-lcd .shelf-alone { margin: 8px 0 6px; font-size: .8rem; }
 .is-lcd .shelf-sub { display: none; }
 .is-lcd .shelf-ok { width: 100%; margin-top: 12px; }
 .shelf-back:has(.pad) { padding: 0; }

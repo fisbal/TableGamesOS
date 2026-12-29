@@ -11,7 +11,7 @@ import { usePadOn } from '../pad/point';
 import { myOptions } from './mine';
 import './shelf.css';
 
-const FAMILY = CLIENT_GAMES.filter((g) => !g.solo);
+const FAMILY = CLIENT_GAMES.filter((g) => !g.solo), SOLO = CLIENT_GAMES.filter((g) => g.solo);
 const bare = (s: string) => s.replace(/^🤖\s*/, '');
 
 export const ShelfIcon = () => (
@@ -25,11 +25,11 @@ export function ShelfGrid({ snap, onPick }: { snap: RoomSnapshot; onPick?(gameId
   const { t } = useI18n();
   const people = snap.players.filter((p) => !p.bot).length;
   const host = !!snap.players.find((p) => p.id === snap.you)?.isHost;
-  return (
-    <ul className="shelf" data-pad-cols="4">
-      {FAMILY.map((g) => {
+  const row = (games: typeof CLIENT_GAMES, cols: number) => (
+    <ul className={'shelf' + (games === SOLO ? ' is-solo' : '')} data-pad-cols={cols}>
+      {games.map((g) => {
         const fans = snap.players.filter((p) => snap.wishes?.[p.id] === g.id);
-        const full = people > g.maxPlayers;
+        const full = !g.solo && people > g.maxPlayers;
         const on = snap.gameId === g.id;
         const mine = snap.wishes?.[snap.you] === g.id;
         const inside = (
@@ -65,6 +65,15 @@ export function ShelfGrid({ snap, onPick }: { snap: RoomSnapshot; onPick?(gameId
       })}
     </ul>
   );
+  return (
+    <>
+      {row(FAMILY, 4)}
+      <p className="shelf-alone">
+        <b>{t('home.soloTitle')}</b> {t('shelf.solo')}
+      </p>
+      {row(SOLO, 5)}
+    </>
+  );
 }
 
 /** On a phone: the shelf in a window. The host's tap lights the game up everywhere at once. */
@@ -92,7 +101,7 @@ export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: Cli
       <div className="modal shelf-modal" role="dialog" aria-modal aria-label={t('shelf.title')} onClick={(e) => e.stopPropagation()} data-testid="shelf">
         <h2 className="modal-title">{t('shelf.title')}</h2>
         {!!snap.screens && !pad && <PadButton />}
-        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" open title={t('shelf.title')} />}
+        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" open tall title={t('shelf.title')} />}
         <div className="shelf-body" ref={body}>
         <p className="muted shelf-sub">{isHost ? t('shelf.host') : t('shelf.guest', { name: host?.name ?? '' })}</p>
         <div className="shelf-scroll">
@@ -119,7 +128,7 @@ export function Wishes({ snap, send }: { snap: RoomSnapshot; send(m: ClientMsg):
       {list.map((p) => {
         const g = snap.wishes![p.id]!;
         return (
-          <button key={p.id} type="button" className="wish" disabled={!isHost || people > clientGame(g)!.maxPlayers} onClick={() => send({ t: 'setGame', gameId: g, options: myOptions(g) })}>
+          <button key={p.id} type="button" className="wish" disabled={!isHost || !clientGame(g)!.solo && people > clientGame(g)!.maxPlayers} onClick={() => send({ t: 'setGame', gameId: g, options: myOptions(g) })}>
             <Avatar name={p.name} color={p.color} size={30} />
             {t('shelf.wishes', { name: bare(p.name), game: t(`${g}.name`) })}
           </button>

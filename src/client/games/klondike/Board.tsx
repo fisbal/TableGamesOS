@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { BoardProps } from '../registry';
 import { canMove, locate, stockDone, tapMove, type KAction, type KView } from '../../../games/klondike/logic';
 import { useI18n } from '../../i18n';
@@ -28,6 +28,7 @@ export function KlondikeBoard({ snap, send }: BoardProps) {
   const [ref, { w, h }] = useSize<HTMLDivElement>();
   const act = (action: KAction) => send({ t: 'action', action });
   const live = snap.status === 'playing';
+  const [hold, setHold] = useState<number | null>(null);
 
   // once every card is face up, the rest can play itself
   useEffect(() => {
@@ -87,7 +88,7 @@ export function KlondikeBoard({ snap, send }: BoardProps) {
   const message = !live ? null : v.hint?.t === 'undo' ? t('klondike.hintUndo') : v.hint?.t === 'draw' ? t('klondike.hintDraw') : v.canAuto && !v.auto ? t('klondike.canFinish') : v.stuck ? t('klondike.stuck') : c.again !== undefined && !c.stock.length ? t(c.again ? 'klondike.again' : 'klondike.lastTrip', { n: c.again }) : v.moves === 0 ? t(v.sure ? 'klondike.sure' : 'klondike.start') : null;
 
   return (
-    <SoloFrame snap={snap} send={send} tools={tools} message={message} facts={[[t('solo.moves'), v.moves]]}>
+    <SoloFrame snap={snap} send={send} main="" tell={hold === null ? '' : 'hold:' + hold} tools={tools} message={message} facts={[[t('solo.moves'), v.moves]]}>
       <div ref={ref} className="solo-fit">
         <CardTable
           deal={v.deal}
@@ -98,6 +99,8 @@ export function KlondikeBoard({ snap, send }: BoardProps) {
           h={h}
           origin={{ x: X(6), y: y0 }}
           hot={hot}
+          onHold={setHold}
+          stock={t('klondike.draw')}
           frozen={!live || v.auto}
           onTap={(uid) => {
             if (c.stock.includes(uid)) {

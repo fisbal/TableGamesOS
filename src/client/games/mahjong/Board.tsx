@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import { kindOf, type MAction, type MView } from '../../../games/mahjong/logic';
 import { useI18n } from '../../i18n';
-import { calm, SoloFrame, useSize } from '../solo/Solo';
+import { calm, SoloFrame, useSize, useTold } from '../solo/Solo';
 import { TileFace } from './Tile';
 
 export function MahjongCover() {
@@ -66,6 +66,8 @@ export function MahjongBoard({ snap, send }: BoardProps) {
   const v = snap.view as MView;
   const [ref, { w, h }] = useSize<HTMLDivElement>();
   const [sel, setSel] = useState<number | null>(null);
+  const told = useTold('sel:');
+  const lit = sel ?? (told ? Number(told) : null);
   const els = useRef(new Map<number, HTMLElement>());
   const act = (action: MAction) => send({ t: 'action', action });
   const live = snap.status === 'playing';
@@ -116,10 +118,11 @@ export function MahjongBoard({ snap, send }: BoardProps) {
       snap={snap}
       send={send}
       message={message}
+      tell={sel === null ? '' : 'sel:' + sel}
       tools={[{ id: 'shuffle', label: t('mahjong.shuffle'), onClick: () => act({ t: 'shuffle' }), disabled: !live || v.mixesLeft === 0, glow: v.stuck && v.mixesLeft !== 0, badge: v.mixesLeft ?? undefined }]}
       facts={[[t('mahjong.left'), `${v.left}/${v.total}`], [t('mahjong.board'), t('mahjong.b.' + v.board), 'extra']]}
     >
-      <div ref={ref} className="solo-fit mj-table" style={{ ['--tw' as any]: tw + 'px', ['--d' as any]: d + 'px' }} data-testid="mjtable">
+      <div ref={ref} className="solo-fit mj-table" style={{ ['--tw' as any]: tw + 'px', ['--d' as any]: d + 'px' }} data-testid="mjtable" data-pad-free={v.moves + '.' + v.left + '.' + (v.hint?.includes(sel ?? -1) ? sel : '')}>
         {tw > 0 &&
           order.map((s) => (
             <button
@@ -128,11 +131,14 @@ export function MahjongBoard({ snap, send }: BoardProps) {
                 if (el) els.current.set(s.id, el);
                 else els.current.delete(s.id);
               }}
-              className={'mj' + (s.free ? ' is-free' : '') + (sel === s.id ? ' is-sel' : '') + (v.hint?.includes(s.id) ? ' is-hint' : '')}
+              className={'mj' + (s.free ? ' is-free' : '') + (lit === s.id ? ' is-sel' : '') + (v.hint?.includes(s.id) ? ' is-hint' : '')}
               style={{ left: x0 + ((s.x - b.x) / 2) * tw - s.z * d, top: y0 + ((s.y - b.y) / 2) * th - s.z * d, zIndex: s.z * 1000 + (s.x - b.x) + (s.y - b.y) * 12, animationDelay: v.moves ? '0ms' : `${(s.y + s.x) * 9 + s.z * 90}ms` }}
               onClick={() => tap(s.id)}
               tabIndex={s.free ? 0 : -1}
               data-testid={'tile-' + s.id}
+              data-nopad={s.free && live ? undefined : true}
+              data-pad-next={(v.hint?.includes(sel ?? -1) && v.hint.includes(s.id) && sel !== s.id) || undefined}
+              data-pad-first={(v.hint ? v.hint.includes(s.id) && sel !== s.id : s.free) || undefined}
               data-face={s.face ?? ''}
             >
               {s.face !== null && <TileFace face={s.face} />}

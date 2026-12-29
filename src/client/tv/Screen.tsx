@@ -169,15 +169,15 @@ export function TvScreen({ table }: { table: string }) {
           <b className="tv-name">{t(snap.status === 'lobby' ? 'shelf.title' : `${snap.gameId}.name`)}</b>
           <span className="tv-code">{snap.status === 'lobby' ? '' : snap.code}</span>
         </header>
-        <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt'} ref={main}>
+        <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt' + (cg.solo ? ' is-solo' : '')} ref={main}>
           {snap.status === 'lobby' ? <TvLobby snap={snap} host={host} /> : <OnTv.Provider value={true}><cg.Board key={snap.gameId} snap={{ ...snap, players: everyone }} send={send} live={live} playerName={name} playerColor={color} /></OnTv.Provider>}
         </main>
-        {snap.status !== 'ended' && <PadBar quiet={snap.status === 'lobby' || !OPEN_GAMES.has(snap.gameId)} root={main} name={(id) => bare(name(id))} color={color} />}
+        {snap.status !== 'ended' && <PadBar quiet={snap.status === 'lobby' || cg.solo || !OPEN_GAMES.has(snap.gameId)} root={main} name={(id) => bare(name(id))} color={color} />}
         {snap.status === 'ended' && (
           <EndStage live={saw} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: '', entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
             <div className="modal end" data-testid="tv-end">
               {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={84} />}
-              <h2 className="end-title">{winners.length ? t('end.wins', { name: winners.map((w) => bare(name(w))).join(', ') }) : t('end.draw')}</h2>
+              <h2 className="end-title">{winners.length ? t('end.wins', { name: winners.map((w) => bare(name(w))).join(', ') }) : t(cg.solo ? 'solo.over' : 'end.draw')}</h2>
               {winners.length > 0 && <p className="pod-trophy">{t(`trophy.${snap.gameId}`)}</p>}
               {reason && <p className="end-reason">{t(`${snap.gameId}.end.${reason}`)}</p>}
               {ranks.length > 1 && (
@@ -207,7 +207,7 @@ function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
   const { t } = useI18n();
   const cg = clientGame(snap.gameId)!;
   const game = GAMES[snap.gameId]!;
-  const max = Math.min(MAX_PLAYERS, game.maxPlayers);
+  const max = cg.solo ? MAX_PLAYERS : Math.min(MAX_PLAYERS, game.maxPlayers);
   const url = inviteUrl(snap.code);
   const qr = useMemo(() => {
     const q = qrcode(0, 'M');
@@ -241,12 +241,10 @@ function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
         <ShelfGrid snap={snap} />
         <div className="tv-chosen" key={snap.gameId} data-pick="shelf-ok">
           <h2 data-testid="tv-game">{t(`${snap.gameId}.name`)}</h2>
-          <p>{t(`${snap.gameId}.pitch`)}</p>
           <p className="tv-next">
             <span className="pulse" /> {enough ? t('tv.ready', { name: host }) : t('tv.wait')} · {t('home.minutes', { n: cg.minutes })}
           </p>
         </div>
-        <p className="tv-how">{t('shelf.tv', { name: host })}</p>
       </section>
     </div>
   );

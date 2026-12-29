@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
 import { boxOf, colOf, PEERS, rowOf, type UAction, type UView } from '../../../games/sudoku/logic';
 import { useI18n } from '../../i18n';
-import { SoloFrame, useSize } from '../solo/Solo';
+import { SoloFrame, useSize, useTold } from '../solo/Solo';
+import { usePoint } from '../../pad/point';
 
 export function SudokuCover() {
   const g = [5, 3, 0, 6, 0, 2, 0, 9, 8];
@@ -30,6 +31,16 @@ export function SudokuBoard({ snap, send }: BoardProps) {
     if (v.hint) setSel(v.hint.cell);
   }, [v.hint]);
 
+  // the gamepad: the square pointed at is the one played on; OK goes to the numbers, a number goes back to the square
+  const point = usePoint();
+  const at = point?.items[point.at]?.k;
+  const told = useTold('sel:');
+  const key = useRef(5);
+  useEffect(() => {
+    if (at?.startsWith('cell-')) setSel(Number(at.slice(5)));
+    else if (told) setSel(Number(told));
+  }, [at, told]);
+
   const wide = w > h * 1.15;
   const pad = 14; // the wooden frame
   const size = Math.floor(Math.max(0, wide ? Math.min(h, w * 0.62, 760) : Math.min(w, h - Math.min(150, w * 0.32))));
@@ -37,6 +48,7 @@ export function SudokuBoard({ snap, send }: BoardProps) {
 
   const play = (n: number) => {
     if (!live || sel < 0 || locked) return;
+    key.current = n;
     if (notes && !v.grid[sel]) act({ t: 'note', cell: sel, value: n });
     else act({ t: 'set', cell: sel, value: n });
   };
@@ -79,6 +91,8 @@ export function SudokuBoard({ snap, send }: BoardProps) {
     else if (done.size > b.done) sfx('clear2');
     else sfx('pencil');
   }, [v.grid, v.notes]);
+  const isKey = (n: number) => live && (v.left[n]! > 0 || notes);
+  const begin = locked ? 0 : isKey(key.current) ? key.current : [1, 2, 3, 4, 5, 6, 7, 8, 9].find(isKey);
   const digit = sel >= 0 ? v.grid[sel] : 0;
   const why = v.hint && t('sudoku.why.' + v.hint.why, { n: v.hint.value });
   const message = !live ? null : why ? why : notes ? t('sudoku.notesOn') : v.moves === 0 ? t('sudoku.start') : null;
@@ -88,6 +102,8 @@ export function SudokuBoard({ snap, send }: BoardProps) {
       snap={snap}
       send={send}
       message={message}
+      main="note"
+      tell={'sel:' + sel}
       tools={[
         { id: 'erase', label: t('sudoku.erase'), onClick: erase, disabled: !live || locked || sel < 0 || !(v.grid[sel] || v.notes[sel]) },
         { id: 'note', label: t('sudoku.notes'), onClick: () => setNotes(!notes), on: notes, disabled: !live },
@@ -116,6 +132,8 @@ export function SudokuBoard({ snap, send }: BoardProps) {
                   style={{ animationDelay: `${((rowOf(i) + colOf(i)) % 9) * 28}ms` }}
                   onClick={() => setSel(i)}
                   data-testid={'cell-' + i}
+                  data-pad-back={(i === sel && !notes) || undefined}
+                  data-pad-first={i === sel || undefined}
                   aria-label={`${rowOf(i) + 1}, ${colOf(i) + 1}: ${n || '—'}`}
                 >
                   {n ? (
@@ -136,9 +154,9 @@ export function SudokuBoard({ snap, send }: BoardProps) {
             </div>
           </div>
         )}
-        <div className={'sud-pad' + (notes ? ' is-notes' : '')} style={wide ? undefined : { width: size }}>
+        <div className={'sud-pad' + (notes ? ' is-notes' : '')} style={wide ? undefined : { width: size }} data-pad-field>
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-            <button key={n} className="sud-key" onClick={() => play(n)} disabled={!live || (v.left[n] <= 0 && !notes)} data-testid={'key-' + n}>
+            <button key={n} className="sud-key" onClick={() => play(n)} disabled={!live || (v.left[n] <= 0 && !notes)} data-testid={'key-' + n} data-pad-start={n === begin || undefined}>
               <b>{n}</b>
               <small>{Math.max(0, v.left[n])}</small>
             </button>

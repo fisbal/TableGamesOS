@@ -167,7 +167,7 @@ export function App() {
   const requestLeave = useCallback(() => {
     const s = snapRef.current;
     const me = s?.players.find((p) => p.id === s.you);
-    if (!s || clientGame(s.gameId)?.solo || (s.status === 'lobby' && !me?.isHost)) leaveRef.current();
+    if (!s || s.code === 'SOLO' || (s.status === 'lobby' && !me?.isHost)) leaveRef.current();
     else setAskLeave(true);
   }, []);
   const leaveRef = useRef(leave);
@@ -226,7 +226,7 @@ export function App() {
   }, [snap?.code, lastSaid, seated]);
 
   // Installed Android app: keep running in the background while at a table (the host's phone runs it).
-  const soloGame = !!(snap && clientGame(snap.gameId)?.solo);
+  const soloGame = snap?.code === 'SOLO';
   useEffect(() => {
     const k = (window as any).MBKeepAlive;
     if (!k?.set) return;
@@ -308,7 +308,7 @@ export function App() {
     <FacesProvider players={[...(snap?.former ?? []), ...(snap?.players ?? [])]}>
       {netbar && <div className="netbar" role="status" data-testid="netbar">{t('status.reconnecting')}</div>}
       {screen}
-      {link && snap && !clientGame(snap.gameId)?.solo && (
+      {link && snap && !soloGame && (
         <>
           <Chat snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} voice={voice} voiceErr={voiceErr} setVoiceErr={setVoiceErr} />
           {voice && !chatOpen && <SpeakingNow live={voice.live} snap={snap} />}

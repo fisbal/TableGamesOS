@@ -1,9 +1,11 @@
 package com.martinb.tabletv;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -37,6 +39,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private boolean failed;
     private int tries = 0;
+    private WifiManager.WifiLock quick;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -48,6 +51,13 @@ public class MainActivity extends Activity {
         }
         // a table must stay in sight while people think
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // a press on a phone must show at once: the Wi-Fi may not doze between two messages, and the TV leaves out its slow picture effects
+        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wifi != null) {
+            quick = wifi.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, TAG);
+            quick.setReferenceCounted(false);
+        }
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setPreferMinimalPostProcessing(true);
         root = new FrameLayout(this);
         root.setBackgroundColor(INK);
         words = new TextView(this);
@@ -137,6 +147,19 @@ public class MainActivity extends Activity {
         words.setVisibility(View.VISIBLE);
         main.removeCallbacksAndMessages(null);
         main.postDelayed(this::load, Math.min(15000, 2000L * ++tries));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (quick != null) quick.acquire();
+        Log.i(TAG, "quick Wi-Fi: " + (quick != null && quick.isHeld()));
+    }
+
+    @Override
+    protected void onPause() {
+        if (quick != null) quick.release();
+        super.onPause();
     }
 
     @SuppressWarnings("deprecation")

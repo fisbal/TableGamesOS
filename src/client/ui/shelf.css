@@ -1,5 +1,7 @@
 /* The shelf of games. --k = how large the picture of a game is drawn (they are made for a box of 250 x 140). */
 .shelf { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; --k: .43; --pic: 66px; }
+.shelf-alone { margin: 14px 0 8px; text-align: center; color: var(--muted); font-size: .9rem; }
+.shelf-alone b { color: var(--gold-hi); font-family: var(--f-display); margin-right: 6px; }
 .shelf li { min-width: 0; display: flex; }
 .shelf-game { position: relative; flex: 1; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; font: inherit; color: var(--ink); text-align: center;
   background: linear-gradient(180deg, var(--surface-2), var(--surface)); display: flex; flex-direction: column; transition: transform .2s, box-shadow .2s, border-color .2s; }

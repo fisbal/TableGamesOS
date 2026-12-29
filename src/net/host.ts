@@ -166,6 +166,16 @@ export class RoomHost {
     return GAMES[this.room.gameId];
   }
 
+  /** A one-player game on its own device: no table, no guests. At a family table the host plays it and everybody looks on. */
+  private get alone() {
+    return this.room.code === 'SOLO';
+  }
+
+  /** How many can sit at the table. Any number of people can look on at a one-player game. */
+  private get seats() {
+    return this.game.solo && !this.alone ? MAX_PLAYERS : Math.min(MAX_PLAYERS, this.game.maxPlayers);
+  }
+
   /** A connection said hello. Returns the player id it now speaks for. */
   hello(name: string, token?: string, avatar?: string): { ok: true; playerId: string; token: string } | { ok: false; error: string } {
     const r = this.room;
@@ -192,7 +202,7 @@ export class RoomHost {
       this.changed();
       return { ok: true, playerId: seat.id, token: seat.token };
     }
-    const limit = Math.min(MAX_PLAYERS, this.game.maxPlayers);
+    const limit = this.seats;
     if (r.players.length >= limit) return { ok: false, error: 'err.full' };
     const n = cleanName(name);
     if (!n) return { ok: false, error: 'err.name' };
@@ -285,7 +295,7 @@ export class RoomHost {
           return;
         }
         r.state = this.game.setup(
-          r.players.map((p) => ({ id: p.id, name: p.name })),
+          r.players.filter((p) => !this.game.solo || p.isHost).map((p) => ({ id: p.id, name: p.name })),
           r.options,
           this.rng,
         );
@@ -324,10 +334,11 @@ export class RoomHost {
       case 'setGame': {
         if (!isHost || r.status === 'playing') return;
         const g = GAMES[msg.gameId];
-        if (!g || g.solo || this.game.solo) return err('err.badMove');
-        if (r.players.filter((p) => !p.bot).length > g.maxPlayers) return err('err.tooMany');
+        if (!g || this.alone) return err('err.badMove');
+        if (g.solo) r.players = r.players.filter((p) => !p.bot);
+        else if (r.players.filter((p) => !p.bot).length > g.maxPlayers) return err('err.tooMany');
         // robots make room for a smaller table
-        while (r.players.length > g.maxPlayers) r.players.splice(r.players.map((p) => !!p.bot).lastIndexOf(true), 1);
+        while (!g.solo && r.players.length > g.maxPlayers) r.players.splice(r.players.map((p) => !!p.bot).lastIndexOf(true), 1);
         r.gameId = g.id;
         r.options = Object.fromEntries(
           g.options.map((o) => {
@@ -346,9 +357,9 @@ export class RoomHost {
         return;
       }
       case 'wish': {
-        if (r.status === 'playing' || this.game.solo) return;
+        if (r.status === 'playing' || this.alone) return;
         const g = msg.gameId === null ? null : GAMES[msg.gameId];
-        if (g === undefined || g?.solo) return;
+        if (g === undefined) return;
         r.wishes = { ...r.wishes };
         if (g) r.wishes[playerId] = g.id;
         else delete r.wishes[playerId];
@@ -422,7 +433,7 @@ export class RoomHost {
         return;
       }
       case 'voice': {
-        if (this.game.solo) return;
+        if (this.alone) return;
         const mode = msg.mode === 'on' || msg.mode === 'muted' || msg.mode === 'listen' ? msg.mode : undefined;
         if (me.voice === mode) return;
         const quiet = !r.players.some((p) => p.voice);
@@ -650,7 +661,7 @@ export class RoomHost {
 
   /** Collects one voice message, then posts it as a chat line. The sound stays here until someone presses play. */
   private takeClip(playerId: string, m: Extract<ClientMsg, { t: 'clipPart' }>, err: (key: string) => void) {
-    if (this.game.solo) return;
+    if (this.alone) return;
     if (m.i === 0) {
       this.uploads.delete(playerId);
       if (!this.allowChat(playerId)) return err('err.slowDown');
@@ -722,7 +733,7 @@ export class RoomHost {
       waited: Object.fromEntries([...this.waitingSince].map(([id, since]) => [id, this.now() - since])),
       stallMs: this.stallMs,
       clock: clock && { left: Math.max(0, clock.ms - clock.at), of: clock.ms },
-      voice: !this.game.solo,
+      voice: !this.alone,
       screens: this.screens.size,
       wishes: Object.fromEntries(Object.entries(r.wishes ?? {}).filter(([id]) => r.players.some((p) => p.id === id))),
       former: running ? (r.former ?? []).map(({ token, ...p }) => p) : [],

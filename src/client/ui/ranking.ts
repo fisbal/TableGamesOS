@@ -17,6 +17,7 @@ export interface Ranked {
 export function ranking(snap: Pick<RoomSnapshot, 'view' | 'winners' | 'players'>): Ranked[] {
   const winners = snap.winners ?? [];
   if (!winners.length) return [];
+  if ((snap.view as { solo?: unknown } | null)?.solo) return winners.map((id) => ({ id, place: 1 })); // the others only looked on
   const v = (snap.view ?? {}) as {
     /** `sort` orders players the points cannot tell apart (e.g. who was knocked out first) */
     standings?: { id: string; score: number; sort?: number }[] | null;
