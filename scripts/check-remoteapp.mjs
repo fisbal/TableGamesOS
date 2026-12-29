@@ -161,6 +161,12 @@ try {
   try { if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', ''); } catch { /* no phone */ }
   try { photo('stopped'); } catch { /* no phone */ }
   // how the app ended, when it is gone: its crash, or what the system says of it
+  try { console.log('HOW IT ENDED\n' + adb('shell', 'dumpsys', 'activity', 'exit-info', APP).slice(0, 5000) + adb('shell', 'cat', '/proc/meminfo').slice(0, 400)); } catch { /* no phone */ }
+  // everything the phone said in the two seconds before the app was gone
+  try {
+    const all = adb('logcat', '-b', 'all', '-d').split('\n'), at = all.findLastIndex((x) => x.includes(APP) && /has died|app died/.test(x));
+    if (at > 0) console.log('BEFORE IT ENDED\n' + all.slice(Math.max(0, at - 90), at + 3).map((x) => x.slice(6, 260)).join('\n'));
+  } catch { /* no phone */ }
   try { console.log('CRASHES\n' + adb('logcat', '-b', 'crash', '-d').slice(-6000)); } catch { /* no phone */ }
   try { console.log('THE SYSTEM\n' + adb('logcat', '-d').split('\n').filter((x) => /tablegamesremote|lowmemorykiller|has died|surfaceflinger.*(died|abort)|Killing/i.test(x)).slice(-40).join('\n').slice(-7000)); } catch { /* no phone */ }
   try { console.log(adb('logcat', '-d', '-s', 'TableRemote', 'chromium', 'AndroidRuntime').slice(-3000)); } catch { /* no phone */ }
