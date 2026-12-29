@@ -71,7 +71,7 @@ const W = Number(adb('shell', 'wm', 'size').match(/(\d+)x\d+/)[1]);
 const kids = [spawn('node', ['scripts/peer-server.mjs']), spawn('npx', ['vite', 'preview', '--port', '4173', '--host', '127.0.0.1'])];
 try {
   await until('servers', async () => (await fetch(HOME)).ok);
-  adb('root');
+  await until('the emulator listens', () => (adb('root'), true)); // it drops its line now and then just after starting
   await wait(3000);
   adb('wait-for-device');
   adb('reverse', 'tcp:4173', 'tcp:4173');

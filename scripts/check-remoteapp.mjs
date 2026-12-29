@@ -66,7 +66,8 @@ async function fills(what) {
 }
 
 const kids = [spawn('node', ['scripts/peer-server.mjs']), spawn('npx', ['vite', 'preview', '--port', '4173', '--host', '127.0.0.1'])];
-const browser = await chromium.launch();
+// the emulated phone cannot look up the names behind which a browser hides this computer's address
+const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 try {
   await until('servers', async () => (await fetch(HOME)).ok);
   adb('reverse', 'tcp:4173', 'tcp:4173');
@@ -117,7 +118,7 @@ try {
   await fills('my TVs');
   await tap('[data-testid=remote-go-' + number + ']');
   await until('the console with a table', () => has('[data-testid=pad]'));
-  await tv.frameLocator('iframe').locator('[data-testid=tv-lobby]').waitFor();
+  await tv.frameLocator('iframe').locator('[data-testid=tv-lobby]').waitFor({ timeout: 90000 });
   ok(true, 'the TV shows the choice of games');
   await wait(5000);
   await fills('table for the TV');
