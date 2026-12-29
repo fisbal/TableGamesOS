@@ -293,11 +293,18 @@ export function App() {
 
   // A reload while at a table takes you straight back to it.
   useEffect(() => {
-    const code = new URLSearchParams(location.search).get('t')?.toUpperCase();
+    const q = new URLSearchParams(location.search);
+    const code = q.get('t')?.toUpperCase();
     const last = lastSession();
-    const alone = new URLSearchParams(location.search).get('solo');
+    const alone = q.get('solo');
     if (alone && clientGame(alone)?.solo) solo(alone, cleanName(localStorage.getItem('tgos.name')));
     else if (code && last?.code === code) resume();
+    else if (code && !REMOTE && q.has('sit')) {
+      // from the link of a table (/play/?t=CODE): the character and the name were chosen there, sit down at once
+      const name = cleanName(localStorage.getItem('tgos.name'));
+      history.replaceState(null, '', `${location.pathname}?t=${code}`);
+      if (name) join(code, name);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

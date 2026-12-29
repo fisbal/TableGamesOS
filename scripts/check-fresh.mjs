@@ -61,5 +61,45 @@ for (const mode of ['home', 'game', 'stuck']) {
   }
   await ctx.close();
 }
+// the invitation (/play/): a newer version replaces the saved copy, and a saved copy whose files are gone fetches today's page
+{
+  const page = fs.readFileSync(path.join(dist, 'play/index.html'), 'utf8');
+  const own = /assets\/play-[\w-]+\.js/.exec(page)[0];
+  let gone = false, fresh = false;
+  const site = http.createServer((q, r) => {
+    const { pathname } = new URL(q.url, 'http://x');
+    if (pathname === '/play/') {
+      // `gone`: the first answer stands for the copy kept by the phone, which asks for a file that the site no longer has
+      const old = gone;
+      gone = false;
+      r.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'max-age=600' });
+      return r.end(old ? page.replace(own, 'assets/play-old.js') : fresh ? page.replace(own, 'assets/play-new.js') : page);
+    }
+    const f = path.join(dist, path.normalize(pathname.replace('play-new.js', path.basename(own))));
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.writeHead(404).end();
+    r.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'max-age=600' });
+    r.end(fs.readFileSync(f));
+  });
+  await new Promise((ok) => site.listen(4191, '127.0.0.1', ok));
+  const at = 'http://127.0.0.1:4191/play/?t=ABCDE';
+  const now = (p) => p.evaluate(() => /play-[\w-]+\.js/.exec(Array.from(document.scripts, (s) => s.src).join())?.[0]);
+  const ctx = await browser.newContext(), p = await ctx.newPage();
+  await p.goto(at);
+  await p.locator('body[data-ready]').waitFor();
+  fresh = true;
+  const q = await ctx.newPage();
+  await q.goto(at);
+  await q.waitForTimeout(2500);
+  must((await now(q)) === 'play-new.js' && (await q.locator('[data-testid=sit]').count()) === 1, 'the invitation moves to the new version, at the same table');
+  await ctx.close();
+  fresh = false;
+  gone = true;
+  const c2 = await browser.newContext(), o = await c2.newPage();
+  await o.goto(at);
+  await o.locator('body[data-ready]').waitFor({ timeout: 8000 });
+  must(true, 'an old copy whose files are gone opens all the same');
+  await c2.close();
+  site.close();
+}
 await browser.close();
 server.close();

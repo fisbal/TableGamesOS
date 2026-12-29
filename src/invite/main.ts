@@ -1,7 +1,7 @@
 /**
  * The invitation, /play/: the page behind the link that people send each other. A round table, nine people, one free seat: yours.
  * Light on purpose (no React, no game code): it must open at once on a phone, from a message. Its words are in words.ts, its pictures come from
- * scripts/invite-art.mjs. ?from=Martin&who=rex = signed by the person who invites. ?picture = the page as the picture shown with the link.
+ * scripts/invite-art.mjs. ?from=Martin&who=rex = signed by the person who invites. ?t=ABCDE = the link of an open table: name, character, sit down there. ?picture = the page as the picture shown with the link.
  */
 import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/700.css';
@@ -12,7 +12,8 @@ import { keepAvatar } from '../client/ui/mine';
 import { facePic, painting, picture, portrait, type Face } from '../client/ui/portraits';
 import { sfx, startSound } from '../client/sound/sound';
 import { INVITE_GAMES } from './games';
-import { guestFrom, inviteLink, SIGN_MAX, sign } from './link';
+import { keepFresh } from '../client/fresh';
+import { guestFrom, inviteLink, seatLink, SIGN_MAX, sign, tableIn } from './link';
 import { WORDS, type Lang } from './words';
 
 const COVERS = import.meta.glob<string>('./covers/*.webp', { eager: true, import: 'default', query: '?url' });
@@ -27,6 +28,7 @@ const saved = (key: string) => {
 const PICTURE = new URLSearchParams(location.search).has('picture');
 const calm = PICTURE || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const host = guestFrom(location.search);
+const table = PICTURE ? '' : tableIn(location.search);
 let lang: Lang = saved('tgos.lang') === 'fr' ? 'fr' : saved('tgos.lang') === 'en' ? 'en' : /^fr/i.test(navigator.language) ? 'fr' : 'en';
 const w = () => WORDS[lang];
 const put = (s: string, n: string | number) => s.replace('{n}', String(n));
@@ -58,6 +60,7 @@ const id = <T extends HTMLElement>(e: T, name: string): T => (e.setAttribute('da
 
 startSound();
 document.body.classList.toggle('is-picture', PICTURE);
+document.body.classList.toggle('is-table', !!table);
 
 /* ---------------------------------------------------------- who sits where */
 const mine = saved('tgos.avatar');
@@ -107,7 +110,10 @@ for (let i = 1; i < 10; i++) {
   const who = crowd[i - 1]!, p = person(who);
   const seat = el('div', 'seat', p.box);
   seat.style.cssText = `--x:${x.toFixed(4)};--y:${y.toFixed(4)};--i:${i};z-index:${10 + Math.round(y * 5)}`;
-  if (who === inviter) seat.append(el('span', 'seat-name', host.name));
+  if (who === inviter) {
+    seat.append(el('span', 'seat-name', host.name));
+    seat.style.zIndex = '15'; // a long name lies over the neighbours
+  }
   stage.append(seat);
   seats.push({ el: seat, who, show: p.show, x, y });
 }
@@ -125,9 +131,9 @@ let myShow: ((f: Face) => void) | null = null;
 
 /** sat down during this visit: the words above the table welcome them */
 let seatedNow = false;
-const kicker = say(el('p', 'kicker'), () => (seatedNow ? '' : host.name ? put(w().from, host.name) : ''));
+const kicker = say(el('p', 'kicker'), () => (seatedNow ? '' : host.name ? put(w().from, host.name) : table ? put(w().table, table) : ''));
 const title = id(say(el('h1', 'title'), () => (seatedNow ? put(w().who, avatarDef(me)!.name) : w().title)), 'title');
-const lead = say(el('p', 'lead'), () => (seatedNow ? w().whoSub : w().lead));
+const lead = say(el('p', 'lead'), () => (seatedNow ? w().whoSub : table ? w().tableLead : w().lead));
 const hint = id(say(el('span', 'hint'), () => w().seat), 'hint');
 stage.append(hint);
 const speak = () => said.forEach((f) => f());
@@ -269,9 +275,42 @@ deck.addEventListener('click', () => {
 /* ---------------------------------------------------------- buttons */
 const play = id(say(el('a', 'btn btn-gold btn-big'), () => w().play), 'play');
 play.href = '../';
-const free = say(el('p', 'free'), () => w().free);
+const free = say(el('p', 'free'), () => (table ? put(w().code, table) : w().free));
 const keep = id(say(el('button', 'btn'), () => w().keep), 'keep');
 const send = id(say(el('button', 'btn'), () => w().send), 'send');
+
+/* the link of a table: a name, then straight to that seat */
+let lacking = false;
+const who = id(el('input', 'name'), 'name');
+const sitDown = id(say(el('button', 'btn btn-gold btn-big'), () => w().sit), 'sit');
+const missing = id(say(el('p', 'missing'), () => (lacking ? w().needName : '')), 'missing');
+missing.setAttribute('role', 'alert');
+const form = el('form', 'sit', who, missing, sitDown);
+who.maxLength = SIGN_MAX;
+who.setAttribute('autocomplete', 'nickname');
+who.setAttribute('enterkeyhint', 'go');
+who.value = sign(saved('tgos.name'));
+said.push(() => ((who.placeholder = w().name), who.setAttribute('aria-label', w().name)));
+let typed = 0;
+who.addEventListener('input', () => {
+  typed = Date.now();
+  if (lacking) (lacking = false), speak();
+});
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = sign(who.value);
+  if (!name) {
+    lacking = true;
+    speak();
+    return who.focus();
+  }
+  try {
+    localStorage.setItem('tgos.name', name);
+  } catch {
+    /* the game asks for it again */
+  }
+  location.href = seatLink(table);
+});
 
 function dialog(name: string): [HTMLDialogElement, HTMLElement] {
   const d = id(el('dialog', 'sheet'), name), body = el('div', 'sheet-in');
@@ -401,19 +440,27 @@ const tv = el('section', 'tv', padIcon, el('div', '', say(el('h2'), () => w().tv
 const root = document.getElementById('invite')!;
 root.replaceChildren(
   el('header', 'top', logo, langs),
-  el('div', 'hero', el('div', 'words', kicker, title, lead), stage, el('div', 'act', play, free, el('div', 'pair', keep, send))),
+  el('div', 'hero', el('div', 'words', kicker, title, lead), stage, table ? el('div', 'act', form, free) : el('div', 'act', play, free, el('div', 'pair', keep, send))),
   el('div', 'more', shelf(false), shelf(true), tv),
 );
 if (me) sit(me, true);
 speak();
 if (PICTURE) {
-  title.textContent = WORDS.en.title;
-  lead.textContent = WORDS.fr.title;
+  // the name and the logo first: this is what the link is called in a message
+  title.replaceChildren('Table', el('br'), 'Games OS');
+  lead.replaceChildren(WORDS.en.title, el('br'), WORDS.fr.title);
+  const coin = el('img', 'coin');
+  coin.src = '../icon-512.png';
+  coin.alt = '';
+  stage.append(coin);
   lead.after(el('p', 'coming', 'More games are coming!', el('br'), 'D’autres jeux arrivent !'));
 }
 
+// always the newest version, also when the phone kept an old copy; never while somebody types, spins or reads a window
+if (!PICTURE) keepFresh(() => Date.now() - typed > 30000 && !turning && !document.querySelector('dialog[open]'));
+
 /* ---------------------------------------------------------- life around the table */
-void Promise.all([document.fonts.ready, ...crowd.map((c) => picture(painting(c)).catch(() => {})), picture(cover(order[at]!.id)).catch(() => {})]).then(() => {
+void Promise.all([document.fonts.ready, ...crowd.map((c) => picture(painting(c)).catch(() => {})), picture(cover(order[at]!.id)).catch(() => {}), ...(PICTURE ? [picture('../icon-512.png')] : [])]).then(() => {
   document.body.dataset.ready = '';
   if (PICTURE) return;
   const across = seats[4]!;

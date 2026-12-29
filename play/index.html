@@ -4,26 +4,39 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0a08" />
-    <title>Your seat is waiting · Votre place vous attend</title>
-    <meta name="description" content="Family games, up to 10 players, and more games are coming! Free. · Jeux de famille, jusqu’à 10 joueurs, et d’autres jeux arrivent ! Gratuit." />
+    <title>Table Games OS</title>
+    <meta name="description" content="Your seat is waiting! Family games, up to 10 players, more are coming. · Votre place vous attend ! Jeux de famille, d’autres arrivent." />
     <!-- what WhatsApp, Messages and Facebook show with the link: they need whole addresses, and never run the page -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Table Games OS" />
     <meta property="og:url" content="https://fisbal.github.io/TableGamesOS/play/" />
-    <meta property="og:title" content="Your seat is waiting · Votre place vous attend" />
-    <meta property="og:description" content="Family games, up to 10 players, and more games are coming! Free. · Jeux de famille, jusqu’à 10 joueurs, et d’autres jeux arrivent ! Gratuit." />
-    <meta property="og:image" content="https://fisbal.github.io/TableGamesOS/play/share.jpg" />
+    <meta property="og:title" content="Table Games OS" />
+    <meta property="og:description" content="Your seat is waiting! Family games, up to 10 players, more are coming. · Votre place vous attend ! Jeux de famille, d’autres arrivent." />
+    <meta property="og:image" content="https://fisbal.github.io/TableGamesOS/play/table-games-os.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- kept as an app from here, it is the game itself: the manifest starts at the home page -->
-    <meta name="apple-mobile-web-app-title" content="Table Games" />
+    <meta name="apple-mobile-web-app-title" content="Table Games OS" />
     <link rel="icon" href="../icon-192.png" />
     <link rel="apple-touch-icon" href="../icon-192.png" />
     <link rel="manifest" href="../manifest.webmanifest" />
   </head>
   <body>
+    <script>
+      // a phone that kept yesterday's page asks for files that are gone: fetch today's page, once
+      addEventListener('error', function (e) {
+        if (!e.target || e.target.tagName !== 'SCRIPT') return;
+        try {
+          if (sessionStorage.getItem('tgos.again')) return;
+          sessionStorage.setItem('tgos.again', '1');
+        } catch (x) {
+          return;
+        }
+        fetch(location.href, { cache: 'reload' }).then(function () { location.reload(); });
+      }, true);
+    </script>
     <main id="invite"><noscript><a href="../">Table Games OS</a></noscript></main>
     <script type="module" src="/src/invite/main.ts"></script>
   </body>

@@ -6,7 +6,7 @@ import { GAMES } from '../../games/registry';
 import { joinRoom, type RoomLink } from '../../net/peer';
 import { clientGame } from '../games/registry';
 import { useI18n } from '../i18n';
-import { inviteUrl } from '../screens/Lobby';
+import { tableLink } from '../../invite/link';
 import { silence, startSound } from '../sound/sound';
 import { Avatar, AVATAR_COLORS, FacesProvider } from '../ui/Avatar';
 import { BragShow, preloadBrag, type BragItem } from '../ui/Brag';
@@ -215,7 +215,7 @@ function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
   const cg = clientGame(snap.gameId)!;
   const game = GAMES[snap.gameId]!;
   const max = cg.solo ? MAX_PLAYERS : Math.min(MAX_PLAYERS, game.maxPlayers);
-  const url = inviteUrl(snap.code);
+  const url = tableLink(snap.code);
   const qr = useMemo(() => {
     const q = qrcode(0, 'M');
     q.addData(url);

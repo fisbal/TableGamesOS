@@ -1,5 +1,5 @@
 // Pictures of the invitation page (src/invite): the games' own covers, photographed from the home page, and the picture that WhatsApp and text
-// messages show with the link (public/play/share.jpg). Run it again after a new game or a new cover: APP_URL=http://127.0.0.1:4173/ node scripts/invite-art.mjs [covers|share]
+// messages show with the link (public/play/table-games-os.jpg). Run it again after a new game or a new cover: APP_URL=http://127.0.0.1:4173/ node scripts/invite-art.mjs [covers|share]
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -30,6 +30,6 @@ if (what !== 'covers') {
   await p.goto(URL + 'play/?picture');
   await p.locator('body[data-ready]').waitFor();
   await p.waitForTimeout(800);
-  await p.screenshot({ path: 'public/play/share.jpg', type: 'jpeg', quality: 86 });
+  await p.screenshot({ path: 'public/play/table-games-os.jpg', type: 'jpeg', quality: 86 });
 }
 await b.close();

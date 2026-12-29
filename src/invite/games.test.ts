@@ -4,7 +4,7 @@ import { GAME_STRINGS } from '../client/games/strings';
 import { GAMES } from '../games/registry';
 import { NAME_MAX } from '../net/host';
 import { INVITE_GAMES } from './games';
-import { guestFrom, inviteLink, SIGN_MAX } from './link';
+import { guestFrom, inviteLink, seatLink, SIGN_MAX, tableIn } from './link';
 
 test('the invitation shows every game, under its real names, with its cover', () => {
   expect(INVITE_GAMES.map((g) => g.id).sort()).toEqual(Object.keys(GAMES).sort());
@@ -23,4 +23,11 @@ test('a signed link says who invites, and nothing strange gets through', () => {
   expect(read(inviteLink('Zoé & Léo', 'nobody'))).toEqual({ name: 'Zoé & Léo', who: undefined });
   expect(guestFrom('?from=%3Cb%3Ea%0A' + 'x'.repeat(50)).name).toHaveLength(SIGN_MAX);
   expect(guestFrom('?from=%3Cb%3E').name).toBe('b');
+});
+
+test('the link of a table carries its code, and only a code', () => {
+  expect(tableIn('?t=abcde&from=Martin&who=rex')).toBe('ABCDE');
+  expect(tableIn('?t=<b>')).toBe('');
+  expect(tableIn('')).toBe('');
+  expect(seatLink('ABCDE')).toBe('../?t=ABCDE&sit=1');
 });
