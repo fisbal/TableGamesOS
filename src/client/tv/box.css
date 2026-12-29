@@ -13,3 +13,4 @@
 .box-steps li::before { content: counter(s); width: 2em; height: 2em; display: grid; place-items: center; border-radius: 50%; font: 700 1em/1 var(--f-display); color: #0b0a08; background: linear-gradient(var(--gold-hi), var(--gold)); }
 .box-foot { margin: 0; font-size: .8em; color: var(--muted); }
 @media (max-aspect-ratio: 1/1) { .box-main { grid-template-columns: 1fr; } }
+.box-name { margin: 1vh 0 0; color: var(--muted); }

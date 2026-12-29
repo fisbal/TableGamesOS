@@ -8,10 +8,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -72,6 +74,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
+        web.addJavascriptInterface(new Tv(), "TableTV");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -108,6 +111,16 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         root.addView(words, new FrameLayout.LayoutParams(-1, -1));
         load();
+    }
+
+    /** What the page may ask. */
+    private final class Tv {
+        /** The TV's name in its own settings ("Living room"): the phones show it instead of a number. It goes from TV to phone, to nobody else. */
+        @JavascriptInterface
+        public String name() {
+            String n = Build.VERSION.SDK_INT >= 25 ? Settings.Global.getString(getContentResolver(), Settings.Global.DEVICE_NAME) : null;
+            return n == null ? "" : n;
+        }
     }
 
     private void load() {

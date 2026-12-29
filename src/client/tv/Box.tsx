@@ -6,6 +6,15 @@ import { TvShell } from './Shell';
 import './tv.css';
 import './box.css';
 
+/** The name this TV has in its own settings, from our TV app (tvapp/); a plain browser has none. */
+const tvName = () => {
+  try {
+    return (window as { TableTV?: { name(): string } }).TableTV?.name() ?? '';
+  } catch {
+    return '';
+  }
+};
+
 /** Our TV app when no table is on: the TV's number, large. A phone that types it sends its table here; the remote's Back button returns. */
 export function TvBox() {
   const { t, setLang } = useI18n();
@@ -20,6 +29,7 @@ export function TvBox() {
     const close = openBox({
       number: setNumber,
       line: setUp,
+      name: tvName,
       ask(a) {
         if (a.t === 'stop') return void (now.current === a.code && history.back());
         setLang(a.lang as Lang);
@@ -43,6 +53,7 @@ export function TvBox() {
       <div className="box-main">
         <section className="box-card">
           <h1>{t('tv.box.title')}</h1>
+          {tvName() && <p className="box-name">{tvName()}</p>}
           <p className="box-number" data-testid="box-number">
             {prettyNumber(number)}
           </p>

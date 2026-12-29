@@ -77,7 +77,8 @@ try {
     await p.click(id('tv'));
     await p.fill(id('tv-number'), number);
     await p.click(id('tv-send'));
-    await p.locator(id('tv-stop')).waitFor();
+    await p.locator(`${id('tv-box-' + number)}[aria-pressed=true]`).waitFor();
+    console.log('the phone calls this TV:', (await p.locator(id('tv-box-' + number)).innerText()).split('\n')[0]);
     const inside = (css) => tv(`!!document.querySelector('iframe')?.contentDocument?.querySelector('${css}')`);
     await until('table on the TV', () => inside('[data-testid=tv-lobby]'), 90);
     await wait(3000);

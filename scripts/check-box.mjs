@@ -25,6 +25,9 @@ const mk = async (who, o) => {
   return p;
 };
 const phoneSize = { viewport: { width: PW, height: PH }, isMobile: PW < 900, hasTouch: PW < 900, locale: LANG + '-CA' };
+const second = await mk('second tv', { viewport: { width: 1280, height: 720 }, locale: LANG + '-CA' });
+// our TV app gives the TV's own name
+await second.addInitScript(() => (window.TableTV = { name: () => 'Salon <b>TV</b>' }));
 const tv = await mk('tv', { viewport: { width: W, height: H }, locale: (LANG === 'fr' ? 'en' : 'fr') + '-CA' });
 const p = await mk('phone', phoneSize);
 const fits = async (page, what) => {
@@ -69,7 +72,8 @@ await p.locator('.tv-warn').waitFor();
 await p.screenshot({ path: `${OUT}/phone-absent.png` });
 await p.fill(id('tv-number'), number);
 await p.click(id('tv-send'));
-await p.locator(id('tv-stop')).waitFor();
+const lit = (n, on = true) => p.locator(`${id('tv-box-' + n)}[aria-pressed=${on}]`).waitFor();
+await lit(number);
 await shown();
 console.log('the number brings the table to the TV');
 const said = await tv.frameLocator('iframe').locator('.tv-name').innerText();
@@ -78,16 +82,35 @@ await tv.waitForTimeout(1500);
 await tv.screenshot({ path: `${OUT}/tv-table.png` });
 await p.screenshot({ path: `${OUT}/phone-on.png` });
 
-await p.click(id('tv-stop'));
+// a second TV, with its own name, at the same time
+await second.goto(URL + '?tvbox=1');
+await second.locator('.box-line[data-up]').waitFor();
+await second.screenshot({ path: `${OUT}/tv-named.png` });
+const other = (await second.locator(id('box-number')).innerText()).replace(/\D/g, '');
+await p.click(id('tv-other'));
+await p.fill(id('tv-number'), other);
+await p.click(id('tv-send'));
+await lit(other);
+await second.frameLocator('iframe').locator(id('tv-lobby')).waitFor();
+if (!(await p.locator(id('tv-box-' + other)).innerText()).includes('Salon bTV/b')) errors.push('the TV’s own name is missing');
+await p.click(id('tv-edit-' + number));
+await fits(p, 'phone, rename');
+await p.screenshot({ path: `${OUT}/phone-rename.png` });
+await p.fill(id('tv-name'), 'Sous-sol');
+await p.click(id('tv-save'));
+await p.waitForTimeout(400);
+await fits(p, 'phone, two TVs');
+await p.screenshot({ path: `${OUT}/phone-two.png` });
+console.log('two TVs show the table at the same time');
+
+await p.click(id('tv-box-' + number));
 await waiting();
-await p.click(id('tv'));
-await p.locator(id('tv-box-' + number)).waitFor();
-await p.waitForTimeout(500);
-await p.screenshot({ path: `${OUT}/phone-again.png` });
+await lit(number, false);
+if (!(await second.locator('iframe').isVisible())) errors.push('the other TV stopped too');
 await p.click(id('tv-box-' + number));
 await shown();
 await closeModal(p);
-console.log('stop, then again with one tap');
+console.log('one stops, then again with one tap');
 
 await tv.goBack();
 await waiting();
@@ -108,8 +131,10 @@ await tv.reload(); // the page starts again (little memory, new version)
 await waiting();
 if ((await tv.locator(id('box-number')).innerText()).replace(/\D/g, '') !== number) errors.push('the number changed after a restart');
 await p.click(id('tv'));
-if (await p.locator(id('tv-stop')).isVisible()) await p.click(id('tv-stop')), await p.click(id('tv'));
-await p.click(id('tv-box-' + number));
+const line = p.locator(id('tv-box-' + number));
+if ((await line.getAttribute('aria-pressed')) === 'true') await line.click(), await lit(number, false); // off, then on
+await line.click();
+await lit(number);
 await shown();
 await closeModal(p);
 

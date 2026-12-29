@@ -7,6 +7,8 @@ import { adoptQuietLine, iceReady, lineToken, peerOptions, PREFIX, store } from 
 
 export type BoxAsk = { t: 'show'; code: string; lang: string } | { t: 'stop'; code: string };
 export type SendResult = 'ok' | 'absent' | 'failed';
+/** A TV this phone knows. Our TV app gives the name that its owner chose in the TV's settings; the phone may change it. */
+export interface MyTv { n: string; name: string }
 
 const DIGITS = 6;
 const boxId = (n: string) => `${PREFIX}box-${n}`;
@@ -17,7 +19,7 @@ export const prettyNumber = (n: string) => n.slice(0, 3) + ' ' + n.slice(3);
 const newNumber = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900000));
 
 /** The TV's side. The number stays the same for ever, unless somebody else already has it when it is first used. */
-export function openBox(on: { number(n: string): void; line(up: boolean): void; ask(a: BoxAsk): void }) {
+export function openBox(on: { number(n: string): void; line(up: boolean): void; ask(a: BoxAsk): void; name(): string }) {
   let number = store.get<string>('tgos.box') ?? '';
   let known = isNumber(number);
   if (!known) number = newNumber();
@@ -50,7 +52,7 @@ export function openBox(on: { number(n: string): void; line(up: boolean): void; 
         const a = raw as BoxAsk;
         const code = String(a?.code ?? '').replace(/[^A-Z0-9]/g, '').slice(0, 6);
         if (!code || (a.t !== 'show' && a.t !== 'stop')) return;
-        void c.send({ t: 'ok' });
+        void c.send({ t: 'ok', name: on.name() });
         on.ask(a.t === 'show' ? { t: 'show', code, lang: a.lang === 'fr' ? 'fr' : 'en' } : { t: 'stop', code });
       }),
     );
@@ -69,25 +71,34 @@ export function openBox(on: { number(n: string): void; line(up: boolean): void; 
 }
 
 /** The phone's side: one short call. */
-export async function callBox(number: string, ask: BoxAsk): Promise<SendResult> {
+export async function callBox(number: string, ask: BoxAsk): Promise<{ r: SendResult; name: string }> {
   await iceReady;
   return new Promise((done) => {
     const p = new Peer(peerOptions());
-    const end = (r: SendResult) => {
+    const end = (r: SendResult, name = '') => {
       clearTimeout(timer);
-      done(r);
+      done({ r, name });
       setTimeout(() => p.destroy(), 300);
     };
     const timer = setTimeout(() => end('failed'), 20000);
     p.on('open', () => {
       const c = p.connect(boxId(number), { reliable: true, serialization: 'json' });
       c.on('open', () => void c.send(ask));
-      c.on('data', () => end('ok'));
+      c.on('data', (m) => end('ok', cleanTvName(String((m as { name?: string })?.name ?? ''))));
     });
     p.on('error', (e) => end((e as { type?: string }).type === 'peer-unavailable' ? 'absent' : 'failed'));
   });
 }
 
+export const cleanTvName = (s: string) => s.replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 28);
+
 /** The TVs this phone has already used, the last one first. */
-export const myBoxes = () => (store.get<string[]>('tgos.boxes') ?? []).filter(isNumber);
-export const rememberBox = (n: string) => store.set('tgos.boxes', [n, ...myBoxes().filter((x) => x !== n)].slice(0, 3));
+export const myTvs = (): MyTv[] => (store.get<MyTv[]>('tgos.boxes') ?? []).filter((x) => isNumber(x?.n));
+const MANY = 20;
+/** A name given on this phone wins over the TV's own. */
+export function rememberTv(n: string, name: string) {
+  const old = myTvs();
+  store.set('tgos.boxes', [{ n, name: old.find((x) => x.n === n)?.name || name }, ...old.filter((x) => x.n !== n)].slice(0, MANY));
+}
+export const renameTv = (n: string, name: string) => store.set('tgos.boxes', myTvs().map((x) => (x.n === n ? { n, name: cleanTvName(name) } : x)));
+export const forgetTv = (n: string) => store.set('tgos.boxes', myTvs().filter((x) => x.n !== n));
