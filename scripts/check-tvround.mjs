@@ -33,7 +33,7 @@ async function check(game) {
   await p.click(id('start'));
   await f.locator('.tv.is-playing').waitFor();
   const t0 = Date.now();
-  let seen = 0, closed = 0, since = 0, longest = 0;
+  let seen = 0, closed = 0, since = 0, longest = 0, round = '';
   while (Date.now() - t0 < SECS * 1000 && !(closed && Date.now() - closed > 3000)) {
     await p.evaluate(() => {
       const win = [...document.querySelectorAll('.felt .modal-back')].at(-1);
@@ -42,11 +42,13 @@ async function check(game) {
       const from = !win && good.length && Math.random() < 0.85 ? good : all;
       from[Math.floor(Math.random() * from.length)]?.click();
     }).catch(() => {});
-    if (await f.locator(id('summary')).count()) {
-      if (!since) since = Date.now(), seen++, await tv.screenshot({ path: `${OUT}/${game}-round.png` });
+    // a very short round can end while the result of the one before is still there: each result ("Manche 1", "Manche 2") has its own time
+    const title = (await f.locator(`${id('summary')} h2`).allTextContents())[0];
+    if (title) {
+      if (title !== round) round = title, since = Date.now(), seen++, await tv.screenshot({ path: `${OUT}/${game}-round.png` });
       longest = Math.max(longest, Date.now() - since);
       if (longest > 12000) break;
-    } else if (since) closed = Date.now(), (since = 0);
+    } else if (since) closed = Date.now(), (since = 0), (round = '');
     await p.waitForTimeout(120);
   }
   await tv.screenshot({ path: `${OUT}/${game}-next.png` });
