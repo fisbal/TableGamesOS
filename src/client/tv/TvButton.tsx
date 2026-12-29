@@ -18,6 +18,9 @@ const address = (s: string) => s.replace(/\//g, '/\u200b');
 /** the TVs that show this table, sent from here: kept while the page lives, whichever screen the button is on */
 let sent: { code: string; boxes: string[] } = { code: '', boxes: [] };
 
+/** a table that was sent to a TV from somewhere else (the controller) */
+export const markSent = (code: string, n: string) => void (sent = { code, boxes: [n] });
+
 /** "Show on the TV", with what to do next: our TV app on any number of TVs, or (Android app) the phone's own list of TVs. */
 export function TvButton({ code }: { code: string }) {
   const { t, lang } = useI18n();

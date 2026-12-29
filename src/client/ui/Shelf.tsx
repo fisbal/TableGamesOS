@@ -7,7 +7,7 @@ import { sfx } from '../sound/sound';
 import { Avatar } from './Avatar';
 import { GAMES } from '../../games/registry';
 import { Pad, PadButton } from '../pad/Pad';
-import { usePadOn } from '../pad/point';
+import { padFits, usePadOn } from '../pad/point';
 import { myOptions } from './mine';
 import './shelf.css';
 
@@ -87,7 +87,7 @@ export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: Cli
     return () => removeEventListener('keydown', key);
   }, [onClose]);
   const body = useRef<HTMLDivElement>(null);
-  const pad = usePadOn() && !!snap.screens;
+  const pad = usePadOn() && padFits(snap);
   const n = snap.players.length;
   // with a gamepad the eyes are on the TV: the game starts at once
   const take = () => (pad && isHost && n >= GAMES[snap.gameId]!.minPlayers ? send({ t: 'start' }) : onClose());
@@ -100,7 +100,7 @@ export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: Cli
     <div className="modal-back shelf-back" onClick={onClose}>
       <div className="modal shelf-modal" role="dialog" aria-modal aria-label={t('shelf.title')} onClick={(e) => e.stopPropagation()} data-testid="shelf">
         <h2 className="modal-title">{t('shelf.title')}</h2>
-        {!!snap.screens && !pad && <PadButton />}
+        {padFits(snap) && !pad && <PadButton />}
         {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" open tall title={t('shelf.title')} />}
         <div className="shelf-body" ref={body}>
         <p className="muted shelf-sub">{isHost ? t('shelf.host') : t('shelf.guest', { name: host?.name ?? '' })}</p>

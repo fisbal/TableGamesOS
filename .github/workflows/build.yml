@@ -89,6 +89,8 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en SIZE=960x540 PHONE=320x640 SHOTS=screens/box-small timeout 150 node scripts/check-box.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr GAMES=shelf,trento,greedy,finalo,lettra SHOTS=screens/pad timeout 420 node scripts/check-pad.mjs
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvsize timeout 90 node scripts/check-tvsize.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/remote timeout 150 node scripts/check-remote.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en PHONE=1024x768 SHOTS=screens/remote-tablet timeout 150 node scripts/check-remote.mjs
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvround timeout 150 node scripts/check-tvround.mjs
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvsolo timeout 180 node scripts/check-tvsolo.mjs
           APP_URL=http://127.0.0.1:4173/ SIDE=1 LANG_UI=en GAMES=spider,sudoku,blocks SHOTS=screens/tvsolo-side timeout 150 node scripts/check-tvsolo.mjs

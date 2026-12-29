@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { openBox, prettyNumber } from '../../net/tvbox';
+import { openBox, prettyNumber, type OnBox } from '../../net/tvbox';
 import { useI18n, type Lang } from '../i18n';
 import { Brand } from '../ui/Brand';
 import { TvShell } from './Shell';
@@ -23,6 +23,16 @@ export function TvBox() {
   const [table, setTable] = useState('');
   const now = useRef('');
   now.current = table;
+  const news = useRef<Omit<OnBox, 'code'> | null>(null);
+  if (!table) news.current = null;
+
+  /** Leaves the table at once: a TV stick at work can be slow to go back a step, or not do it at all. */
+  const leave = useRef(() => {
+    if (!now.current) return false;
+    setTable('');
+    history.back();
+    return true;
+  }).current;
 
   useEffect(() => {
     const off = () => setTable('');
@@ -30,8 +40,10 @@ export function TvBox() {
       number: setNumber,
       line: setUp,
       name: tvName,
+      now: () => (now.current ? { game: '', n: 0, playing: false, ...news.current, code: now.current } : null),
       ask(a) {
-        if (a.t === 'stop') return void (now.current === a.code && history.back());
+        if (a.t === 'what') return;
+        if (a.t === 'stop') return void (now.current === a.code && leave());
         setLang(a.lang as Lang);
         // one step in the history for "a table is on": Back leaves it, and Back again leaves the app
         if (!now.current) history.pushState({ tgos: 'on' }, '');
@@ -41,14 +53,14 @@ export function TvBox() {
     addEventListener('popstate', off);
     // the remote's Back button in our TV app: true = a table was on, and is left
     const app = window as { __tvBack?: () => boolean };
-    app.__tvBack = () => !!now.current && (history.back(), true);
+    app.__tvBack = leave;
     return () => (close(), removeEventListener('popstate', off), void delete app.__tvBack);
-  }, [setLang]);
+  }, [setLang, leave]);
 
   // "the table is closed" stays readable for a moment
   const bye = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(bye.current), [table]);
-  if (table) return <TvShell key={table} table={table} box={{ closed: () => void (bye.current = setTimeout(() => history.back(), 7000)) }} />;
+  if (table) return <TvShell key={table} table={table} box={{ news: (x) => void (news.current = x), closed: () => void (bye.current = setTimeout(leave, 7000)) }} />;
 
   return (
     <div className="box" data-testid="box">
