@@ -16,11 +16,12 @@ import { EndStage, preloadPodium } from '../ui/Podium';
 import { placeEmoji, ranking } from '../ui/ranking';
 import { OPEN_GAMES, PadBar, setPoint } from '../pad/point';
 import { ShelfGrid } from '../ui/Shelf';
+import { OnTv } from './table';
 import './tv.css';
 
 /** Tables of cards and dice are enlarged as far as they fit (the others already fill the screen). Needs the `zoom` of browsers since
  *  2024, which measures and draws in the same pixels; older ones keep the plain size. */
-const ENLARGED = new Set(['surpass', 'jokero', 'finalo', 'trento', 'greedy', 'cascade']);
+const ENLARGED = new Set(['surpass', 'jokero', 'trento', 'greedy', 'cascade']);
 const MOST = 1.8;
 const canZoom = 'currentCSSZoom' in Element.prototype;
 
@@ -180,7 +181,7 @@ export function TvScreen({ table }: { table: string }) {
           <span className="tv-code">{snap.status === 'lobby' ? '' : snap.code}</span>
         </header>
         <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt'} ref={main}>
-          {snap.status === 'lobby' ? <TvLobby snap={snap} host={host} /> : <cg.Board key={snap.gameId} snap={{ ...snap, players: everyone }} send={send} live={live} playerName={name} playerColor={color} />}
+          {snap.status === 'lobby' ? <TvLobby snap={snap} host={host} /> : <OnTv.Provider value={true}><cg.Board key={snap.gameId} snap={{ ...snap, players: everyone }} send={send} live={live} playerName={name} playerColor={color} /></OnTv.Provider>}
         </main>
         {snap.status !== 'ended' && <PadBar quiet={snap.status === 'lobby' || !OPEN_GAMES.has(snap.gameId)} root={main} name={(id) => bare(name(id))} color={color} />}
         {snap.status === 'ended' && (

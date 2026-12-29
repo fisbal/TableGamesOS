@@ -15,6 +15,9 @@ export function FacesProvider({ players, children }: { players: PublicPlayer[]; 
   return <Faces.Provider value={map}>{children}</Faces.Provider>;
 }
 
+/** The painted person behind a seat colour, if any. */
+export const useFace = (color: number) => useContext(Faces).get(color);
+
 export function Avatar({ name, color, size = 36 }: { name: string; color: number; size?: number }) {
   const c = AVATAR_COLORS[color % AVATAR_COLORS.length];
   const face = useContext(Faces).get(color);

@@ -6,6 +6,7 @@ import { FOUR, PRISM, TWO, cardOf, colourOf, isPrism, kindOf } from '../../../ga
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
 import { flyLabel, flyTo } from '../../ui/fly';
+import { TvTable, useTv } from '../../tv/table';
 import { FCard, Mark } from './Card';
 import { GOLD, boxOf, burst, fountain, jolt, paint, rays, shake, sign, slam, wave } from './fx';
 import '../../finalo.css';
@@ -92,6 +93,7 @@ export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: B
     }
   });
   const rootRef = useRef<HTMLDivElement>(null);
+  const tv = useTv();
 
   const hand = useMemo(() => v.hand.slice().sort((a, b) => order(a) - order(b)), [v.hand.join()]);
   const rows = useMemo(() => {
@@ -287,72 +289,92 @@ export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: B
   const early = myTurn && v.hand.length === 2 && v.can.length > 0;
   const forgot = v.open && v.open !== you && me ? v.open : null;
 
+  const arena = (
+    <div className="fo-arena">
+      <div key={status} className={'turn-banner fo-status' + (myTurn ? ' is-mine' : '')} data-testid="fstatus" role="status">
+        {status}
+      </div>
+      <div className="fo-table">
+        <Ring back={v.dir === -1} />
+        <button type="button" className={'fo-deck' + (canDraw ? ' is-on' : '') + (canDraw && !v.can.length ? ' is-hot' : '')} disabled={!canDraw} onClick={() => act({ t: 'draw' })} data-testid="fdraw">
+          <span data-zone="deck">
+            <FCard c="back" />
+          </span>
+          <small>
+            {t('finalo.deck')} · {v.deck}
+          </small>
+        </button>
+        <div className="fo-pilebox">
+          <div className="fo-pile" data-zone="pile" data-testid="fpile" data-top={top}>
+            {v.pile.map((c, i) => (
+              <span key={c} style={{ transform: `rotate(${i === v.pile.length - 1 ? tilt(c) / 3 : tilt(c)}deg)` }}>
+                <FCard c={c} />
+              </span>
+            ))}
+          </div>
+          <span className="fo-colour" key={v.colour} data-testid="fcolour" data-colour={v.colour}>
+            <Mark c={v.colour} />
+            {t('finalo.c.' + v.colour)}
+          </span>
+        </div>
+        {say && (
+          <div key={say.key} className={'fo-say is-' + (say.tone || 'plain')} data-testid="fsay">
+            {say.text}
+          </div>
+        )}
+      </div>
+      {forgot && !over && (
+        <button className="btn fo-catch" onClick={() => act({ t: 'catch' })} data-testid="fcatch">
+          {t('finalo.catch', { name: playerName(forgot) })}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className={'fo fo-now' + v.colour} ref={rootRef}>
       {/* ---------- other players ---------- */}
-      <div className="fo-seats" data-count={others.length}>
-        {others.map((p) => (
-          <div key={p.id} className={'fo-seat' + (v.turn === p.id && !over ? ' is-active' : '') + (p.cards === 1 ? ' is-last' : '')} data-seat={p.id}>
-            <Avatar name={face(p.id)} color={playerColor(p.id)} size={34} />
-            <div className="fo-seat-body">
-              <span className="fo-name">{playerName(p.id)}</span>
-              <span className="fo-seat-line">
-                <span className="fo-minis" aria-hidden>
-                  {Array.from({ length: Math.min(p.cards, 7) }, (_, i) => (
-                    <i key={i} />
-                  ))}
+      {tv ? (
+        <TvTable
+          players={v.players.map((p) => ({
+            id: p.id,
+            name: playerName(p.id),
+            color: playerColor(p.id),
+            active: v.turn === p.id && !over,
+            hot: p.cards === 1,
+            beat: p.cards,
+            big: <><i className="fo-mini" aria-hidden /> {p.cards}</>,
+            small: v.goal > 0 && t('finalo.points', { n: p.score }),
+            flag: p.called && t('finalo.call'),
+          }))}
+        >
+          {arena}
+        </TvTable>
+      ) : (
+        <div className="fo-seats" data-count={others.length}>
+          {others.map((p) => (
+            <div key={p.id} className={'fo-seat' + (v.turn === p.id && !over ? ' is-active' : '') + (p.cards === 1 ? ' is-last' : '')} data-seat={p.id}>
+              <Avatar name={face(p.id)} color={playerColor(p.id)} size={34} />
+              <div className="fo-seat-body">
+                <span className="fo-name">{playerName(p.id)}</span>
+                <span className="fo-seat-line">
+                  <span className="fo-minis" aria-hidden>
+                    {Array.from({ length: Math.min(p.cards, 7) }, (_, i) => (
+                      <i key={i} />
+                    ))}
+                  </span>
+                  <b key={p.cards} title={cardsText(p.cards)}>
+                    {p.cards}
+                  </b>
+                  {v.goal > 0 && <small>{t('finalo.points', { n: p.score })}</small>}
                 </span>
-                <b key={p.cards} title={cardsText(p.cards)}>
-                  {p.cards}
-                </b>
-                {v.goal > 0 && <small>{t('finalo.points', { n: p.score })}</small>}
-              </span>
+              </div>
+              {p.called && <span className="fo-called">{t('finalo.call')}</span>}
             </div>
-            {p.called && <span className="fo-called">{t('finalo.call')}</span>}
-          </div>
-        ))}
-      </div>
-
-      {/* ---------- the table ---------- */}
-      <div className="fo-arena">
-        <div key={status} className={'turn-banner fo-status' + (myTurn ? ' is-mine' : '')} data-testid="fstatus" role="status">
-          {status}
+          ))}
         </div>
-        <div className="fo-table">
-          <Ring back={v.dir === -1} />
-          <button type="button" className={'fo-deck' + (canDraw ? ' is-on' : '') + (canDraw && !v.can.length ? ' is-hot' : '')} disabled={!canDraw} onClick={() => act({ t: 'draw' })} data-testid="fdraw">
-            <span data-zone="deck">
-              <FCard c="back" />
-            </span>
-            <small>
-              {t('finalo.deck')} · {v.deck}
-            </small>
-          </button>
-          <div className="fo-pilebox">
-            <div className="fo-pile" data-zone="pile" data-testid="fpile" data-top={top}>
-              {v.pile.map((c, i) => (
-                <span key={c} style={{ transform: `rotate(${i === v.pile.length - 1 ? tilt(c) / 3 : tilt(c)}deg)` }}>
-                  <FCard c={c} />
-                </span>
-              ))}
-            </div>
-            <span className="fo-colour" key={v.colour} data-testid="fcolour" data-colour={v.colour}>
-              <Mark c={v.colour} />
-              {t('finalo.c.' + v.colour)}
-            </span>
-          </div>
-          {say && (
-            <div key={say.key} className={'fo-say is-' + (say.tone || 'plain')} data-testid="fsay">
-              {say.text}
-            </div>
-          )}
-        </div>
-        {forgot && !over && (
-          <button className="btn fo-catch" onClick={() => act({ t: 'catch' })} data-testid="fcatch">
-            {t('finalo.catch', { name: playerName(forgot) })}
-          </button>
-        )}
-      </div>
+      )}
+      {!tv && arena}
 
       {/* ---------- me ---------- */}
       {me && (
