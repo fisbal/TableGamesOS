@@ -211,7 +211,7 @@ const GAMES = {
       for (let k = 0; k < g.length; k++) {
         if (g[k]) continue;
         await p.click(`[data-testid=bk-${k}]`, { timeout: 1500 }).catch(() => {});
-        if ((await state(p, 'blocks')).moves > m) break;
+        if ((await state(p, 'blocks')).moves > m || (await p.locator('[data-over]').count())) break;
       }
     }
     if (!(await ended(p))) problems.push('blocks: no end screen');

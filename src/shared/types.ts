@@ -151,6 +151,8 @@ export interface PadView {
   at: number;
   /** chess and checkers: the square pointed at, and what the player has started */
   board?: { at: number; sel: number | null; targets: number[]; captures: number[] };
+  /** one-player games: what the player has picked up, in the game's own words */
+  tell?: string;
 }
 
 /** What one player sees of a vote. Ballots stay secret: only the counts are shared. */

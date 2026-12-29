@@ -72,6 +72,6 @@
   .ch-list b { font-size: .8rem; }
   .ch-homes i { width: 10px; height: 10px; }
   .ch-tag { max-width: 74px; padding: 1px 7px; font-size: .68rem; }
-  .ch-say { font-size: 1rem; padding: 8px 14px; }
+  .ch-say { left: calc(50% - 48px); max-width: calc(100% - 118px); box-sizing: border-box; font-size: 1rem; padding: 8px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .ch-say { animation-duration: 1.9s; } }

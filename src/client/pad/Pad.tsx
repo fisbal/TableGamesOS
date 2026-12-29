@@ -31,47 +31,56 @@ export const PadButton = () => {
 };
 
 const keyOf = (b: HTMLElement, i: number) => b.dataset.seat ?? b.dataset.testid ?? 'b' + i;
-const textOf = (b: HTMLElement) => (b.textContent?.trim() || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').slice(0, 70);
+const textOf = (b: HTMLElement) => (b.dataset.padName || b.textContent?.trim() || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').slice(0, 70);
 
 const CLICKS = 'button:not(:disabled), [role=button], [data-pad], input:not(:disabled)';
 /** the large button of the moment, most urgent first */
-const MAIN = ['.fo-catch', '.fo-callbtn.is-late', '.lo-shout', '.btn-big', '.btn-gold', '.fo-callbtn'];
+const MAIN = ['[data-pad-main]', '.fo-catch', '.fo-callbtn.is-late', '.lo-shout', '.btn-big', '.btn-gold', '.fo-callbtn'];
 /** where to start: what the game itself lights up */
-const FIRST = ['.is-playable', 'input', '.ltile', '.is-can', '.sp-vow', '.jk-pile.is-hot', '.gr-card', '.btn-gold', '.is-on'];
+const FIRST = ['[data-pad-first]', '.is-playable', 'input', '.ltile', '.is-can', '.sp-vow', '.jk-pile.is-hot', '.gr-card', '.btn-gold', '.is-on'];
 const mid = (b: Element) => {
   const r = b.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+  const h = r.height * (Number((b as HTMLElement).dataset.padH) || 1); // a card under others: only the strip that is seen
+  return { x: r.left + r.width / 2, y: r.top + h / 2, w: r.width, h };
+};
+type Spot = ReturnType<typeof mid>;
+const closest = (all: HTMLElement[], to: Spot) => {
+  const far = (b: HTMLElement) => ((c) => Math.hypot(c.x - to.x, c.y - to.y))(mid(b));
+  const near = all.filter((b) => b.closest('[data-pad-free]'));
+  return near.length ? near.reduce((a, b) => (far(b) < far(a) ? b : a)) : undefined;
 };
 /** The next thing in that direction, as the eye sees it. */
 function toward(all: HTMLElement[], from: HTMLElement, d: Dir) {
   const a = mid(from), flat = d === 'left' || d === 'right', sign = d === 'left' || d === 'up' ? -1 : 1;
+  // cards in columns, tiles in a heap: no lines to follow
+  const free = !!from.closest('[data-pad-free]');
   let best: HTMLElement | undefined, least = Infinity;
   for (const b of all) {
     if (b === from) continue;
     const c = mid(b);
     const on = sign * (flat ? c.x - a.x : c.y - a.y), off = Math.abs(flat ? c.y - a.y : c.x - a.x);
     // to the side: on the same line only. Up and down: another line, the nearest one first
-    if (on < 3 || (flat ? off > Math.max(a.h, c.h) * 0.5 : on < Math.min(a.h, c.h) * 0.45)) continue;
+    if (on < (free && flat ? a.w * 0.4 : 3) || (flat ? !(free && b.closest('[data-pad-free]')) && off > Math.max(a.h, c.h) * 0.5 : on < Math.min(a.h, c.h) * 0.45)) continue;
     const far = flat ? on + off : on * 2 + Math.max(0, off - (a.w + c.w) / 4);
     if (far < least) (least = far), (best = b);
   }
   // at the end of a line: the next one of the same group (a hand of cards on two lines)
-  if (!best && flat) {
+  if (!best && flat && !free) {
     const group = all.filter((b) => b.parentElement === from.parentElement);
     best = group[group.indexOf(from) + sign];
   }
   return best;
 }
 
-/** `open`: nothing secret in the hand, the TV shows what is pointed at. `menu`: what stands behind the Menu button. */
-export function Pad({ root, send, active, beat, waiting, open, title, menu, chat }: { root: RefObject<HTMLElement | null>; send(m: ClientMsg): void; active: boolean; beat: number; waiting: string; open: boolean; title: string; menu?: ReactNode; chat?: boolean }) {
+/** `tall`: a larger screen. `glow`: a game with cards of one player, for all to see: walked by what the eye sees, and the TV shows it. `open`: nothing secret in the hand, the TV shows what is pointed at. `menu`: what stands behind the Menu button. */
+export function Pad({ root, send, active, beat, waiting, open, glow, tall, title, menu, chat }: { root: RefObject<HTMLElement | null>; send(m: ClientMsg): void; active: boolean; beat: number; waiting: string; open: boolean; glow?: boolean; tall?: boolean; title: string; menu?: ReactNode; chat?: boolean }) {
   const { t } = useI18n();
   const glass = useRef<HTMLDivElement>(null);
   const [menuOn, setMenuOn] = useState(false);
   /** has the player moved since their turn came? until then, the best thing to start with is pointed at */
   const touched = useRef(false);
   useEffect(() => void (active && (touched.current = false)), [active]);
-  const here = useRef<{ el: HTMLElement | null; id: string }>({ el: null, id: '' });
+  const here = useRef<{ el: HTMLElement | null; id: string; at?: Spot; free?: boolean }>({ el: null, id: '' });
   const cur = useRef({ key: '', row: null as Element | null, sq: -1, board: false });
   const sent = useRef('');
   const live = useRef({ active, beat });
@@ -132,23 +141,28 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
     const all = rows.flatMap((r) => r.items);
     const tell = (n: { any: boolean; text: string; main: string; undo: boolean }) => setNow((o) => (JSON.stringify(o) === JSON.stringify(n) ? o : n));
     if (eye) {
-      if (sent.current !== 'null') {
-        sent.current = 'null';
-        setPoint('me', null);
-        if (open) send({ t: 'pad', pad: null });
-      }
+      const show = (pad: PadView | null) => {
+        const news = JSON.stringify(pad) + (pad ? live.current.beat : '');
+        if (sent.current === news) return;
+        sent.current = news;
+        setPoint('me', pad);
+        if (open || glow) send({ t: 'pad', pad });
+      };
       const h = here.current;
+      if (h.el && el.contains(h.el)) h.at = mid(h.el);
       const best = () => FIRST.map((q) => all.find((b) => b.matches(q))).find(Boolean);
       let at = h.el && all.includes(h.el) ? h.el : null;
       if (!touched.current) at = best() ?? at;
       const kept = !!at && at === h.el;
       at ??= (h.id && all.find((b) => b.dataset.testid === h.id)) || null;
+      if (!at && all.length && h.at && h.free) at = closest(all, h.at) ?? best() ?? null;
       if (!at && all.length) {
         const near = h.el && all.find((b) => b.parentElement === h.el!.parentElement);
         at = near ?? best() ?? all[0]!;
       }
-      here.current = { el: at, id: at?.dataset.testid ?? '' };
+      here.current = { el: at, id: at?.dataset.testid ?? '', at: at ? mid(at) : h.at, free: !!at?.closest('[data-pad-free]') };
       mark(at, !kept);
+      show(glow && !win && at ? { items: [{ k: at.dataset.testid ?? '', text: textOf(at) }], at: 0, tell: el.querySelector<HTMLElement>('[data-pad-tell]')?.dataset.padTell } : null);
       const main = MAIN.map((q) => all.find((b) => b.matches(q))).find(Boolean);
       return tell({ any: all.length > 0, text: '', main: main ? textOf(main) : '', undo: false });
     }
@@ -185,7 +199,7 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
     here.current.el = to;
     const main = all.find((b) => b.classList.contains('btn-big'));
     tell({ any: !!pad, text: at >= 0 ? textOf(all[at]!) : '', main: main ? textOf(main) : '', undo: !!board && board.state().sel !== null });
-  }, [look, mark, open, root, send]);
+  }, [look, mark, open, glow, root, send]);
 
   const soon = useCallback(() => {
     refresh();
@@ -252,7 +266,20 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
       if (!b || !rows[0]?.items.includes(b)) return soon();
       const field = !!b.closest('[data-pad-field]');
       if (b instanceof HTMLInputElement) return b.focus(); // the keyboard of the phone
+      const heap = b.closest<HTMLElement>('[data-pad-free]'), was = heap?.dataset.padFree, spot = mid(b);
       b.click();
+      if (heap || b.closest('[data-pad-stay]')) {
+        // a card has gone from here (or has been picked up): on to what lies closest to where it was
+        setTimeout(() => {
+          if (heap && heap.dataset.padFree !== was) {
+            const next = look().rows[0]?.items.filter((x) => x !== b && heap.contains(x)) ?? [];
+            if (next.length) here.current = { el: next.find((x) => x.dataset.padNext) ?? closest(next, spot)!, id: '' };
+            if (here.current.el) (here.current.id = here.current.el.dataset.testid ?? ''), mark(here.current.el, true);
+          }
+          refresh();
+        }, 40);
+        return;
+      }
       // from the hand to where the card or the letter goes, and back
       setTimeout(() => {
         const el = root.current;
@@ -279,8 +306,9 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
     const all = rows.flatMap((r) => r.items);
     if (board && board.state().sel !== null) board.cancel();
     else (eye ? MAIN.map((q) => all.find((b) => b.matches(q))).find(Boolean) : all.find((b) => b.classList.contains('btn-big')))?.click();
+    if (glow) touched.current = false; // on to what a hint shows, or to the card just drawn
     soon();
-  }, [look, soon]);
+  }, [look, glow, soon]);
 
   useEffect(() => {
     refresh();
@@ -293,9 +321,11 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
   }, [refresh, send]);
 
   /* ---------- the board on the console's screen ---------- */
+  const [late, setLate] = useState(false);
   useLayoutEffect(() => {
     const el = root.current, box = glass.current;
-    if (!el || !box) return;
+    // drawn before the board it shows (the shelf, opened with the console already on): once more, before anything is painted
+    if (!el || !box) return setLate(true);
     el.classList.add('is-lcd');
     const css = el.style;
     const fit = () => {
@@ -348,7 +378,7 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
       for (const k of ['--x', '--y', '--w-lcd', '--h-lcd', '--lcd']) css.removeProperty(k);
       for (const x of el.querySelectorAll<HTMLElement>('[data-point]')) delete x.dataset.point;
     };
-  }, [root, open]);
+  }, [root, open, late]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -365,7 +395,7 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
 
   const label2 = now.undo ? t('pad.undo') : now.main;
   return (
-    <section className={'pad' + (now.any ? ' is-live' : '') + (open ? '' : ' is-hand')} data-testid="pad" data-nopad>
+    <section className={'pad' + (now.any ? ' is-live' : '') + (open && !tall ? '' : ' is-hand')} data-testid="pad" data-nopad>
       <div className="pad-body">
         <svg className="pad-lower" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           <path d="M0 9C30 -3 70 -3 100 9V100H0Z" fill="url(#pad-felt)" />

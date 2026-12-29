@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { BoardProps } from '../registry';
 import { canMove, locate, runLength, tapMove, type SAction, type SView } from '../../../games/spider/logic';
 import { useI18n } from '../../i18n';
@@ -42,6 +43,7 @@ export function SpiderBoard({ snap, send }: BoardProps) {
   const [ref, { w, h }] = useSize<HTMLDivElement>();
   const act = (action: SAction) => send({ t: 'action', action });
   const live = snap.status === 'playing';
+  const [hold, setHold] = useState<number | null>(null);
 
   const tight = w < 700;
   const cw = Math.floor(Math.max(0, Math.min((w - 9 * 3) / 10, h / 5.2, 112)));
@@ -100,6 +102,8 @@ export function SpiderBoard({ snap, send }: BoardProps) {
     <SoloFrame
       snap={snap}
       send={send}
+      main="deal"
+      tell={hold === null ? '' : 'hold:' + hold}
       message={message}
       tools={[{ id: 'deal', label: t('spider.deal'), onClick: deal, disabled: !live || !deals, badge: deals }]}
       facts={[[t('solo.moves'), v.moves], [t('solo.score'), c.score.toLocaleString(lang === 'fr' ? 'fr-CA' : 'en-CA')], [t('spider.runs'), `${c.done.length}/8`, 'extra']]}
@@ -114,6 +118,7 @@ export function SpiderBoard({ snap, send }: BoardProps) {
           h={h}
           origin={{ x: X(9), y: y0 }}
           hot={hot}
+          onHold={setHold}
           frozen={!live}
           onTap={(uid) => {
             if (c.stock.includes(uid)) {

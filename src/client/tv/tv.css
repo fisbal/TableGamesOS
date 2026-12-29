@@ -11,7 +11,7 @@
 .tv-code { justify-self: end; font: 700 1.15rem/1 var(--f-display); letter-spacing: .16em; color: var(--muted); }
 .tv .tv-main { flex: 1; min-height: 0; overflow: hidden; }
 .tv .felt { padding: 10px 26px 16px; display: flex; flex-direction: column; }
-.tv .felt > * { zoom: var(--tv-zoom, 1); width: 100%; max-width: none; flex: 0 0 auto; margin-block: auto; }
+.tv .felt > * { width: 100%; max-width: none; flex: 0 0 auto; margin-block: auto; }
 
 /* what only a finger could use */
 .tv button, .tv .board3d-tools, .tv .sp-overlay { pointer-events: none; }
@@ -37,16 +37,18 @@
 .tv-seats li.is-away { opacity: .45; }
 .tv-seats b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
 .tv-seats.is-many b { font-size: .78rem; }
-.tv-shelf { gap: 12px; }
-.tv .shelf { flex: 1; min-height: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px; --k: .44; --pic: 62px; }
+.tv-shelf { gap: 8px; }
+.tv .shelf { flex: 3.25; min-height: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 9px; --k: .36; --pic: 50px; }
+.tv .shelf.is-solo { flex: 1; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); --k: .34; }
+.tv .shelf.is-solo .shelf-name { font-size: .8rem; }
+.tv .shelf-alone { flex: none; margin: 0; font-size: 1rem; }
 .tv .shelf-pic { flex: 1; min-height: 0; height: auto; }
-.tv .shelf-name { flex: none; font-size: .94rem; padding: 7px 0; min-height: 0; white-space: nowrap; letter-spacing: 0; }
+.tv .shelf-name { flex: none; font-size: .92rem; padding: 5px 0; min-height: 0; white-space: nowrap; letter-spacing: 0; }
 .tv .shelf-game.is-on { transform: scale(1.05); z-index: 1; }
-.tv-chosen { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 18px; align-items: center; padding: 10px 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); animation: rise .35s ease; }
-.tv-chosen h2 { margin: 0; grid-row: 1 / 3; max-width: 7.5em; font: 700 1.55rem/1.05 var(--f-display); color: var(--gold-hi); }
+.tv-chosen { flex: none; display: flex; justify-content: space-between; gap: 18px; align-items: center; margin-top: 4px; padding: 9px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); animation: rise .35s ease; }
+.tv-chosen h2 { margin: 0; font: 700 1.35rem/1.05 var(--f-display); color: var(--gold-hi); white-space: nowrap; }
 .tv-chosen p { margin: 0; font-size: 1rem; line-height: 1.25; }
 .tv-chosen .tv-next { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-.tv-how { margin: 0; text-align: center; font-size: 1rem; }
 @keyframes tv-in { from { opacity: 0; transform: scale(.5); } }
 
 /* these fill a phone's screen by themselves; here the frame decides, and what is under the table counts too */
@@ -62,7 +64,7 @@
 .tv .end { font-size: 1.15rem; }
 /* 3D boards take all the height there is */
 .tv .felt > :is(.ch, .chess) { flex: 1 1 0; min-height: 0; margin: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
-.tv .ch { grid-template-columns: minmax(0, 1fr) 300px; }
+.tv .ch { grid-template-columns: minmax(0, 1fr) 312px; }
 .tv .ch-board { height: auto; min-height: 0; }
 .tv .chess-stage { min-height: 0; }
 .tv .chess-stage .board3d { flex: 1; height: auto; min-height: 0; }
@@ -70,19 +72,7 @@
 .tv .chess-side > .muted.small, .tv .chess-actions { display: none; }
 .tv .lettra-board { --cell: min(calc((100vw - 390px) / 15.8), calc((100vh - 170px) / 15.8)); }
 .tv .lettra-bar { padding: 8px; }
-.tv .gr-main { max-width: calc((100vh - 230px) * 4 / 3); }
-.tv .greedy details { display: none; }
-/* nothing to hold in the hand: what is on the table may be larger */
-.tv .cascade .centre { --cw: 104px; }
-.tv .cascade .opps { --cw: 92px; }
-.tv .cascade .opps[data-count="9"], .tv .cascade .opps[data-count="10"] { --cw: 84px; }
-.tv .jk-seats.is-many { flex-wrap: wrap; overflow: visible; }
-.tv .jk-seats.is-many .jk-seat { width: 160px; }
-.tv .greedy { align-items: center; }
-.tv .greedy .score-note { display: none; }
-.tv .greedy .tray { min-height: 190px; }
-.tv .greedy:has(.score-row:nth-child(7)) { grid-template-columns: 430px 1fr; }
-.tv .greedy:has(.score-row:nth-child(7)) .score-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tv .gr-main { max-width: calc((100vh - 212px) * 4 / 3); }
 .tv .felt > .lo { flex: 1 1 0; min-height: 0; margin: 0; }
 .tv .lo-top { flex: 1; min-height: 0; grid-template-columns: 320px minmax(0, 1fr) 210px; }
 .tv .lo-all span { font-size: .95rem; }
@@ -97,15 +87,6 @@
 .tv .lo-say em { font-size: 1.6rem; }
 .tv .lo-time { grid-column: 1; justify-self: stretch; }
 .tv .lo-rail { grid-column: 1 / 3; justify-content: center; }
-/* Trento: dice as wide as the screen allows, seen from the sofa */
-.tv .tr { min-height: 0; gap: 8px; }
-.tv .tr-seats:not(:has(.tr-seat:nth-child(8))) .tr-seat { --sh: 86px; }
-.tv .tr-seat { padding: 6px 6px 5px; gap: 3px; }
-.tv .tr-name { font-size: 1.05rem; }
-.tv .tr-arena { gap: 8px; }
-.tv .tr-status { font-size: 1.3rem; }
-.tv .tr-tray { width: min(850px, 100%); min-height: 140px; padding: 22px; }
-.tv .tr-tray :is(.tr-die, .tr-ghost) { --s: 96px; }
-.tv .tr-gauge { width: min(680px, 100%); }
-.tv .tr-sum { min-height: 36px; margin-top: 2px; font-size: 1.15rem; }
-.tv .tr-warline { min-height: 50px; font-size: 1.15rem; }
+.tv .sp-summary .btn { display: none; }
+/* the pencil that gets shorter: step by step, a smooth one painted the whole time */
+.tv .gr-clock-body { transition: none; filter: none; }

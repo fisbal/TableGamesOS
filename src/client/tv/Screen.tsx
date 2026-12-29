@@ -16,13 +16,9 @@ import { EndStage, preloadPodium } from '../ui/Podium';
 import { placeEmoji, ranking } from '../ui/ranking';
 import { OPEN_GAMES, PadBar, setPoint } from '../pad/point';
 import { ShelfGrid } from '../ui/Shelf';
+import { OnTv } from './table';
 import './tv.css';
 
-/** Tables of cards and dice are enlarged as far as they fit (the others already fill the screen). Needs the `zoom` of browsers since
- *  2024, which measures and draws in the same pixels; older ones keep the plain size. */
-const ENLARGED = new Set(['surpass', 'jokero', 'finalo', 'trento', 'greedy', 'cascade']);
-const MOST = 1.8;
-const canZoom = 'currentCSSZoom' in Element.prototype;
 
 const bare = (s: string) => s.replace(/^🤖\s*/, '');
 
@@ -74,7 +70,8 @@ export function TvScreen({ table }: { table: string }) {
     const l = plugIn(table, {
       closed: (reason) => setClosed(reason),
       msg: (m) => {
-        if (m.t === 'snapshot') setSnap((last.current = m.snap));
+        // the answer to our own question, below: only news is drawn
+        if (m.t === 'snapshot') (m.snap.rev !== last.current?.rev || m.snap.status !== last.current.status) && setSnap((last.current = m.snap));
         else if (m.t === 'live') ears.current.forEach((f) => f(m.data));
         else if (m.t === 'pad') setPoint(m.from, m.pad);
         else if (m.t === 'closed') setClosed(m.reason);
@@ -88,10 +85,13 @@ export function TvScreen({ table }: { table: string }) {
       },
     });
     link.current = l;
+    // should a message ever get lost, the TV catches up by itself
+    const ask = setInterval(() => last.current && l.send({ t: 'watch' }), 8000);
     const moved = () => window.parent.dispatchEvent(new Event('tv-moved'));
     addEventListener('pointermove', moved);
     return () => {
       clearTimeout(id);
+      clearInterval(ask);
       removeEventListener('pointermove', moved);
       l.close();
     };
@@ -106,27 +106,17 @@ export function TvScreen({ table }: { table: string }) {
   const screen = !snap ? '' : snap.status === 'lobby' ? 'lobby' : 'game:' + snap.gameId + snap.players.length;
   useEffect(() => {
     if (!screen) return;
-    window.parent.postMessage({ tv: 'fresh', min: screen.startsWith('game:loto') ? 1100 : 0 }, location.origin);
-    let over = 0, zoom = 1, was = Infinity;
+    window.parent.postMessage({ tv: 'fresh', min: /^game:(loto|gribouille)/.test(screen) ? 1100 : 0 }, location.origin);
+    let over = 0, was = Infinity;
     const tooBig = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 3 || el.scrollWidth > el.clientWidth + 3;
-    /** the largest size, not above `from`, at which nothing is cut */
-    const enlarge = (el: HTMLElement, from: number) => {
-      for (zoom = from; ; zoom = Math.max(1, zoom - 0.05)) {
-        el.style.setProperty('--tv-zoom', zoom.toFixed(2));
-        if (zoom === 1 || !tooBig(el)) return;
-      }
-    };
-    const grows = canZoom && ENLARGED.has(screen.slice(5).replace(/\d+$/, ''));
-    main.current?.style.removeProperty('--tv-zoom');
-    if (grows && main.current) enlarge(main.current, MOST);
     const id = setInterval(() => {
       const el = main.current;
-      if (!el) return;
+      // the round table (table.tsx) always fits
+      if (!el || el.querySelector('.tvt')) return;
       // twice in a row: a card in the air is not a table that is too big
       over = tooBig(el) ? over + 1 : 0;
       if (over < 2) return;
       over = 0;
-      if (zoom > 1) return enlarge(el, zoom);
       // a table that grows with the room it gets would become smaller and smaller on the screen, and never fit
       const by = Math.max(el.scrollHeight / el.clientHeight, el.scrollWidth / el.clientWidth);
       if (by > was - 0.005 && by < 1.12) return;
@@ -179,15 +169,15 @@ export function TvScreen({ table }: { table: string }) {
           <b className="tv-name">{t(snap.status === 'lobby' ? 'shelf.title' : `${snap.gameId}.name`)}</b>
           <span className="tv-code">{snap.status === 'lobby' ? '' : snap.code}</span>
         </header>
-        <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt'} ref={main}>
-          {snap.status === 'lobby' ? <TvLobby snap={snap} host={host} /> : <cg.Board key={snap.gameId} snap={{ ...snap, players: everyone }} send={send} live={live} playerName={name} playerColor={color} />}
+        <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt' + (cg.solo ? ' is-solo' : '')} ref={main}>
+          {snap.status === 'lobby' ? <TvLobby snap={snap} host={host} /> : <OnTv.Provider value={true}><cg.Board key={snap.gameId} snap={{ ...snap, players: everyone }} send={send} live={live} playerName={name} playerColor={color} /></OnTv.Provider>}
         </main>
-        {snap.status !== 'ended' && <PadBar quiet={snap.status === 'lobby' || !OPEN_GAMES.has(snap.gameId)} root={main} name={(id) => bare(name(id))} color={color} />}
+        {snap.status !== 'ended' && <PadBar quiet={snap.status === 'lobby' || cg.solo || !OPEN_GAMES.has(snap.gameId)} root={main} name={(id) => bare(name(id))} color={color} />}
         {snap.status === 'ended' && (
           <EndStage live={saw} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: '', entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
             <div className="modal end" data-testid="tv-end">
               {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={84} />}
-              <h2 className="end-title">{winners.length ? t('end.wins', { name: winners.map((w) => bare(name(w))).join(', ') }) : t('end.draw')}</h2>
+              <h2 className="end-title">{winners.length ? t('end.wins', { name: winners.map((w) => bare(name(w))).join(', ') }) : t(cg.solo ? 'solo.over' : 'end.draw')}</h2>
               {winners.length > 0 && <p className="pod-trophy">{t(`trophy.${snap.gameId}`)}</p>}
               {reason && <p className="end-reason">{t(`${snap.gameId}.end.${reason}`)}</p>}
               {ranks.length > 1 && (
@@ -217,7 +207,7 @@ function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
   const { t } = useI18n();
   const cg = clientGame(snap.gameId)!;
   const game = GAMES[snap.gameId]!;
-  const max = Math.min(MAX_PLAYERS, game.maxPlayers);
+  const max = cg.solo ? MAX_PLAYERS : Math.min(MAX_PLAYERS, game.maxPlayers);
   const url = inviteUrl(snap.code);
   const qr = useMemo(() => {
     const q = qrcode(0, 'M');
@@ -251,12 +241,10 @@ function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
         <ShelfGrid snap={snap} />
         <div className="tv-chosen" key={snap.gameId} data-pick="shelf-ok">
           <h2 data-testid="tv-game">{t(`${snap.gameId}.name`)}</h2>
-          <p>{t(`${snap.gameId}.pitch`)}</p>
           <p className="tv-next">
             <span className="pulse" /> {enough ? t('tv.ready', { name: host }) : t('tv.wait')} · {t('home.minutes', { n: cg.minutes })}
           </p>
         </div>
-        <p className="tv-how">{t('shelf.tv', { name: host })}</p>
       </section>
     </div>
   );

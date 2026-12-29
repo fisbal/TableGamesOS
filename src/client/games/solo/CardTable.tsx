@@ -1,7 +1,7 @@
 import { sfx } from '../../sound/sound';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { CardBack, CardFace } from './PlayingCard';
-import { calm } from './Solo';
+import { calm, scaleOf, useTold } from './Solo';
 
 export interface CardPos {
   uid: number;
@@ -47,7 +47,9 @@ export function CardTable({
   group,
   canDrop,
   onDrop,
+  onHold,
   frozen,
+  stock,
 }: {
   deal: number;
   cards: CardPos[];
@@ -61,7 +63,11 @@ export function CardTable({
   group(uid: number): number[] | null;
   canDrop(uid: number, pile: string): boolean;
   onDrop(uid: number, pile: string): void;
+  /** the card picked up with the gamepad, for the TV */
+  onHold?(uid: number | null): void;
   frozen?: boolean;
+  /** gamepad: what the green button does with the pile of cards still to come */
+  stock?: string;
 }) {
   const ch = cw * 1.4;
   const box = useRef<HTMLDivElement>(null);
@@ -114,8 +120,9 @@ export function CardTable({
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
     const drag = held.current;
-    const dx = e.clientX - p.x;
-    const dy = e.clientY - p.y;
+    const k = scaleOf(box.current!);
+    const dx = (e.clientX - p.x) / k;
+    const dy = (e.clientY - p.y) / k;
     if (!drag) {
       if (Math.hypot(dx, dy) < 8) return;
       const uids = group(p.uid);
@@ -152,15 +159,51 @@ export function CardTable({
     setDrag(null);
     if (best) onDrop(p.uid, best);
   };
+  /* ---------- with the gamepad: OK picks a card up, OK on another place puts it down ---------- */
+  const [hold, setHold] = useState<number | null>(null);
+  const told = useTold('hold:');
+  const up1 = hold ?? (told ? Number(told) : null);
+  const lifted = up1 === null ? null : group(up1);
+  useEffect(() => setHold(null), [deal, frozen]);
+  const topOf = (q: Pile) => cards.filter((c) => Math.abs(c.x - q.x) < 1 && c.y > q.y - 1 && c.y < q.y + q.h).sort((a, b) => b.z - a.z)[0]?.uid;
+  /** where this card may go; one empty column is as good as another */
+  const goals = (uid: number) => {
+    const all = piles.filter((q) => canDrop(uid, q.id)).map((q) => ({ id: q.id, top: topOf(q) }));
+    const free = all.find((q) => q.top === undefined && q.id[0] === 't');
+    return all.filter((q) => q.top !== undefined || q.id[0] !== 't' || q === free);
+  };
+  useEffect(() => onHold?.(hold), [hold]);
+  const open = hold === null ? [] : goals(hold);
+  const stockTop = piles.find((q) => q.id === 'stock');
+  const next = stockTop && topOf(stockTop);
+  const play = (uid: number | undefined, pile?: string) => {
+    if (hold !== null) {
+      const to = open.find((q) => (uid === undefined ? q.id === pile : q.top === uid));
+      setHold(null);
+      if (to) onDrop(hold, to.id);
+      return;
+    }
+    if (uid === undefined) return;
+    const to = uid === next ? [] : goals(uid);
+    if (to.length > 1) return sfx('card'), setHold(uid);
+    if (to.length) return onDrop(uid, to[0]!.id);
+    if (!onTap(uid)) sfx('no', { vol: 0.6 });
+  };
+  const canPad = (uid: number) => !frozen && (hold === null ? uid === next || !!group(uid) : uid === hold || open.some((q) => q.top === uid));
+  const start = frozen || hold !== null ? undefined : hot.find((u) => group(u)) ?? cards.filter((c) => c.v !== null && c.z >= 30 && c.z < 60 && group(c.uid) && goals(c.uid).length)[0]?.uid ?? cards.filter((c) => c.v !== null && c.z >= 60 && group(c.uid) && goals(c.uid).length).sort((a, b) => b.x - a.x || b.y - a.y).at(-1)?.uid;
+  /** how much of a card is seen under the ones that lie on it */
+  const seen = (c: CardPos) => Math.min(1, ...cards.filter((q) => q.z > c.z && Math.abs(q.x - c.x) < 1 && q.y > c.y).map((q) => (q.y - c.y) / ch));
+  const place = [hold ?? '', ...cards.map((c) => Math.round(c.x) * 7 + Math.round(c.y))].join().split('').reduce((a, x) => (a * 31 + x.charCodeAt(0)) | 0, 7);
+
   const cancel = () => {
     press.current = null;
     setDrag(null);
   };
 
   return (
-    <div ref={box} className="ctable" style={{ width: w, height: h, ['--w' as any]: cw + 'px' }} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} data-testid="ctable">
+    <div ref={box} className="ctable" style={{ width: w, height: h, ['--w' as any]: cw + 'px' }} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} data-testid="ctable" data-pad-free={place}>
       {piles.map((p) => (
-        <button key={p.id} className={'cpile' + (p.hot ? ' is-hot' : '')} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} onClick={p.onTap} tabIndex={p.onTap ? 0 : -1} data-testid={'pile-' + p.id}>
+        <button key={p.id} className={'cpile' + (p.hot ? ' is-hot' : '')} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} onClick={(e) => (hold !== null && !e.detail ? play(undefined, p.id) : p.onTap?.())} data-nopad={(topOf(p) === undefined && (hold === null ? p.onTap && !frozen : open.some((q) => q.id === p.id)) ? undefined : true)} data-pad-main={(p.id === 'stock' && stock && next === undefined && hold === null) || undefined} data-pad-name={p.id === 'stock' ? stock : undefined} tabIndex={p.onTap ? 0 : -1} data-testid={'pile-' + p.id}>
           {p.label}
         </button>
       ))}
@@ -168,7 +211,7 @@ export function CardTable({
         cards.map((c) => {
           const at = drag?.uids.indexOf(c.uid) ?? -1;
           const x = ready ? c.x + (at >= 0 ? drag!.dx : 0) : origin.x;
-          const y = ready ? c.y + (at >= 0 ? drag!.dy : 0) : origin.y;
+          const y = ready ? c.y + (at >= 0 ? drag!.dy : lifted?.includes(c.uid) ? -cw * 0.16 : 0) : origin.y;
           const z = at >= 0 ? 900 + at : c.z;
           return (
             <div
@@ -177,13 +220,19 @@ export function CardTable({
                 if (el) els.current.set(c.uid, el);
                 else els.current.delete(c.uid);
               }}
-              className={'pc' + (at >= 0 ? ' is-drag' : '') + (c.flat ? ' is-flat' : '') + (hot.includes(c.uid) ? ' is-hot' : '')}
+              className={'pc' + (at >= 0 ? ' is-drag' : '') + (c.flat ? ' is-flat' : '') + (hot.includes(c.uid) ? ' is-hot' : '') + (lifted?.includes(c.uid) ? ' is-held' : '')}
               style={{ transform: `translate(${x}px, ${y}px)`, zIndex: z }}
               data-z={z}
               data-uid={c.uid}
               data-v={c.v ?? ''}
               data-testid={'card-' + c.uid}
               onPointerDown={(e) => down(e, c.uid)}
+              data-pad={canPad(c.uid) || undefined}
+              data-pad-first={c.uid === start || undefined}
+              data-pad-main={(!!stock && !frozen && hold === null && c.uid === next) || undefined}
+              data-pad-name={c.uid === next ? stock : undefined}
+              data-pad-h={canPad(c.uid) ? seen(c).toFixed(2) : undefined}
+              onClick={(e) => !e.detail && play(c.uid)}
             >
               <Card v={c.v} back={c.v === null} />
             </div>

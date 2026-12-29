@@ -1,0 +1,69 @@
+/* The table on the TV, read from the sofa: everything is a part of the height of the picture (cqh), so nothing has to be fitted afterwards. */
+.tv .felt > *:has(> .tvt) { flex: 1 1 0; min-height: 0; max-width: none; margin: 0; display: flex; align-items: stretch; gap: 0; }
+.tv .felt:has(.tvt) { padding: 6px 20px 14px; }
+.tvt { flex: 1; min-height: 0; container-type: size; position: relative; --f: 36cqh; }
+.tvt[data-side="2"] { --f: 30cqh; }
+.tvt[data-side="3"] { --f: 21cqh; }
+.tvt-side { position: absolute; display: flex; }
+.tvt-side:is(.is-left, .is-right) { top: 0; bottom: 0; width: 19cqw; flex-direction: column; justify-content: space-evenly; align-items: center; }
+.tvt-side.is-left { left: 0; }
+.tvt-side.is-right { right: 0; }
+.tvt-side.is-top { left: 19cqw; right: 19cqw; top: 0; height: 21cqh; justify-content: space-evenly; align-items: center; }
+/* around an oval: those at the corners come closer to the middle */
+.tvt[data-side="3"] .is-left .tvt-seat:not(:nth-child(2)) { translate: 1.6cqw; }
+.tvt[data-side="3"] .is-right .tvt-seat:not(:nth-child(2)) { translate: -1.6cqw; }
+
+.tvt-seat { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; transition: scale .3s cubic-bezier(.3,1.4,.5,1); }
+.tvt-seat.is-active { scale: 1.09; z-index: 2; }
+.tvt-seat.is-away { opacity: .4; }
+.tvt-head { display: flex; align-items: flex-end; justify-content: center; }
+.tvt-face { position: relative; display: block; flex: none; width: var(--f); height: var(--f); }
+/* the badge behind, as on the home page: the shoulders stay inside, the head comes out on top.
+   A clip, never a mask: masks of this size stop the software graphics of the emulated TV (tvapp-test.yml), and a stick is weak too */
+.tvt-face i { position: absolute; left: 8%; top: 15%; width: 84%; height: 84%; border-radius: 50%; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 78%, #fff), color-mix(in srgb, var(--c) 62%, #14120e)); box-shadow: 0 0 0 .5cqh rgba(11,10,8,.55), 0 1.4cqh 3cqh rgba(0,0,0,.4); }
+.tvt-seat.is-active .tvt-face i { box-shadow: 0 0 0 .8cqh var(--gold-hi), 0 0 5cqh 1.4cqh rgba(255,214,110,.6); }
+.tvt-face img { position: absolute; inset: 0; width: 100%; height: 100%; clip-path: inset(0 7% 0 7% round 0 0 43% 43%); }
+.tvt-face .avatar { position: absolute; left: 12%; top: 18%; width: 76% !important; height: 76% !important; }
+.tvt-plate { position: relative; margin-top: -2.6cqh; min-width: 19cqh; max-width: 19cqw; box-sizing: border-box; padding: .7cqh 2cqh .9cqh; border-radius: 1.8cqh; text-align: center; background: #14110c; box-shadow: 0 0 0 .22cqh rgba(242,217,138,.45), 0 .8cqh 2cqh rgba(0,0,0,.4); }
+.tvt-seat.is-active .tvt-plate { background: var(--gold-grad); color: #1a1405; box-shadow: 0 .8cqh 2cqh rgba(0,0,0,.4); }
+.tvt-seat.is-hot:not(.is-active) .tvt-plate { background: #7d1f2a; }
+.tvt-name { display: block; font-size: 4.4cqh; line-height: 1.12; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tvt-line { display: flex; align-items: center; justify-content: center; gap: 1.2cqh; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tvt-line strong { display: inline-flex; align-items: center; gap: 1.1cqh; font-size: 5.4cqh; line-height: 1.05; animation: pop .35s ease; }
+.tvt-line small { font-size: 3.4cqh; opacity: .85; }
+.tvt-flag { position: absolute; right: 0; top: 0; z-index: 3; padding: .5cqh 1.6cqh; border-radius: 9cqh; font-weight: 850; font-size: 3cqh; color: #2a1a02; background: var(--gold-grad); box-shadow: 0 .5cqh 1.6cqh rgba(0,0,0,.5); transform: rotate(5deg); animation: pop .4s ease; }
+.tvt[data-side="1"] .has-beside { --f: 29cqh; }
+.tvt-seat.has-beside.is-active { scale: 1.05; }
+.tvt[data-side="1"] .has-beside .tvt-beside { margin-left: -7cqh; }
+.tvt[data-side="2"] .has-beside { --f: 26cqh; }
+.tvt[data-side="3"] .is-left .has-beside, .tvt[data-side="3"] .is-right .has-beside { --f: 20cqh; }
+/* what a player has on the table, next to the face */
+.tvt-beside { position: relative; z-index: 1; flex: none; margin: 0 0 4cqh -3.5cqh; }
+.tvt-under { display: flex; align-items: center; justify-content: center; gap: .8cqh; margin-top: .4cqh; }
+.tvt-mini { display: inline-block; width: .62em; height: .88em; border-radius: .12em; background: linear-gradient(160deg, #3a2f20, #14100a); box-shadow: inset 0 0 0 .07em #d8ae3c, .13em -.07em 0 -.01em #14100a, .13em -.07em 0 .05em #d8ae3c; }
+
+/* many at the table: the plate beside the face along the top, everything a little smaller */
+.is-top .tvt-seat { flex-direction: row; --f: 18.5cqh; }
+.is-top .tvt-plate { margin: 3cqh 0 0 -1.6cqh; min-width: 0; max-width: 26cqh; }
+.tvt[data-top="4"] .is-top .tvt-seat { flex-direction: column; --f: 15.5cqh; }
+.tvt[data-top="4"] .is-top .tvt-plate { margin: -2.4cqh 0 0; min-width: 13cqh; padding-block: .3cqh .4cqh; }
+.tvt[data-top="4"] .is-top .tvt-name { font-size: 3cqh; }
+.tvt[data-top="4"] .is-top .tvt-line strong { font-size: 3.3cqh; }
+.tvt[data-side="3"] .tvt-plate { min-width: 16cqh; padding: .3cqh 1.5cqh .4cqh; }
+.tvt[data-side="3"] .tvt-name { font-size: 3.4cqh; }
+.tvt[data-side="3"] .tvt-line strong { font-size: 4.2cqh; }
+.tvt[data-side="3"] .tvt-line small { font-size: 2.7cqh; }
+
+.tvt-middle { position: absolute; left: 20.5cqw; right: 20.5cqw; top: 0; bottom: 0; display: grid; }
+.tvt:not([data-top="0"]) .tvt-middle { top: 23cqh; }
+.tvt .is-top .has-beside { --f: 16.5cqh; }
+.tvt .is-top .has-beside .tvt-beside { margin-bottom: 1cqh; }
+/* ten players: four small seats along the top, all in one strip */
+.tvt[data-top="4"] .is-top { height: 23cqh; align-items: flex-start; padding-top: 1.2cqh; box-sizing: border-box; }
+.tvt[data-top="4"] .is-top .tvt-seat.is-active { transform-origin: 50% 0; scale: 1.06; }
+.tvt[data-top="4"] .is-top .tvt-seat { --f: 14cqh; }
+.tvt[data-top="4"] .is-top .has-beside { --f: 13cqh; }
+.tvt[data-top="4"] .is-top .tvt-plate { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1.2cqh; max-width: 25cqh; padding-inline: 1.2cqh; }
+.tvt[data-top="4"] .is-top .tvt-name { flex: 1 0 100%; }
+.tvt[data-top="4"] .is-top .tvt-under { margin: 0; }
+.tvt[data-top="4"] .tvt-middle { top: 25.5cqh; }

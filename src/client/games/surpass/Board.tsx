@@ -6,6 +6,7 @@ import { COMET_BASE, colourOf, deckFor, isComet, legalPlays, shapeFor, suggestPl
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
 import { flyLabel, flyTo } from '../../ui/fly';
+import { MiniCard, TvTable, useTv, useTvClose } from '../../tv/table';
 
 /* ------------------------------------------------------------- card art */
 
@@ -207,6 +208,7 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
   const [swapMode, setSwapMode] = useState(false);
   const [hintPass, setHintPass] = useState(false);
   const [summary, setSummary] = useState<SView['lastRound']>(null);
+  useTvClose(summary, () => setSummary(null), snap.rev);
   const [coach, setCoach] = useState<number>(() => {
     try {
       return localStorage.getItem('tgos.surpass.coach') ? -1 : 0;
@@ -353,11 +355,11 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
     );
   };
 
+  const tv = useTv();
   const target = v.target === 'r3' ? t('surpass.rounds', { n: '3' }) : v.target === 'r5' ? t('surpass.rounds', { n: '5' }) : t('surpass.target', { n: String(targetFor(n)) });
   const callable = useMemo(() => (v.phase === 'court' && v.monarch === you ? deckFor(n).filter((c) => !isComet(c)) : []), [v.phase, v.monarch, n]);
 
-  return (
-    <div className="sp" ref={rootRef}>
+  const info = (
       <div className="sp-info">
         <span className="sp-chip">{t('surpass.round', { n: String(v.round) })}</span>
         <span className="sp-chip">{target}</span>
@@ -369,6 +371,57 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
           </span>
         )}
       </div>
+  );
+  const middle = (
+      <div className="sp-table">
+        <div key={status} className={'turn-banner' + (myTurn ? ' is-mine' : '')} data-testid="sstatus">
+          {status}
+        </div>
+        <div className="sp-pile" ref={pileRef} data-zone="pile" data-testid="pile">
+          {top ? (
+            <>
+              <div className={'sp-pile-cards' + (pile.tight ? ' is-tight' : '')} style={{ ['--gap' as any]: pile.gap + 'px' }}>
+                {top.cards.map((c, i) => (
+                  <SCard key={c} card={c} size="lg" state={'is-in'} testId={'pile-' + i} />
+                ))}
+              </div>
+              <div className="sp-pile-by">
+                {playerName(top.by)} · {shapeName(top.shape, top.cards)}
+              </div>
+            </>
+          ) : (
+            <div className="sp-pile-empty">{v.phase === 'play' ? (myTurn ? t('surpass.yourLead') : '') : ''}</div>
+          )}
+        </div>
+      </div>
+  );
+
+  return (
+    <div className="sp" ref={rootRef}>
+      {tv ? (
+        <TvTable
+          players={v.players.map((p) => ({
+            id: p.id,
+            name: playerName(p.id),
+            color: playerColor(p.id),
+            active: v.turn === p.id || (v.phase === 'promise' && !p.chose) || (v.phase === 'court' && v.monarch === p.id),
+            hot: !p.place && p.cards > 0 && p.cards <= 2 && v.phase === 'play',
+            away: p.gone,
+            beat: p.cards,
+            big: p.place ? placeLabel(p.place) : <><MiniCard /> {p.cards}</>,
+            small: <span className="sp-score" data-score={p.id}>{t('surpass.pts', { n: String(p.score) })}</span>,
+            flag: p.passed && !p.place && t('surpass.passed'),
+            under: <Badges id={p.id} />,
+          }))}
+        >
+          <div className="sp-tv">
+            {info}
+            {middle}
+          </div>
+        </TvTable>
+      ) : (
+        <>
+          {info}
 
       {/* ---------- other players ---------- */}
       <div className="sp-seats" data-count={others.length}>
@@ -411,28 +464,9 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
         })}
       </div>
 
-      {/* ---------- the middle ---------- */}
-      <div className="sp-table">
-        <div key={status} className={'turn-banner' + (myTurn ? ' is-mine' : '')} data-testid="sstatus">
-          {status}
-        </div>
-        <div className="sp-pile" ref={pileRef} data-zone="pile" data-testid="pile">
-          {top ? (
-            <>
-              <div className={'sp-pile-cards' + (pile.tight ? ' is-tight' : '')} style={{ ['--gap' as any]: pile.gap + 'px' }}>
-                {top.cards.map((c, i) => (
-                  <SCard key={c} card={c} size="lg" state={'is-in'} testId={'pile-' + i} />
-                ))}
-              </div>
-              <div className="sp-pile-by">
-                {playerName(top.by)} · {shapeName(top.shape, top.cards)}
-              </div>
-            </>
-          ) : (
-            <div className="sp-pile-empty">{v.phase === 'play' ? (myTurn ? t('surpass.yourLead') : '') : ''}</div>
-          )}
-        </div>
-      </div>
+          {middle}
+        </>
+      )}
 
       {/* ---------- me ---------- */}
       {me && (

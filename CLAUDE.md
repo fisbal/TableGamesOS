@@ -15,7 +15,7 @@
   plays the levels against each other: a new level must really change who wins.
 - A vote can remove a player mid-game (`RoomHost`, `src/net/vote.test.ts`, `scripts/check-vote.mjs`): every family game needs a working
   `onPlayerLeave`, and `stallMs` when long thinking is normal (chess, checkers, Lettra: 5 min; default 90 s).
-- One-player games have `solo: true` in both registries: no lobby, no table code, no network (`src/net/solo.ts`). They
+- One-player games have `solo: true` in both registries: from the home page no lobby, no table code, no network (`src/net/solo.ts`). They
   give `view.solo` (won, key, moves/score) for the records, and are not counted in the 20 family games.
   Live check: `scripts/check-solo.mjs` (DEVICES, GAMES, LANG_UI to run a part).
 - Finalo effects live in `src/client/games/finalo/fx.ts` (one particle canvas, waves, signs, shake). In `scripts/check-*.mjs`, clicks on pulsing
@@ -87,12 +87,14 @@
   no chat, and it may only send `sync`. `?tv=CODE` = any computer or tablet with a browser; `?tv=app` = the page that the Android app draws on the TV itself (`TvBridge.java` in the hub's Android shell, apps.json
   `android.tv`), fed by the host's phone without the network; a guest's phone opens `?tv=CODE` there. `Shell.tsx` draws the table in a frame of a chosen width and stretches it over the whole screen: the frame asks for
   more room until everything fits, so never use fixed heights in a board. Card and dice tables are enlarged with CSS `zoom` (`ENLARGED` in `Screen.tsx`): `flyTo` counts with it, any new helper that places a copy must too. Every game must work with `me` missing (no hand, no buttons, words that do not speak to the one who holds the cards).
-  A TV stick is weak: on the TV nothing may be painted again and again (shadows, filters, `stroke-dashoffset`): only `transform` and `opacity` may move for ever, see the list in `tv.css`; `scripts/measure-tv.mjs` measures the
+  A TV stick is weak: on the TV nothing may be painted again and again (shadows, filters, `stroke-dashoffset`): only `transform` and `opacity` may move for ever, see the list in `tv.css`; no CSS `mask` on faces (`clip-path` instead: masks killed the emulated TV's graphics); `scripts/measure-tv.mjs` measures the
   work per game, compare before and after. No `min-height` in `dvh` on a board in the TV's frame, or it shrinks for ever (`scripts/check-tvsize.mjs`).
+  Card and dice tables sit on the TV as a round table with big faces (`TvTable` in `table.tsx`, `table.css`; the middle of each game in `games.css`); games with a list of players only get bigger faces there. `useTv()` (`on.ts`) = "is
+  this the TV?". A window that only a button closes stands still on the TV for ever (Martin, 2026-12-29): `useTvClose(open, close, snap.rev)`. Live check: `scripts/check-tvround.mjs`.
   Live check: `scripts/check-tv.mjs` (GAMES=, N=, SIZE=, SHOW=1; ONLY=app with a stand-in for the Android bridge). A new game: look at it with 2, 4 and 10 players.
 - Choosing the game together (Martin, 2026-12-28: "Make all the table game be able to be seen and we could choose game we want to"): `src/client/ui/Shelf.tsx`. Between two games the TV shows every family game (`ShelfGrid` in
   `TvLobby`), the host's tap (`setGame`) lights one up everywhere, guests say what they would like (`wish`, `snap.wishes`). The table, its code and its players stay; robots make room for a smaller game. "Choose another game" is in the
-  lobby, at the end of a game and behind the back arrow during one. A cover must fit a box of 250 x 140. Twelve tiles are 4 x 3 on the TV: a 13th game needs a new count in `tv.css`. Live check: `scripts/check-shelf.mjs`.
+  lobby, at the end of a game and behind the back arrow during one. A cover must fit a box of 250 x 140. Twelve family tiles are 4 x 3 on the TV, the five one-player games a row of their own: one more needs a new count in `tv.css`. Live check: `scripts/check-shelf.mjs`.
 - Phone as a gamepad (Martin, 2026-12-28: "play on TV and use our phones to remote like a game pad"; 2026-12-29: a pocket console with a screen, for ALL games, with a round joystick "so you will not need to look at it"): `src/client/pad/`.
   Offered when a TV shows the table (`snap.screens`), in every family game and on the shelf. The game's own board (`.felt`) is the picture on the console's screen: `.is-lcd` lays it over `.pad-glass` and shrinks it with `zoom`
   (`--lcd`, not under `--lcd-min`; below that the screen follows what is pointed at). What a game hides or resizes there is in `pad.css` ("what each game needs"); the TV shows the rest. A finger on that screen works too (drawing in Gribouille).
@@ -100,6 +102,9 @@
   row, and the TV glows the same `data-testid` / `data-seat` or writes it in `PadBar`; in games with a hand, by what the eye sees (`toward`), and the TV is told NOTHING (keep it so). Things that are not buttons: `data-pad`. `data-pad-start` = where
   OK jumps after taking a card or a letter, `data-pad-field` = the place it is put down, `data-pad-back` = where to go then. `MAIN` = what the green button presses, `FIRST` = where a turn starts. Windows of a board stay on the console's screen.
   3D boards of squares give `pad` (`PadSurface`) on their element, and draw `usePoint()`. Live check: `scripts/check-pad.mjs` (GAMES=, SIDE=1, SIZE=, LANG_UI=).
+  One-player games at a table (Martin, 2026-12-29): the host plays, guests and the TV look on (`RoomHost`: `alone` = code `SOLO`, the game without a table). On the console they are walked by what the eye sees and the TV shows it (`glow`); `data-pad-free` =
+  cards in columns or a heap of tiles, no lines (its value changes when something moved), `data-pad-first` / `-next` = where to point, `data-pad-main` = the green button, `data-pad-tell` = what is picked up, for the TV (`useTold`). Live check: `scripts/check-tvsolo.mjs`.
+- iPhones use the website: every new thing must work between Android and iPhone (Martin, 2026-12-29). `scripts/check-iphone.mjs` runs in `iphone.yml` on a Mac (WebKit for Linux has no direct links); ENGINE=chromium tries the script here.
 - Our TV app (Martin, 2026-12-29: "our own an app ... if TV doesn't show"; he has a Fire TV Stick): `tvapp/`, a tiny Android app without libraries that opens the website's `?tvbox=1` (also `/tv` in any browser). The TV shows its own
   6-digit number (`src/client/tv/Box.tsx`), a phone types it once and sends its table (`src/net/tvbox.ts`; "My TVs": any number of them, Martin has many sticks, several at once, each with the name it has in its own settings); the remote's Back returns to the number. `build.yml` publishes it as `tv.apk` on the website,
   outside the hub's factory, so it never rebuilds the other apps. Windows opened from inside a card need `createPortal`, or other cards draw over them. Live checks: `scripts/check-box.mjs` (SIZE=, PHONE=), and on an emulated TV `tvapp-test.yml`.

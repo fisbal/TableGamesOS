@@ -201,8 +201,31 @@ describe('choosing the next game together', () => {
     h.handle(h.hostId, { t: 'setGame', gameId: 'chess' });
     expect(h.room.gameId).toBe('lettra');
     expect(inbox[h.hostId]!.at(-1)).toEqual({ t: 'error', key: 'err.tooMany' });
-    h.handle(h.hostId, { t: 'setGame', gameId: 'sudoku' });
-    expect(h.room.gameId).toBe('lettra');
+  });
+
+  it('a one-player game at the table: the host plays, the others and the TV look on, and nobody loses their place', () => {
+    const { h, ids } = four();
+    const tv = h.watch();
+    h.handle(h.hostId, { t: 'addBot' });
+    h.handle(h.hostId, { t: 'setGame', gameId: 'klondike' });
+    expect(h.room.players.map((p) => p.id)).toEqual([h.hostId, ...ids]); // robots have nothing to do here
+    expect(h.hello('Zoe').ok).toBe(true);
+    h.handle(h.hostId, { t: 'start' });
+    const see = (who: string) => h.snapshotFor(who).view as { moves: number };
+    expect(h.snapshotFor(tv).activePlayers).toEqual([h.hostId]);
+    h.handle(ids[0]!, { t: 'action', action: { t: 'draw' } });
+    expect(see(tv).moves).toBe(0);
+    h.handle(h.hostId, { t: 'action', action: { t: 'draw' } });
+    expect(see(tv).moves).toBe(1);
+    expect(see(ids[1]!)).toEqual(see(h.hostId));
+    h.handle(h.hostId, { t: 'newDeal', options: { level: 'hard' } });
+    expect(see(tv).moves).toBe(0);
+    h.remove(ids[0]!);
+    expect(h.room.status).toBe('playing');
+    h.handle(h.hostId, { t: 'rematch' });
+    h.handle(h.hostId, { t: 'setGame', gameId: 'surpass' });
+    expect(h.room.gameId).toBe('surpass');
+    expect(h.room.players.length).toBe(ids.length + 1);
   });
 
   it('everybody sees what the others would like, until the game starts', () => {
@@ -211,7 +234,6 @@ describe('choosing the next game together', () => {
     const tv = h.watch();
     h.handle(ana, { t: 'wish', gameId: 'loto' });
     h.handle(bob, { t: 'wish', gameId: 'loto' });
-    h.handle(bob, { t: 'wish', gameId: 'sudoku' });
     h.handle(bob, { t: 'wish', gameId: 'nothing' });
     expect(h.snapshotFor(tv).wishes).toEqual({ [ana]: 'loto', [bob]: 'loto' });
     h.handle(ana, { t: 'wish', gameId: null });

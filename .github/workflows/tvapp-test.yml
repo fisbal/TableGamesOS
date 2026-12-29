@@ -4,6 +4,10 @@ name: TV app test
 
 on:
   workflow_dispatch:
+    inputs:
+      css:
+        description: Extra styles for this run only (to find what the emulator's graphics cannot draw)
+        default: ''
   pull_request:
     paths:
       - tvapp/**
@@ -51,7 +55,9 @@ jobs:
           VITE_PEER_PORT: 9000
           VITE_PEER_PATH: /tgos
           VITE_PEER_SECURE: "false"
+          EXTRA_CSS: ${{ inputs.css }}
         run: |
+          [ -z "$EXTRA_CSS" ] || printf '%s\n' "$EXTRA_CSS" >> src/client/tv/games.css
           (cd tvapp && gradle assembleDebug --no-daemon -q) &
           npm ci && npx vite build && npx playwright install --with-deps chromium
           wait

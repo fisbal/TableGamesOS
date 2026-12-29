@@ -46,7 +46,7 @@ async function run(size) {
   await tv.goto(`${URL}?tv=${code}`);
   const see = tv.frameLocator('iframe');
   await see.locator(id('tv-lobby')).waitFor();
-  ok((await see.locator('.shelf-game').count()) === 12, 'the TV shows the twelve games');
+  ok((await see.locator('.shelf-game').count()) === 17, 'the TV shows the twelve family games and the five for one player');
 
   await guest.click(id('shelf-open')).catch(async (e) => {
     await shot(guest, 'stuck');

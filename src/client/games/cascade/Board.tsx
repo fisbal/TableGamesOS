@@ -6,6 +6,7 @@ import type { CView, Source, CAction } from '../../../games/cascade/logic';
 import { STAR } from '../../../games/cascade/logic';
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
+import { TvTable, useTv } from '../../tv/table';
 
 /* ------------------------------------------------------------- card art */
 
@@ -121,15 +122,15 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
     seenRev.current = snap.rev;
     const q = (sel: string) => root.querySelector(sel);
     const mine = m.playerId === snap.you;
-    const oppSel = (x: string) => `[data-opp="${m.playerId}"] ${x}`;
+    const oppSel = (x: string) => `:is([data-opp="${m.playerId}"], [data-seat="${m.playerId}"]) ${x}`;
     let from: Element | null = null;
     if (m.from === 'stock') from = mine ? q('[data-zone=stock]') : q(oppSel('[data-part=stock]'));
     else if (m.from === 'discard') from = mine ? q(`[data-testid=discard-${m.pile}]`) : q(oppSel(`[data-part=discard-${m.pile}]`));
-    else from = mine ? q('[data-zone=hand]') : q(oppSel('.opp-head'));
+    else from = mine ? q('[data-zone=hand]') : q(oppSel(':is(.opp-head, .tvt-face)'));
     if (m.kind === 'play' && !m.cleared) flyTo(from, q(`[data-testid=ladder-${m.ladder}]`));
     if (m.kind === 'discard') {
       const target = mine ? q(`[data-testid=discard-${m.pile}] .fan:last-child .card`) : q(oppSel(`[data-part=discard-${m.pile}] .card`));
-      flyTo(mine ? q('[data-zone=hand]') : q(oppSel('.opp-head')), target);
+      flyTo(mine ? q('[data-zone=hand]') : q(oppSel(':is(.opp-head, .tvt-face)')), target);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap.rev]);
@@ -179,42 +180,8 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
           ? t('cascade.hintOther')
           : t('cascade.hintIdle');
 
-  return (
-    <div className="cascade" ref={rootRef}>
-      {/* ---------- other players ---------- */}
-      <div className="opps" data-count={others.length}>
-        {others.map((p) => {
-          const active = p.id === v.turnPlayer && !v.winner;
-          return (
-            <div key={p.id} className={'opp' + (active ? ' is-active' : '')} data-testid={`opp-${p.id}`} data-opp={p.id}>
-              <div className="opp-head">
-                <Avatar name={playerName(p.id)} color={playerColor(p.id)} size={26} />
-                <span className="opp-name">{playerName(p.id)}</span>
-                <span className="opp-hand" title={t('cascade.cards', { n: p.handCount })}>
-                  ✋ {p.handCount}
-                </span>
-              </div>
-              <div className="opp-row">
-                <div className="opp-stock" data-part="stock">
-                  <Card value={p.stockTop} size="sm" />
-                  <span className="badge" key={p.stockCount}>
-                    {p.stockCount}
-                  </span>
-                </div>
-                <div className="opp-discards">
-                  {p.discards.map((d, i) => (
-                    <span key={i} data-part={`discard-${i}`}>
-                      <Card value={d.length ? d[d.length - 1] : null} size="xs" />
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* ---------- centre: draw + ladders ---------- */}
+  const tv = useTv();
+  const centre = (
       <div className="centre">
         <div className={'turn-banner' + (myTurn ? ' is-mine' : '')} role="status" data-testid="turn-banner" key={v.turnPlayer}>
           {v.winner ? '' : myTurn ? t('cascade.yourTurn') : t('cascade.theirTurn', { name: turnName })}
@@ -265,6 +232,77 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
           )}
         </p>
       </div>
+  );
+
+  return (
+    <div className="cascade" ref={rootRef}>
+      {tv ? (
+        <TvTable
+          players={v.players.map((p) => ({
+            id: p.id,
+            name: playerName(p.id),
+            color: playerColor(p.id),
+            active: p.id === v.turnPlayer && !v.winner,
+            hot: p.stockCount <= 3,
+            beside: (
+              <span className="opp-stock" data-part="stock">
+                <Card value={p.stockTop} size="md" />
+                <span className="badge" key={p.stockCount}>
+                  {p.stockCount}
+                </span>
+              </span>
+            ),
+            under: (
+              <>
+                {p.discards.map((d, i) => (
+                  <span key={i} data-part={`discard-${i}`}>
+                    <Card value={d.length ? d[d.length - 1] : null} size="xs" />
+                  </span>
+                ))}
+              </>
+            ),
+          }))}
+        >
+          {centre}
+        </TvTable>
+      ) : (
+        <>
+      {/* ---------- other players ---------- */}
+      <div className="opps" data-count={others.length}>
+        {others.map((p) => {
+          const active = p.id === v.turnPlayer && !v.winner;
+          return (
+            <div key={p.id} className={'opp' + (active ? ' is-active' : '')} data-testid={`opp-${p.id}`} data-opp={p.id}>
+              <div className="opp-head">
+                <Avatar name={playerName(p.id)} color={playerColor(p.id)} size={26} />
+                <span className="opp-name">{playerName(p.id)}</span>
+                <span className="opp-hand" title={t('cascade.cards', { n: p.handCount })}>
+                  ✋ {p.handCount}
+                </span>
+              </div>
+              <div className="opp-row">
+                <div className="opp-stock" data-part="stock">
+                  <Card value={p.stockTop} size="sm" />
+                  <span className="badge" key={p.stockCount}>
+                    {p.stockCount}
+                  </span>
+                </div>
+                <div className="opp-discards">
+                  {p.discards.map((d, i) => (
+                    <span key={i} data-part={`discard-${i}`}>
+                      <Card value={d.length ? d[d.length - 1] : null} size="xs" />
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+          {centre}
+        </>
+      )}
 
       {/* ---------- me ---------- */}
       {me && (

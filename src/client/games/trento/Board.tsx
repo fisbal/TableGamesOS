@@ -14,6 +14,7 @@ import { FIRE, HEAL, ICE, fireball, flash } from './fx';
 import { Shield } from './Shield';
 import '../../finalo.css';
 import '../../trento.css';
+import { TvTable, useTv, type TvPlayer } from '../../tv/table';
 
 export function TrentoCover() {
   return (
@@ -158,7 +159,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     const bump = (id: string, n: number) => setPoints((m) => new Map(m).set(id, Math.max(0, (m.get(id) ?? 0) + n)));
     const hurt = (id: string, n: number) => {
       bump(id, -n);
-      flyLabel(`−${n}`, seat(id), el?.querySelector(`[data-seat="${id}"] .tr-name`) ?? null, 'fly-label bad');
+      flyLabel(`−${n}`, seat(id), el?.querySelector(`[data-seat="${id}"] :is(.tr-name, .tvt-name)`) ?? null, 'fly-label bad');
       if (el) shake(el, 1.2);
       if (id === you) flash('hurt');
     };
@@ -423,7 +424,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           if (e.steal) later(hit + 900, () => bump(e.by, e.dealt));
           later(hit, () => {
             bump(e.who, -e.dealt);
-            if (e.dealt) flyLabel(`−${e.dealt}`, seat(e.who), el.querySelector(`[data-seat="${e.who}"] .tr-name`), 'fly-label bad');
+            if (e.dealt) flyLabel(`−${e.dealt}`, seat(e.who), el.querySelector(`[data-seat="${e.who}"] :is(.tr-name, .tvt-name)`), 'fly-label bad');
             shake(el, Math.min(2, 0.5 + e.hits * 0.4));
             if (e.who === you && e.dealt) flash('hurt');
           });
@@ -554,9 +555,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
   };
   const bag = me && !me.out ? HELD.filter((k) => hands.get(you)?.[k]) : [];
 
-  const seatOf = (p: TView['players'][number], big = false) => {
+  const about = (p: TView['players'][number], big = false) => {
     const can = canHit.has(p.id);
-    const Tag = (can ? 'button' : 'div') as 'button';
     const hand = hands.get(p.id);
     const cards = HELD.filter((k) => hand?.[k]);
     const total = cards.reduce((n, k) => n + hand![k]!, 0);
@@ -564,13 +564,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     const row = big ? [] : cards.length > SHOWN ? cards.slice(0, SHOWN - 1) : cards;
     const rest = big ? 0 : total - row.reduce((n, k) => n + hand![k]!, 0);
     const gone = (!!p.out || closing) && !(points.get(p.id) ?? 0);
-    return (
-      <Tag
-        key={p.id}
-        {...(can ? { type: 'button' as const, onClick: () => act({ t: skipping ? 'skip' : 'strike', who: p.id }), 'data-testid': 'tr-target' } : {})}
-        className={'tr-seat' + ((ask ? ask.who : v.turnId) === p.id && !over && !busy ? ' is-active' : '') + (can ? ' is-target' : '') + (hand?.miss && !gone ? ' is-missing' : '') + ((foe === p.id || (all && v.targets.includes(p.id))) && war ? ' is-foe' : '') + (hand?.safe && !gone ? ' is-safe' : '') + (gone ? ' is-out' : '') + (big ? ' is-me' : '')}
-        data-seat={p.id}
-      >
+    const marks = (
+      <>
         <Shield points={points.get(p.id) ?? p.points} max={v.rules.start} color={color(p.id)} out={gone} />
         {!gone && <TierDie tier={tiers.get(p.id) ?? 0} label={t('dice.' + (tiers.get(p.id) ?? 0))} />}
         {!gone && (row.length > 0 || hand?.safe || hand?.miss) && (
@@ -589,6 +584,36 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             {rest > 0 && <span className="tr-block is-rest">+{rest}</span>}
           </span>
         )}
+      </>
+    );
+    const active = (ask ? ask.who : v.turnId) === p.id && !over && !busy;
+    const state = (can ? ' is-target' : '') + (hand?.miss && !gone ? ' is-missing' : '') + ((foe === p.id || (all && v.targets.includes(p.id))) && war ? ' is-foe' : '') + (hand?.safe && !gone ? ' is-safe' : '') + (gone ? ' is-out' : '');
+    return { can, gone, marks, active, state };
+  };
+  const tvSeat = (p: TView['players'][number]): TvPlayer => {
+    const { gone, marks, active, state } = about(p);
+    return {
+      id: p.id,
+      name: name(p.id),
+      color: playerColor(p.id),
+      active,
+      away: gone,
+      className: 'tr-tv' + state,
+      beside: marks,
+      under: gone ? t(p.left ? 'trento.gone' : p.sit ? 'trento.sit' : 'trento.out') : !!heats && wins(p) > 0 && <span data-testid="tr-wins">{'🏆'.repeat(Math.min(3, wins(p)))}{wins(p) > 3 && ' ' + wins(p)}</span>,
+    };
+  };
+  const seatOf = (p: TView['players'][number], big = false) => {
+    const { can, gone, marks, active, state } = about(p, big);
+    const Tag = (can ? 'button' : 'div') as 'button';
+    return (
+      <Tag
+        key={p.id}
+        {...(can ? { type: 'button' as const, onClick: () => act({ t: skipping ? 'skip' : 'strike', who: p.id }), 'data-testid': 'tr-target' } : {})}
+        className={'tr-seat' + (active ? ' is-active' : '') + state + (big ? ' is-me' : '')}
+        data-seat={p.id}
+      >
+        {marks}
         <span className="tr-name">
           {!!heats && wins(p) > 0 && (
             <span className="tr-wins" role="img" title={t('trento.wins', { n: wins(p) })} aria-label={t('trento.wins', { n: wins(p) })} data-testid="tr-wins">
@@ -602,12 +627,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     );
   };
 
-  return (
-    <div className={'tr' + (war ? ' is-war' : '')} ref={root}>
-      <div className="tr-seats" data-count={others.length}>
-        {others.map((p) => seatOf(p))}
-      </div>
-
+  const tv = useTv();
+  const arena = (
       <div className="tr-arena">
         {heats > 0 && !closing && (
           <span className="tr-round" data-testid="tr-heat">
@@ -670,6 +691,21 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           </>
         )}
       </div>
+  );
+
+  return (
+    <div className={'tr' + (war ? ' is-war' : '')} ref={root}>
+      {tv ? (
+        <TvTable players={v.players.map(tvSeat)}>{arena}</TvTable>
+      ) : (
+        <>
+      <div className="tr-seats" data-count={others.length}>
+        {others.map((p) => seatOf(p))}
+      </div>
+
+          {arena}
+        </>
+      )}
 
       {me && (
         <div className={'tr-me' + ((mine && !busy && !ask) || myBlock ? ' is-mine' : '')}>
