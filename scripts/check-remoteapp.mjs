@@ -160,6 +160,9 @@ try {
   errors.push(String(e.stack));
   try { if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', ''); } catch { /* no phone */ }
   try { photo('stopped'); } catch { /* no phone */ }
+  // how the app ended, when it is gone: its crash, or what the system says of it
+  try { console.log('CRASHES\n' + adb('logcat', '-b', 'crash', '-d').slice(-6000)); } catch { /* no phone */ }
+  try { console.log('THE SYSTEM\n' + adb('logcat', '-d').split('\n').filter((x) => /tablegamesremote|lowmemorykiller|has died|surfaceflinger.*(died|abort)|Killing/i.test(x)).slice(-40).join('\n').slice(-7000)); } catch { /* no phone */ }
   try { console.log(adb('logcat', '-d', '-s', 'TableRemote', 'chromium', 'AndroidRuntime').slice(-3000)); } catch { /* no phone */ }
 }
 await browser.close();
