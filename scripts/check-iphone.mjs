@@ -149,23 +149,27 @@ try {
   // the first game explains itself: a tap for each step, on both phones
   await host.waitForTimeout(700);
   for (const p of [host, guest]) for (let i = 0; i < 6 && (await p.locator(id('coach-next')).count()); i++) await p.locator(id('coach-next')).first().tap(), await p.waitForTimeout(250);
-  await host.click(id('pad-on'));
-  await host.locator(id('pad')).waitFor();
+  for (const p of [host, guest]) await p.click(id('pad-on')), await p.locator(id('pad')).waitFor();
   await host.waitForTimeout(1000);
   await still(host, 'console, dice');
   const places = new Set();
-  // whoever starts: the Android phone may have a whole turn to play first
-  for (let i = 0, end = Date.now() + 60000; i < 24 && Date.now() < end; ) {
+  // who starts is drawn: the Android phone plays with its console too, until the iPhone has had its turns
+  let turns = 0;
+  for (let i = 0, end = Date.now() + 180000; turns < 14 && Date.now() < end; i++) {
     if (await host.locator('.pad.is-live').count()) {
       places.add(await pointed(host));
-      await stick(host, ['right', 'down', 'right', 'up'][i % 4]);
-      if (i % 3 === 2) await host.locator(id('pad-ok')).tap();
-      i++;
-    } else await guest.locator('.tr .btn-big:enabled').first().click({ timeout: 300, force: true }).catch(() => {});
+      await stick(host, ['right', 'down', 'right', 'up'][turns % 4]);
+      if (turns++ % 3 === 2) await host.locator(id('pad-ok')).tap();
+    } else if (await guest.locator('.pad.is-live').count()) {
+      // the green button goes on by itself (throw, best dice, keep them); OK answers what is asked
+      const green = guest.locator(id('pad-second'));
+      await ((await green.isEnabled()) ? green : guest.locator(id('pad-ok'))).tap({ timeout: 1500 }).catch(() => {});
+      await guest.waitForTimeout(350);
+    }
     await host.waitForTimeout(300);
   }
   places.delete(null);
-  ok(places.size > 1, `the joystick moves about on the iPhone (${places.size} places)`);
+  ok(places.size > 1, `the joystick moves about on the iPhone (${places.size} places, ${turns} moves)`);
   await shot(host, '6-console-dice');
   await tv.screenshot({ path: `${OUT}/7-tv.png` });
 } catch (e) {

@@ -1,11 +1,14 @@
 import { sfx } from '../../sound/sound';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { BoardProps } from '../registry';
 import type { LView, Placement } from '../../../games/lettra/logic';
 import { BONUS, SIZE, measure, points } from '../../../games/lettra/logic';
 import { useI18n } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
 import { flyLabel } from '../../ui/fly';
+import { useLetterDrag, type Target } from './drag';
+import { keepOrder, moveTo } from './order';
 
 type Pending = Placement & { from: number }; // from = rack index
 
@@ -48,10 +51,12 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
   const boardRef = useRef<HTMLDivElement>(null);
   const prevMoves = useRef(v.history.length);
 
-  // a new snapshot: reset the rack order when the rack changed, clear my pending tiles
+  // a move was made: my letters stay in the order I gave them, new ones go last; what I had placed is cleared
   const rackKey = v.rack.join('');
-  useEffect(() => {
-    setOrder(v.rack.map((_, i) => i));
+  const lastRack = useRef<string[]>([]);
+  useLayoutEffect(() => {
+    setOrder(keepOrder(lastRack.current, order, new Set(pending.map((p) => p.from)), v.rack));
+    lastRack.current = v.rack;
     setPending([]);
     setSel(null);
     setSwapMode(false);
@@ -81,6 +86,43 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
   const placedAt = new Map(pending.map((p) => [p.sq, p]));
   const preview = useMemo(() => (pending.length ? measure(lang, v.board, pending) : null), [pending, v.board, lang]);
   const lastTiles = new Set([...v.history].reverse().find((m) => m.kind === 'play')?.tiles?.map((x) => x.sq) ?? []);
+
+  /** Puts a letter on a square, from the rack or from another square; a letter of mine already there makes room. */
+  const place = (sq: number, from: number, l: string, blank?: boolean) => {
+    const was = pending.find((p) => p.from === from);
+    const there = pending.find((p) => p.sq === sq && p.from !== from);
+    const rest = pending.filter((p) => p !== was && p !== there);
+    if (was && there) rest.push({ ...there, sq: was.sq });
+    setPending([...rest, { sq, l, from, ...(blank ? { blank } : {}) }]);
+  };
+
+  const drop = (from: number, to: Target) => {
+    if (!to) {
+      // let go beside the board: the letter goes back to the rack
+      if (used.has(from)) sfx('pick');
+      return setPending(pending.filter((p) => p.from !== from));
+    }
+    if ('rack' in to) {
+      sfx('tile');
+      setPending(pending.filter((p) => p.from !== from));
+      return setOrder(moveTo(order, from, to.rack));
+    }
+    const was = pending.find((p) => p.from === from);
+    if (was?.sq === to.sq) return;
+    setSel(null);
+    if (!was && v.rack[from] === '?') return setBlankAt({ sq: to.sq, from });
+    sfx('tile');
+    place(to.sq, from, was?.l ?? v.rack[from]!, was?.blank);
+  };
+  const { drag, grab, root, setGhost, noClick } = useLetterDrag({ open: (sq) => myTurn && !swapMode && !v.board[sq], drop });
+  const dragged = drag && (pending.find((p) => p.from === drag.from) ?? { l: v.rack[drag.from] ?? '', blank: false });
+  const dropSq = drag?.to && 'sq' in drag.to ? drag.to.sq : -1;
+  /** while a letter is held over the rack, the others slide aside */
+  const slide = (k: number) => {
+    if (!drag?.to || !('rack' in drag.to)) return 0;
+    const a = order.indexOf(drag.from), b = drag.to.rack;
+    return k === a ? b - a : k > a && k <= b ? -1 : k < a && k >= b ? 1 : 0;
+  };
 
   const tapSquare = (sq: number) => {
     if (!myTurn || swapMode) return;
@@ -154,7 +196,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
   const previewScore = preview && 'score' in preview ? preview.score : null;
 
   return (
-    <div className={'lettra' + (zoom ? ' is-zoom' : '')}>
+    <div className={'lettra' + (zoom ? ' is-zoom' : '') + (drag ? ' is-dragging' : '')} ref={root} {...noClick}>
       <div className="lettra-main">
         <div className="lettra-board-wrap">
           <div className="lettra-board" ref={boardRef} data-testid="lboard" data-pad-field>
@@ -166,7 +208,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
                 <div
                   key={sq}
                   data-sq={sq}
-                  className={'lsq' + (b ? ' b-' + b : '') + (myTurn && !cell && sel !== null && !p ? ' is-open' : '')}
+                  className={'lsq' + (b ? ' b-' + b : '') + (myTurn && !cell && sel !== null && !p ? ' is-open' : '') + (sq === dropSq ? ' is-drop' : '')}
                   onClick={() => tapSquare(sq)}
                   data-pad={(myTurn && !swapMode && (p || (!cell && sel !== null))) || undefined}
                   data-pad-start={(myTurn && !swapMode && sel !== null && sq === next) || undefined}
@@ -174,7 +216,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
                   {cell ? (
                     <Tile l={cell.l} blank={cell.blank} lang={lang} small cls={lastTiles.has(sq) ? 'is-last' : ''} />
                   ) : p ? (
-                    <Tile l={p.l} blank={p.blank} lang={lang} small cls="is-pending" />
+                    <Tile l={p.l} blank={p.blank} lang={lang} small cls={'is-pending' + (drag?.from === p.from ? ' is-lifted' : '')} onPointerDown={grab(p.from)} />
                   ) : b ? (
                     <span className="lsq-label">{b === 'start' ? '★' : (<><span className="lbl-long">{t('lettra.' + b)}</span><span className="lbl-short">{t('lettra.' + b + 'S')}</span></>)}</span>
                   ) : null}
@@ -190,13 +232,15 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
           </div>
           {snap.you && v.rack.length > 0 && (
             <div className="lrack" data-testid="rack">
-              {order.map((i) =>
+              {order.map((i, k) =>
                 v.rack[i] === undefined ? null : (
                   <Tile
                     key={i + v.rack[i]!}
                     l={v.rack[i]!}
                     lang={lang}
-                    cls={(used.has(i) ? 'is-used' : '') + (sel === i ? ' is-sel' : '') + (swapSel.includes(i) ? ' is-swap' : '')}
+                    cls={(used.has(i) ? 'is-used' : '') + (sel === i ? ' is-sel' : '') + (swapSel.includes(i) ? ' is-swap' : '') + (drag?.from === i ? ' is-lifted' : '')}
+                    style={slide(k) ? { transform: `translateX(calc(${slide(k)} * (100% + var(--gap))))` } : undefined}
+                    onPointerDown={grab(i)}
                     onClick={() => tapRack(i)}
                     data-testid={'rack-' + i}
                     data-pad-back={sel === i || undefined}
@@ -206,28 +250,28 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
               )}
             </div>
           )}
-          {myTurn && !swapMode && (
-            <div className="lactions">
-              <button className="btn btn-gold" disabled={!pending.length || previewScore === null} onClick={play} data-testid="lplay">
-                {pending.length ? (previewScore !== null ? t('lettra.play', { pts: '+' + previewScore }) : t('lettra.play', { pts: '' })) : t('lettra.playNone')}
+          {/* the buttons keep their place while the others play, and their width: nothing may move under a finger that holds a letter */}
+          {snap.you && v.rack.length > 0 && !v.end && !swapMode && (
+            <div className={'lactions' + (myTurn ? '' : ' is-idle')}>
+              <button className="btn btn-gold lplay" disabled={!myTurn || !pending.length || previewScore === null} onClick={play} data-testid="lplay" data-wide={t('lettra.play', { pts: '+88' })}>
+                {t('lettra.play', { pts: previewScore !== null ? '+' + previewScore : '' })}
               </button>
-              {pending.length > 0 && (
-                <button className="btn btn-ghost btn-small" onClick={() => setPending([])}>
-                  ↺ {t('lettra.recall')}
-                </button>
-              )}
-              <button className="btn btn-ghost btn-small" onClick={shuffle}>
+              {/* always there, or the console's picture changes size (and slips away from the finger) with the first letter */}
+              <button className="btn btn-ghost btn-small" disabled={!myTurn || !pending.length} onClick={() => setPending([])} data-testid="lrecall">
+                ↺ {t('lettra.recall')}
+              </button>
+              <button className="btn btn-ghost btn-small" disabled={!myTurn} onClick={shuffle}>
                 ⇄ {t('lettra.shuffle')}
               </button>
-              <button className="btn btn-ghost btn-small" disabled={v.bag < 7} onClick={() => (setPending([]), setSwapMode(true))} data-testid="lswap">
+              <button className="btn btn-ghost btn-small" disabled={!myTurn || v.bag < 7} onClick={() => (setPending([]), setSwapMode(true))} data-testid="lswap">
                 {t('lettra.swap')}
               </button>
               {confirmPass ? (
-                <button className="btn btn-small btn-danger" onClick={() => (setConfirmPass(false), send({ t: 'action', action: { t: 'pass' } }))} data-testid="lpass-yes">
+                <button className="btn btn-small btn-danger" disabled={!myTurn} onClick={() => (setConfirmPass(false), send({ t: 'action', action: { t: 'pass' } }))} data-testid="lpass-yes">
                   {t('lettra.passSure')}
                 </button>
               ) : (
-                <button className="btn btn-ghost btn-small" onClick={() => setConfirmPass(true)} data-testid="lpass">
+                <button className="btn btn-ghost btn-small" disabled={!myTurn} onClick={() => setConfirmPass(true)} data-testid="lpass">
                   {t('lettra.pass')}
                 </button>
               )}
@@ -304,7 +348,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
                   className="lblank-btn"
                   data-testid={'blank-' + l}
                   onClick={() => {
-                    setPending([...pending, { sq: blankAt.sq, l, blank: true, from: blankAt.from }]);
+                    place(blankAt.sq, blankAt.from, l, true);
                     setBlankAt(null);
                     setSel(null);
                   }}
@@ -316,6 +360,13 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
           </div>
         </div>
       )}
+      {drag && dragged &&
+        createPortal(
+          <div className={'lghost' + (dropSq >= 0 ? ' is-over' : '')} ref={setGhost} aria-hidden>
+            <Tile l={dragged.l} blank={dragged.blank} lang={lang} style={{ ['--t' as any]: `${drag.w}px` }} />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
