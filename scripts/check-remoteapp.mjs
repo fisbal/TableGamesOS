@@ -76,6 +76,9 @@ try {
   // Android's own words about the full screen, once per phone: they would take what is typed
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  // On a fresh emulated phone Google's own services renew themselves in the middle of the test, and Android then ends every app that used
+  // one of them, ours too (exit reason "DEPENDENCY DIED", seen on Android 14). Our app does not need them.
+  adb('shell', 'pm', 'disable-user', '--user', '0', 'com.google.android.gms');
   adb('install', '-r', 'remoteapp/app/build/outputs/apk/debug/app-debug.apk');
   // the same phone with half as many dots: a whole table at full size stops the emulator itself (its software graphics)
   adb('shell', 'wm', 'size', '540x1170');
