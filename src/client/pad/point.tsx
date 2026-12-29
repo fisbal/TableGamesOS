@@ -1,6 +1,7 @@
 /** The TV's side of the gamepad: what the player points at glows on the table; what is not on the table is written at the bottom. */
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { PadView } from '../../shared/types';
+import { REMOTE } from '../../shared/site';
 import { Avatar } from '../ui/Avatar';
 import './pad.css';
 
@@ -21,20 +22,22 @@ export type PadBoard = HTMLElement & { pad?: PadSurface };
 
 /* ---------- does this person want the gamepad? remembered on this phone ---------- */
 const KEY = 'tgos.pad';
-let on = false;
+let on = REMOTE; // the controller is a console each time it opens
 try {
-  on = localStorage.getItem(KEY) === '1';
+  on ||= localStorage.getItem(KEY) === '1';
 } catch {
   /* private mode */
 }
 const subs = new Set<() => void>();
 const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f));
 const news = () => subs.forEach((f) => f());
+/** The pad is offered when a TV shows the table; in the controller, always. */
+export const padFits = (snap: { screens?: number }) => REMOTE || !!snap.screens;
 export const usePadOn = () => useSyncExternalStore(sub, () => on);
 export function setPadOn(v: boolean) {
   on = v;
   try {
-    localStorage.setItem(KEY, v ? '1' : '0');
+    if (!REMOTE) localStorage.setItem(KEY, v ? '1' : '0');
   } catch {
     /* until the page closes */
   }

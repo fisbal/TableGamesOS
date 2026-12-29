@@ -559,6 +559,22 @@ function Stick({ go }: { go(d: Dir): void }) {
   );
 }
 
+/**
+ * A key acts when the finger comes down, and the console may be gone when it goes up (a game starts): the browser would then click whatever
+ * stands behind. That click is dropped.
+ */
+function oneTouch(x: number, y: number) {
+  const drop = (e: MouseEvent) => {
+    if (!e.detail || Math.hypot(e.clientX - x, e.clientY - y) > 40) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const up = () => setTimeout(() => removeEventListener('click', drop, true), 400);
+  addEventListener('click', drop, true);
+  addEventListener('pointerup', up, { capture: true, once: true });
+  addEventListener('pointercancel', up, { capture: true, once: true });
+}
+
 /** Answers when the finger comes down, like a real gamepad. */
 function Key({ className, label, press, off, testId, children }: { className: string; label: string; press(): void; off?: boolean; testId: string; children: React.ReactNode }) {
   const [down, setDown] = useState(false);
@@ -578,6 +594,7 @@ function Key({ className, label, press, off, testId, children }: { className: st
         } catch {
           /* the finger is gone already */
         }
+        oneTouch(e.clientX, e.clientY);
         setDown(true);
         navigator.vibrate?.(14);
         act.current();

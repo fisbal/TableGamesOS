@@ -13,18 +13,13 @@ import { LevelBars, LevelPicker } from '../ui/Level';
 import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
 import { TvButton } from '../tv/TvButton';
+import { REMOTE, webUrl } from '../../shared/site';
+import { GetRemote } from '../remote/GetRemote';
 import { Shelf, ShelfIcon, Wishes } from '../ui/Shelf';
 import { Rules } from '../ui/Rules';
 
-const PUBLIC_URL = 'https://fisbal.github.io/TableGamesOS/';
-
 /** Invite link. Inside the installed app the page has no public address, so use the website's. */
-export function inviteUrl(code: string) {
-  // The Android app serves its files from appassets.androidplatform.net, the desktop app from file:.
-  const web = /^https?:$/.test(location.protocol) && !/androidplatform\.net$/.test(location.hostname);
-  const base = web ? `${location.origin}${location.pathname}` : PUBLIC_URL;
-  return `${base}?t=${code}`;
-}
+export const inviteUrl = (code: string) => `${webUrl()}?t=${code}`;
 
 async function writeClip(text: string) {
   try {
@@ -129,6 +124,7 @@ export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnap
             )}
           </div>
           <TvButton code={snap.code} />
+          {!REMOTE && <GetRemote />}
         </div>
         <Wishes snap={snap} send={link.send} />
       </section>

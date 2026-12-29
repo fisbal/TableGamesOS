@@ -146,7 +146,7 @@ try {
   ok(true, 'the iPhone’s table shows on the TV');
   await host.locator(id('tv-modal')).getByRole('button', { name: /^(Fermer|Close)$/ }).click();
   await host.click(id('start'));
-  // the first game explains itself: a tap for each step
+  // the first game explains itself: a tap for each step, on both phones
   await host.waitForTimeout(700);
   for (const p of [host, guest]) for (let i = 0; i < 6 && (await p.locator(id('coach-next')).count()); i++) await p.locator(id('coach-next')).first().tap(), await p.waitForTimeout(250);
   for (const p of [host, guest]) await p.click(id('pad-on')), await p.locator(id('pad')).waitFor();

@@ -5,6 +5,7 @@
  *   in a small picture of 28 x 28 dots. They never look at the answer.
  * Both files are made by scripts/gribouille/ and are only downloaded by the device that runs the table.
  */
+import { siteUrl } from '../../shared/site';
 import type { Op, Item } from './ink';
 import { SHEET, SIZES, PAPER } from './ink';
 
@@ -49,7 +50,7 @@ function readBrain(buf: ArrayBuffer, cats: string[]): Brain {
 /** How the two files are read: the app fetches public/ink, tests read them from disk. */
 let loader = async (): Promise<[Sketches, ArrayBuffer]> => {
   const get = async (f: string) => {
-    const r = await fetch(new URL('ink/' + f, document.baseURI).toString());
+    const r = await fetch(siteUrl('ink/' + f));
     if (!r.ok) throw new Error('robots ' + r.status);
     return r;
   };

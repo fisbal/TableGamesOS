@@ -7,6 +7,10 @@ import { CLIENT_GAMES, clientGame } from './games/registry';
 import { useI18n } from './i18n';
 import { keepFresh } from './fresh';
 import { Home } from './screens/Home';
+import { RemoteHome } from './remote/RemoteHome';
+import { REMOTE } from '../shared/site';
+import { callBox } from '../net/tvbox';
+import { markSent } from './tv/TvButton';
 import { Lobby } from './screens/Lobby';
 import { GameScreen } from './screens/GameScreen';
 import { Toasts, useToasts } from './ui/Toasts';
@@ -23,7 +27,7 @@ import { ClipPlayer } from './voice/clips';
 startSound();
 
 export function App() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [link, setLink] = useState<RoomLink | null>(null);
   const [snap, setSnap] = useState<RoomSnapshot | null>(null);
   const [status, setStatus] = useState<LinkStatus>('closed');
@@ -132,6 +136,21 @@ export function App() {
     create(CLIENT_GAMES[0]!.id, name);
     setShelf(true);
   };
+  // the controller: a new table for that TV, which shows it as soon as the table is there
+  const forTv = useRef('');
+  const onTv = (n: string, name: string) => {
+    forTv.current = n;
+    together(name);
+  };
+  const tableUp = !!link?.isHost && status === 'open';
+  useEffect(() => {
+    const n = forTv.current;
+    if (!link) forTv.current = '';
+    if (!tableUp || !n || !link) return;
+    forTv.current = '';
+    const { code } = link;
+    void callBox(n, { t: 'show', code, lang }).then(({ r }) => (r === 'ok' ? markSent(code, n) : linkRef.current?.code === code && push('tv.send.' + r)));
+  }, [link, tableUp, lang, push]);
   const solo = (gameId: string, name: string) => {
     history.replaceState(null, '', `${location.pathname}?solo=${gameId}`);
     open(soloRoom({ gameId, name: name || 'Solo', avatar: myAvatar() }, events()));
@@ -238,6 +257,25 @@ export function App() {
     }
   }, [link, soloGame, t]);
 
+  // The controller stays lit while its player looks at the TV.
+  useEffect(() => {
+    if (!REMOTE || !link) return;
+    let lock: { release(): Promise<void> } | undefined, over = false;
+    const awake = () =>
+      void (navigator as any).wakeLock?.request('screen').then(
+        (l: { release(): Promise<void> }) => (over ? void l.release() : (lock = l)),
+        () => {},
+      );
+    const back = () => !document.hidden && awake();
+    awake();
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      over = true;
+      document.removeEventListener('visibilitychange', back);
+      void lock?.release().catch(() => {});
+    };
+  }, [link]);
+
   // The TV shows the table that is open on this phone.
   useEffect(() => tv.at(link && !soloGame && snap ? link : null), [link, soloGame, !!snap]);
 
@@ -286,7 +324,7 @@ export function App() {
 
   let screen;
   if (!link) {
-    screen = <Home onCreate={create} onTogether={together} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
+    screen = REMOTE ? <RemoteHome onJoin={join} onTv={onTv} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} /> : <Home onCreate={create} onTogether={together} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
   } else if (!snap) {
     screen = (
       <div className="connecting">
