@@ -18,10 +18,11 @@
 .tvt-seat.is-away { opacity: .4; }
 .tvt-head { display: flex; align-items: flex-end; justify-content: center; }
 .tvt-face { position: relative; display: block; flex: none; width: var(--f); height: var(--f); }
-/* the badge behind, as on the home page: the shoulders stay inside, the head comes out on top */
+/* the badge behind, as on the home page: the shoulders stay inside, the head comes out on top.
+   A clip, never a mask: masks of this size stop the software graphics of the emulated TV (tvapp-test.yml), and a stick is weak too */
 .tvt-face i { position: absolute; left: 8%; top: 15%; width: 84%; height: 84%; border-radius: 50%; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 78%, #fff), color-mix(in srgb, var(--c) 62%, #14120e)); box-shadow: 0 0 0 .5cqh rgba(11,10,8,.55), 0 1.4cqh 3cqh rgba(0,0,0,.4); }
 .tvt-seat.is-active .tvt-face i { box-shadow: 0 0 0 .8cqh var(--gold-hi), 0 0 5cqh 1.4cqh rgba(255,214,110,.6); }
-.tvt-face img { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask: linear-gradient(#000 57%, transparent 57%), radial-gradient(circle closest-side at 50% 57%, #000 97.4%, transparent 97.8%); mask: linear-gradient(#000 57%, transparent 57%), radial-gradient(circle closest-side at 50% 57%, #000 97.4%, transparent 97.8%); }
+.tvt-face img { position: absolute; inset: 0; width: 100%; height: 100%; clip-path: inset(0 7% 0 7% round 0 0 43% 43%); }
 .tvt-face .avatar { position: absolute; left: 12%; top: 18%; width: 76% !important; height: 76% !important; }
 .tvt-plate { position: relative; margin-top: -2.6cqh; min-width: 19cqh; max-width: 19cqw; box-sizing: border-box; padding: .7cqh 2cqh .9cqh; border-radius: 1.8cqh; text-align: center; background: #14110c; box-shadow: 0 0 0 .22cqh rgba(242,217,138,.45), 0 .8cqh 2cqh rgba(0,0,0,.4); }
 .tvt-seat.is-active .tvt-plate { background: var(--gold-grad); color: #1a1405; box-shadow: 0 .8cqh 2cqh rgba(0,0,0,.4); }

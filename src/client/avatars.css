@@ -23,8 +23,7 @@
 }
 .who-pic {
   position: absolute; inset: 0;
-  -webkit-mask: linear-gradient(#000 57%, transparent 57%), radial-gradient(circle closest-side at 50% 57%, #000 97.4%, transparent 97.8%);
-  mask: linear-gradient(#000 57%, transparent 57%), radial-gradient(circle closest-side at 50% 57%, #000 97.4%, transparent 97.8%);
+  clip-path: inset(0 7% 0 7% round 0 0 43% 43%);
 }
 .who-pic img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
 .who-pic .who-face { left: 16.518%; top: 16.741%; width: 66.964%; height: 66.964%; opacity: 0; transition: opacity .07s linear; }
