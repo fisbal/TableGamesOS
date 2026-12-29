@@ -10,7 +10,6 @@ export const lettraStrings = {
     thinking: '{name} is searching for a word…',
     bag: '{n} in the bag',
     play: 'Play {pts}',
-    playNone: 'Place your letters',
     recall: 'Take back',
     shuffle: 'Mix',
     swap: 'Swap',
@@ -58,7 +57,7 @@ export const lettraStrings = {
       'Blank tiles — worth 0, they can be any letter you choose.\n' +
       'Instead of playing — swap some letters (while at least 7 remain in the bag) or pass.\n' +
       'End — when the bag is empty and someone uses their last letter, or when everyone has passed twice in a row. Letters left on a rack are subtracted; the player who finished gains them.\n' +
-      'Playing here — tap a letter in your rack, then a square. Tap a placed letter to take it back. Alone? Add a robot in the lobby.',
+      'Playing here — slide a letter with your finger: along your rack to sort your letters (at any time), onto a square, from square to square, or back to the rack. Or tap a letter, then a square. Tap a placed letter to take it back. Alone? Add a robot in the lobby.',
   },
   fr: {
     name: 'Lettra',
@@ -71,7 +70,6 @@ export const lettraStrings = {
     thinking: '{name} cherche un mot…',
     bag: '{n} dans le sac',
     play: 'Jouer {pts}',
-    playNone: 'Posez vos lettres',
     recall: 'Reprendre',
     shuffle: 'Mélanger',
     swap: 'Échanger',
@@ -119,6 +117,6 @@ export const lettraStrings = {
       'Jokers — valent 0 et remplacent la lettre de votre choix.\n' +
       'Au lieu de jouer — échangez des lettres (s’il en reste au moins 7 dans le sac) ou passez.\n' +
       'Fin — quand le sac est vide et qu’un joueur pose sa dernière lettre, ou quand tout le monde a passé deux fois de suite. Les lettres restantes sont retirées du score ; celui qui a fini les gagne.\n' +
-      'Ici — touchez une lettre de votre chevalet, puis une case. Touchez une lettre posée pour la reprendre. Seul ? Ajoutez un robot dans le salon.',
+      'Ici — glissez une lettre avec le doigt : sur votre chevalet pour ranger vos lettres (à tout moment), sur une case, d’une case à l’autre, ou retour au chevalet. Ou touchez une lettre, puis une case. Touchez une lettre posée pour la reprendre. Seul ? Ajoutez un robot dans le salon.',
   },
 };

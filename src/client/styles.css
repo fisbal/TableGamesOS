@@ -734,7 +734,7 @@ button { font: inherit; color: inherit; }
 .game-card:hover .cover-ltile { transform: translate(-50%, -50%) translateX(calc((var(--i) - 2.5) * 40px)) translateY(calc(var(--i) * -2px)) rotate(0deg); }
 .lobby-game .cover-lettra { transform: scale(.85); }
 
-.ltile { --t: 44px; position: relative; width: var(--t); height: var(--t); border-radius: calc(var(--t) * .14); display: grid; place-items: center; cursor: pointer; user-select: none;
+.ltile { --t: 44px; position: relative; width: var(--t); height: var(--t); border-radius: calc(var(--t) * .14); display: grid; place-items: center; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   background: linear-gradient(160deg, #f3dcab 0%, #e2bf85 55%, #cfa566 100%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -2px 0 rgba(120,80,30,.35), 0 2px 0 #a57b42, 0 4px 8px rgba(0,0,0,.35);
   color: #2b1a0c; transition: transform .15s, box-shadow .15s, opacity .15s; }
@@ -766,9 +766,26 @@ button { font: inherit; color: inherit; }
 .lsq.is-open:hover { box-shadow: inset 0 0 0 2px var(--gold-hi); }
 .lettra-bar { width: 100%; max-width: 720px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(6,20,15,.5); border: 1px solid rgba(242,217,138,.14); }
 .lettra-bar.is-mine { border-color: rgba(242,217,138,.5); }
-.lrack { display: flex; gap: 8px; padding: 10px 14px 14px; border-radius: 12px; background: linear-gradient(180deg, #4a2c1a, #2e1b0e); box-shadow: inset 0 2px 4px rgba(0,0,0,.5), 0 4px 0 #1c1008; }
+.lrack { --gap: 8px; position: relative; display: flex; gap: var(--gap); padding: 10px 14px 14px; border-radius: 12px; background: linear-gradient(180deg, #4a2c1a, #2e1b0e); box-shadow: inset 0 2px 4px rgba(0,0,0,.5), 0 4px 0 #1c1008; }
 .lrack .ltile { --t: min(52px, 11vw); }
+/* letters that can be moved with a finger: the page stays still under them (drag.ts) */
+.lrack, .lrack .ltile, .lsq .ltile.is-pending { touch-action: none; }
+@media (hover: hover) { .lrack .ltile, .lsq .ltile.is-pending { cursor: grab; } }
+.lettra.is-dragging, .lettra.is-dragging * { cursor: grabbing !important; }
+.lettra.is-dragging .ltile { animation: none; }
+.lrack .ltile.is-lifted { opacity: 0; }
+.lsq .ltile.is-lifted { opacity: .28; }
+.lsq.is-drop { z-index: 2; box-shadow: 0 0 0 3px #e0a420, 0 0 14px 6px rgba(255,214,92,.95); }
+.lghost { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; will-change: transform; }
+.lghost .ltile { transform: scale(1.14) rotate(-2deg); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 2px 0 #a57b42, 0 16px 26px rgba(0,0,0,.5); animation: lgrab .14s ease-out; }
+.lghost.is-over .ltile { transform: scale(.66); }
+@keyframes lgrab { from { transform: scale(1); } }
 .lactions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.is-lcd .lactions { gap: 5px; }
+.is-lcd .lactions .btn { padding-inline: 9px; }
+.lactions.is-idle { visibility: hidden; }
+.lplay { display: inline-grid; justify-items: center; }
+.lplay::after { content: attr(data-wide); height: 0; overflow: hidden; visibility: hidden; }
 .lettra-side { display: flex; flex-direction: column; gap: 12px; }
 .lscores, .lwords { background: rgba(6,20,15,.45); border: 1px solid rgba(242,217,138,.14); border-radius: 16px; padding: 12px; }
 .lscore { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; flex-wrap: wrap; }
