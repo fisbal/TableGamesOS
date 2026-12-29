@@ -14,7 +14,7 @@ import { Brand } from '../ui/Brand';
 import { FloatingReactions } from '../ui/Chat';
 import { EndStage, preloadPodium } from '../ui/Podium';
 import { placeEmoji, ranking } from '../ui/ranking';
-import { PadBar, setPoint } from '../pad/point';
+import { OPEN_GAMES, PadBar, setPoint } from '../pad/point';
 import { ShelfGrid } from '../ui/Shelf';
 import './tv.css';
 
@@ -107,7 +107,7 @@ export function TvScreen({ table }: { table: string }) {
   useEffect(() => {
     if (!screen) return;
     window.parent.postMessage({ tv: 'fresh', min: screen.startsWith('game:loto') ? 1100 : 0 }, location.origin);
-    let over = 0, zoom = 1;
+    let over = 0, zoom = 1, was = Infinity;
     const tooBig = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 3 || el.scrollWidth > el.clientWidth + 3;
     /** the largest size, not above `from`, at which nothing is cut */
     const enlarge = (el: HTMLElement, from: number) => {
@@ -127,7 +127,11 @@ export function TvScreen({ table }: { table: string }) {
       if (over < 2) return;
       over = 0;
       if (zoom > 1) return enlarge(el, zoom);
-      window.parent.postMessage({ tv: 'grow', by: Math.max(el.scrollHeight / el.clientHeight, el.scrollWidth / el.clientWidth) ** 0.6 }, location.origin);
+      // a table that grows with the room it gets would become smaller and smaller on the screen, and never fit
+      const by = Math.max(el.scrollHeight / el.clientHeight, el.scrollWidth / el.clientWidth);
+      if (by > was - 0.005 && by < 1.12) return;
+      was = by;
+      window.parent.postMessage({ tv: 'grow', by: by ** 0.6 }, location.origin);
     }, 300);
     return () => clearInterval(id);
   }, [screen]);
@@ -178,7 +182,7 @@ export function TvScreen({ table }: { table: string }) {
         <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt'} ref={main}>
           {snap.status === 'lobby' ? <TvLobby snap={snap} host={host} /> : <cg.Board key={snap.gameId} snap={{ ...snap, players: everyone }} send={send} live={live} playerName={name} playerColor={color} />}
         </main>
-        {snap.status !== 'ended' && <PadBar quiet={snap.status === 'lobby'} root={main} name={(id) => bare(name(id))} color={color} />}
+        {snap.status !== 'ended' && <PadBar quiet={snap.status === 'lobby' || !OPEN_GAMES.has(snap.gameId)} root={main} name={(id) => bare(name(id))} color={color} />}
         {snap.status === 'ended' && (
           <EndStage live={saw} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: '', entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
             <div className="modal end" data-testid="tv-end">

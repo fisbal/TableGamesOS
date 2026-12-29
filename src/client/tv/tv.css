@@ -21,7 +21,9 @@
 .tv-plain p { margin: 0; max-width: 28em; }
 .tv-plain .muted { font-size: 1.15rem; }
 
-.tv-lobby { height: 100%; display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 22px; padding: 4px 28px 20px; box-sizing: border-box; }
+.tv-lobby { height: 100%; display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 22px; padding: 10px 28px 18px; box-sizing: border-box; }
+/* the light around a game of the top row, or at the edge, is wider than its tile: it must not be cut */
+.tv.is-lobby .tv-main { overflow: visible; }
 .tv-invite, .tv-shelf { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .tv-invite { align-items: center; justify-content: space-evenly; gap: 8px; padding: 12px; border-radius: 20px; text-align: center; background: radial-gradient(ellipse at 50% 20%, #1c6349, #0d3527 75%); box-shadow: inset 0 0 0 1px rgba(242,217,138,.35), 0 20px 50px rgba(0,0,0,.45); }
 .tv-invite h1 { margin: 0; font: 700 1.25rem/1.15 var(--f-display); }
@@ -46,6 +48,16 @@
 .tv-chosen .tv-next { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .tv-how { margin: 0; text-align: center; font-size: 1rem; }
 @keyframes tv-in { from { opacity: 0; transform: scale(.5); } }
+
+/* these fill a phone's screen by themselves; here the frame decides, and what is under the table counts too */
+.tv :is(.fo, .lo, .tr) { min-height: 0; }
+
+/* A TV stick has a small processor. Lights that beat by painting again and again (shadow, filter, background) stand still at their brightest
+   on the TV; what only moves or fades is free. `scripts/measure-tv.mjs` lists the ones that are left. */
+.tv :is(.tr-shield.is-low svg, .tr-seat.is-target, .card.is-target, .turn-banner.is-mine, .mine.is-active, .score-row.is-active, .jk-meld.is-hot, .jk-lay, .lo-cell.is-blink, .fo-deck > span, .pod-name, [data-point~=at]),
+.tv .tr-shield::before, .tv .tr-tray::before { animation-play-state: paused !important; animation-delay: -.5s !important; }
+.tv .opp::after { animation: none !important; }
+.tv *, .tv { backdrop-filter: none !important; }
 
 .tv .end { font-size: 1.15rem; }
 /* 3D boards take all the height there is */

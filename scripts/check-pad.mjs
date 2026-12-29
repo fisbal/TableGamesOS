@@ -54,7 +54,27 @@ async function run(game) {
   if (game === 'shelf') {
     await p.click(id('pad-on'));
     await see.locator('[data-point~=at][data-pick=pick-surpass]').waitFor();
+    // the light goes 24 px beyond the tile: whatever cuts it on the way up to the page is a fault (Martin's photo, 2026-12-29)
+    const whole = async () => {
+      const cut = await see.locator('[data-point~=at]').evaluate((x) => {
+        const r = x.getBoundingClientRect(), bad = [];
+        for (let e = x.parentElement; e; e = e.parentElement) {
+          const c = getComputedStyle(e), q = e.getBoundingClientRect();
+          if (c.overflowX === 'visible' && c.overflowY === 'visible') continue;
+          const room = Math.min(r.top - q.top, r.left - q.left, q.right - r.right, q.bottom - r.bottom);
+          if (room < 24) bad.push(`${e.className} ${Math.round(room)}`);
+        }
+        return bad.join();
+      });
+      ok(!cut, 'the light around the game is whole on the TV ' + cut);
+    };
+    await tv.waitForTimeout(400);
+    await whole();
+    await shot('0');
     await press('right', 3);
+    await tv.waitForTimeout(400);
+    await whole();
+    await shot('corner');
     await see.locator('[data-point~=at][data-pick=pick-trento]').waitFor();
     await press('down');
     await see.locator('[data-point~=at][data-pick=pick-greedy]').waitFor();

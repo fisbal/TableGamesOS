@@ -39,6 +39,31 @@ function useRoom() {
   return w < 600 ? 8 : w < 1000 ? 12 : 16;
 }
 
+/** The way play goes round. Everything lies on one ellipse, written once: the line, the eight dashes that light up one after the other, and
+ *  the two arrows (in per cent of the same box, so that they cannot leave the line whatever its size). Only `opacity` moves: a dash that runs
+ *  along the line would have the whole table painted again sixty times a second, too much for a TV stick. */
+const OVAL = { cx: 50, cy: 50, rx: 48.5, ry: 47.2 };
+const onOval = (deg: number) => [OVAL.cx + OVAL.rx * Math.cos((deg * Math.PI) / 180), OVAL.cy + OVAL.ry * Math.sin((deg * Math.PI) / 180)] as const;
+const DASHES = Array.from({ length: 8 }, (_, i) => {
+  const at = i * 45 + 22.5, [x1, y1] = onOval(at - 12), [x2, y2] = onOval(at + 12);
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${OVAL.rx} ${OVAL.ry} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+});
+function Ring({ back }: { back: boolean }) {
+  return (
+    <span className={'fo-ring' + (back ? ' is-back' : '')} aria-hidden>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <ellipse {...OVAL} className="fo-ring-line" />
+        {DASHES.map((d, i) => (
+          <path key={i} d={d} className="fo-ring-run" style={{ ['--i' as any]: i }} />
+        ))}
+      </svg>
+      {[-90, 90].map((deg) => (
+        <i key={deg} style={{ left: onOval(deg)[0] + '%', top: onOval(deg)[1] + '%', ['--turn' as any]: deg < 0 ? '0deg' : '180deg' }} />
+      ))}
+    </span>
+  );
+}
+
 export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: BoardProps) {
   const { t } = useI18n();
   // robots already have a robot face: no need for the emoji as well
@@ -294,14 +319,7 @@ export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: B
           {status}
         </div>
         <div className="fo-table">
-          <svg className={'fo-ring' + (v.dir === -1 ? ' is-back' : '')} viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden>
-            <ellipse cx="200" cy="110" rx="194" ry="104" className="fo-ring-line" />
-            <ellipse cx="200" cy="110" rx="194" ry="104" className="fo-ring-run" pathLength={100} />
-          </svg>
-          <span className={'fo-dir' + (v.dir === -1 ? ' is-back' : '')} aria-hidden>
-            <i />
-            <i />
-          </span>
+          <Ring back={v.dir === -1} />
           <button type="button" className={'fo-deck' + (canDraw ? ' is-on' : '') + (canDraw && !v.can.length ? ' is-hot' : '')} disabled={!canDraw} onClick={() => act({ t: 'draw' })} data-testid="fdraw">
             <span data-zone="deck">
               <FCard c="back" />
