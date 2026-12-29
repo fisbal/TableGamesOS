@@ -72,6 +72,9 @@ try {
   adb('reverse', 'tcp:4173', 'tcp:4173');
   adb('reverse', 'tcp:9000', 'tcp:9000');
   adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
+  // Android's own words about the full screen, once per phone: they would take what is typed
+  adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
+  adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   adb('install', '-r', 'remoteapp/app/build/outputs/apk/debug/app-debug.apk');
   // a TV of this computer
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-CA' })).newPage();
