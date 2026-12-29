@@ -74,6 +74,7 @@ try {
   console.log(adb('shell', 'dumpsys', 'package', PKG).match(/versionName=\S+/)?.[0]);
   adb('shell', 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line');
   adb('shell', 'am', 'set-debug-app', '--persistent', PKG);
+  adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'); // or Chrome asks for it over the page
   const open = async (u) => {
     want = u;
     try {
