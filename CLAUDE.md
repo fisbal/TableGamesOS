@@ -87,6 +87,8 @@
   no chat, and it may only send `sync`. `?tv=CODE` = any computer or tablet with a browser; `?tv=app` = the page that the Android app draws on the TV itself (`TvBridge.java` in the hub's Android shell, apps.json
   `android.tv`), fed by the host's phone without the network; a guest's phone opens `?tv=CODE` there. `Shell.tsx` draws the table in a frame of a chosen width and stretches it over the whole screen: the frame asks for
   more room until everything fits, so never use fixed heights in a board. Card and dice tables are enlarged with CSS `zoom` (`ENLARGED` in `Screen.tsx`): `flyTo` counts with it, any new helper that places a copy must too. Every game must work with `me` missing (no hand, no buttons, words that do not speak to the one who holds the cards).
+  A TV stick is weak: on the TV nothing may be painted again and again (shadows, filters, `stroke-dashoffset`): only `transform` and `opacity` may move for ever, see the list in `tv.css`; `scripts/measure-tv.mjs` measures the
+  work per game, compare before and after. No `min-height` in `dvh` on a board in the TV's frame, or it shrinks for ever (`scripts/check-tvsize.mjs`).
   Live check: `scripts/check-tv.mjs` (GAMES=, N=, SIZE=, SHOW=1; ONLY=app with a stand-in for the Android bridge). A new game: look at it with 2, 4 and 10 players.
 - Choosing the game together (Martin, 2026-12-28: "Make all the table game be able to be seen and we could choose game we want to"): `src/client/ui/Shelf.tsx`. Between two games the TV shows every family game (`ShelfGrid` in
   `TvLobby`), the host's tap (`setGame`) lights one up everywhere, guests say what they would like (`wish`, `snap.wishes`). The table, its code and its players stay; robots make room for a smaller game. "Choose another game" is in the

@@ -49,6 +49,16 @@
 .tv-how { margin: 0; text-align: center; font-size: 1rem; }
 @keyframes tv-in { from { opacity: 0; transform: scale(.5); } }
 
+/* these fill a phone's screen by themselves; here the frame decides, and what is under the table counts too */
+.tv :is(.fo, .lo, .tr) { min-height: 0; }
+
+/* A TV stick has a small processor. Lights that beat by painting again and again (shadow, filter, background) stand still at their brightest
+   on the TV; what only moves or fades is free. `scripts/measure-tv.mjs` lists the ones that are left. */
+.tv :is(.tr-shield.is-low svg, .tr-seat.is-target, .card.is-target, .turn-banner.is-mine, .mine.is-active, .score-row.is-active, .jk-meld.is-hot, .jk-lay, .lo-cell.is-blink, .fo-deck > span, .pod-name, [data-point~=at]),
+.tv .tr-shield::before, .tv .tr-tray::before { animation-play-state: paused !important; animation-delay: -.5s !important; }
+.tv .opp::after { animation: none !important; }
+.tv *, .tv { backdrop-filter: none !important; }
+
 .tv .end { font-size: 1.15rem; }
 /* 3D boards take all the height there is */
 .tv .felt > :is(.ch, .chess) { flex: 1 1 0; min-height: 0; margin: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
