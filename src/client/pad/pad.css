@@ -82,8 +82,8 @@
 @keyframes pad-here { 0%, 100% { box-shadow: 0 0 18px 5px rgba(79,216,255,.75); } 50% { box-shadow: 0 0 30px 9px rgba(79,216,255,.95); } }
 @media (prefers-reduced-motion: reduce) { .is-lcd [data-point~=at] { animation: none; box-shadow: 0 0 22px 6px rgba(79,216,255,.8); } .pad-cap { transition: none; } }
 
-/* what each game needs to be readable at that size; the TV shows the rest. --in = height of the screen in the board's own pixels */
-.is-lcd { --in: calc((var(--h-lcd) - 12px) / var(--lcd, .85)); --lcd-min: .6; }
+/* what each game needs to be readable at that size; the TV shows the rest. --in = height of the screen in the board's own pixels, written by Pad.tsx */
+.is-lcd { --lcd-min: .6; }
 .is-lcd :is(.chess, .ch) { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 8px; max-width: none; align-items: stretch; }
 .is-lcd .chess-bar { display: none; }
 .is-lcd .chess-stage > .board3d, .is-lcd .ch-board { height: var(--in); min-height: 0; border-radius: 14px; }

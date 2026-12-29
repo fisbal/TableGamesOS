@@ -1,13 +1,13 @@
 /* ---------- the controller: a console from the first screen on ---------- */
 .game.rem { position: relative; height: 100dvh; }
 .rem-lcd { background: radial-gradient(ellipse 110% 80% at 50% 0, #22775a, #0f3e2d 60%, #0b3022); color: var(--ink); }
-.rem-lcd.is-lcd { --lcd-min: .55; --in: calc((var(--h-lcd) - 12px) / var(--lcd, .85)); }
+.rem-lcd.is-lcd { --lcd-min: .55; }
 .rc { min-height: var(--in); box-sizing: border-box; padding: 4px 6px; display: flex; flex-direction: column; justify-content: center; }
 .rc > :is(form, div:first-child:last-child) { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
 .rc p { margin: 0; }
 .rc .muted { color: #b9c9bf; text-align: center; }
 .rc .tv-warn { text-align: center; }
-.rc .btn-big { width: 100%; justify-content: center; }
+.rc .btn-big { width: 100%; justify-content: center; box-sizing: border-box; text-decoration: none; }
 .rc-line { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; min-height: 52px; padding: 8px 14px; border-radius: 14px; border: 1px solid rgba(217,179,86,.45); background: rgba(5,12,9,.45); color: var(--gold-hi); font: inherit; text-align: left; cursor: pointer; }
 .rc-line b { flex: 1; }
 .rc-line img { border-radius: 9px; margin-left: -4px; }

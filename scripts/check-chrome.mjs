@@ -108,7 +108,7 @@ try {
     const name = judge ? 'new' : 'live';
     await open(site + 'remote/');
     await until('controller', async () => (await has('[data-testid=remote-home]')), 90);
-    await wait(2500);
+    await wait(6000);
     const m = await measures();
     if (judge) ok(m.inner[0] > 900, 'Chrome lays the page out for a computer');
     // Chrome's bar and the status bar: what the page does not have
@@ -116,8 +116,8 @@ try {
     top = Number(process.env.TOP) || Math.round(await page(`(() => { const v = visualViewport; return ${H} - v.height * ${W} / v.width; })()`)) - Number(adb('shell', 'dumpsys', 'window').match(/navigationBars[^\n]*frame=\[0,(\d+)\]\[\d+,(\d+)\]/)?.slice(1).reduce((a, b) => b - a) || 0);
     console.log('bars', top);
     await fits(name + ' first', judge, true);
-    await tap('[data-testid=name]');
-    await wait(1500);
+    await until('the field has the finger', async () => (await tap('[data-testid=name]'), await page(`${doc}.activeElement?.dataset.testid === 'name'`)));
+    await wait(2500);
     await fits(name + ' keyboard', false);
     adb('shell', 'input', 'text', 'Martin');
     adb('shell', 'input', 'keyevent', '66');
@@ -149,7 +149,6 @@ try {
     photo(name + '-upright-1500-later');
     await wait(3000);
     photo(name + '-upright-4500-later');
-    console.log('board', await page(`(() => { const e = ${doc}.querySelector('.is-lcd'); if (!e) return ''; const z = e.style.getPropertyValue('--lcd'), r = []; for (const t of [0.9, 0.8, 0.7, 0.55]) { e.style.setProperty('--lcd', t); r.push([t, e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth]); } e.style.setProperty('--lcd', z); return JSON.stringify([r, e.style.cssText]); })()`));
     if (judge) ok((await board()) >= before, 'turned and back: as large as before ' + before + ' ' + (await board()));
     await open(site);
     await until('home', () => has('[data-testid=open-table]'));
