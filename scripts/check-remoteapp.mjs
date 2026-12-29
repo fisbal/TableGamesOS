@@ -1,5 +1,5 @@
 // Live check of our Android app of the controller (remoteapp/) on an emulated phone (remoteapp-test.yml): it fills the screen, no zoom, turns, takes a
-// name and a TV's number typed with fingers, shows the table, and Back returns from the whole game. Prints a contact sheet's pictures to screens/remoteapp.
+// name and a TV's number typed with fingers, Back returns from the whole game, then a table on the TV. Prints a contact sheet's pictures to screens/remoteapp.
 import { chromium } from 'playwright';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -76,6 +76,9 @@ try {
   // Android's own words about the full screen, once per phone: they would take what is typed
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  // On a fresh emulated phone Google's own services renew themselves in the middle of the test, and Android then ends every app that used
+  // one of them, ours too (exit reason "DEPENDENCY DIED", seen on Android 14). Our app does not need them.
+  adb('shell', 'pm', 'disable-user', '--user', '0', 'com.google.android.gms');
   adb('install', '-r', 'remoteapp/app/build/outputs/apk/debug/app-debug.apk');
   // the same phone with half as many dots: a whole table at full size stops the emulator itself (its software graphics)
   adb('shell', 'wm', 'size', '540x1170');
@@ -120,19 +123,6 @@ try {
   await until('the TV in the list', () => has('[data-testid=remote-go-' + number + ']'));
   await wait(1500);
   await fills('my TVs');
-  await tap('[data-testid=remote-go-' + number + ']');
-  await until('the console with a table', () => has('[data-testid=pad]'));
-  await tv.frameLocator('iframe').locator('[data-testid=tv-lobby]').waitFor({ timeout: 90000 });
-  ok(true, 'the TV shows the choice of games');
-  await wait(5000);
-  await fills('table for the TV');
-  await tv.screenshot({ path: `${OUT}/${String(shots++).padStart(2, '0')}-the-tv.png` });
-  // the app comes back where it was
-  adb('shell', 'input', 'keyevent', '3');
-  await wait(3000);
-  adb('shell', 'am', 'start', '-n', APP + '/com.martinb.tableremote.MainActivity');
-  await wait(2000);
-  ok(await page(`!!document.querySelector('.pad-stick')`), 'still at the table after a look at something else');
   adb('shell', 'am', 'force-stop', APP);
   adb('shell', 'am', 'start', '-n', APP + '/com.martinb.tableremote.MainActivity', '--es', 'url', HOME + 'remote/');
   await until('its TVs', () => has('[data-testid=remote-home]'), 60);
@@ -149,10 +139,39 @@ try {
   adb('shell', 'input', 'keyevent', '4');
   await until('back on the controller', () => has('[data-testid=remote-home]'));
   ok(true, 'Back returns to the controller');
+
+  // Last, a table for the TV. Several emulated phones stopped by themselves here (their software graphics): said, and not held against the app.
+  try {
+    await tap('[data-testid=remote-go-' + number + ']');
+    await until('the console with a table', () => has('[data-testid=pad]'));
+    await tv.frameLocator('iframe').locator('[data-testid=tv-lobby]').waitFor({ timeout: 90000 });
+    ok(true, 'the TV shows the choice of games');
+    await wait(5000);
+    await fills('table for the TV');
+    await tv.screenshot({ path: `${OUT}/${String(shots++).padStart(2, '0')}-the-tv.png` });
+    // the app comes back where it was
+    adb('shell', 'input', 'keyevent', '3');
+    await wait(3000);
+    adb('shell', 'am', 'start', '-n', APP + '/com.martinb.tableremote.MainActivity');
+    await wait(2000);
+    ok(await page(`!!document.querySelector('.pad-stick')`), 'still at the table after a look at something else');
+  } catch (e) {
+    if (adb('devices').includes('\tdevice')) throw e;
+    console.log('NOT CHECKED: the table on the TV, the emulated phone stopped by itself');
+  }
 } catch (e) {
   errors.push(String(e.stack));
   try { if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', ''); } catch { /* no phone */ }
   try { photo('stopped'); } catch { /* no phone */ }
+  // how the app ended, when it is gone: its crash, or what the system says of it
+  try { console.log('HOW IT ENDED\n' + adb('shell', 'dumpsys', 'activity', 'exit-info', APP).slice(0, 5000) + adb('shell', 'cat', '/proc/meminfo').slice(0, 400)); } catch { /* no phone */ }
+  // everything the phone said in the two seconds before the app was gone
+  try {
+    const all = adb('logcat', '-b', 'all', '-d').split('\n'), at = all.findLastIndex((x) => x.includes(APP) && /has died|app died/.test(x));
+    if (at > 0) console.log('BEFORE IT ENDED\n' + all.slice(Math.max(0, at - 90), at + 3).map((x) => x.slice(6, 260)).join('\n'));
+  } catch { /* no phone */ }
+  try { console.log('CRASHES\n' + adb('logcat', '-b', 'crash', '-d').slice(-6000)); } catch { /* no phone */ }
+  try { console.log('THE SYSTEM\n' + adb('logcat', '-d').split('\n').filter((x) => /tablegamesremote|lowmemorykiller|has died|surfaceflinger.*(died|abort)|Killing/i.test(x)).slice(-40).join('\n').slice(-7000)); } catch { /* no phone */ }
   try { console.log(adb('logcat', '-d', '-s', 'TableRemote', 'chromium', 'AndroidRuntime').slice(-3000)); } catch { /* no phone */ }
 }
 await browser.close();
