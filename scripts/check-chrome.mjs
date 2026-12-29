@@ -50,7 +50,7 @@ const measures = () => page(`(() => { const v = visualViewport, f = document.que
 /** where on the glass something stands: the page starts under Chrome's bar */
 let top = 0;
 async function tap(q) {
-  const [x, y] = await page(`(() => { const f = document.querySelector('iframe'), v = visualViewport, b = ${doc}.querySelector('${q}').getBoundingClientRect(); let x = b.left + b.width / 2, y = b.top + b.height / 2; if (f) { const o = f.getBoundingClientRect(), k = o.width / f.contentWindow.innerWidth; x = o.left + x * k; y = o.top + y * k; } const g = ${W} / v.width; return [(x - v.offsetLeft) * g, (y - v.offsetTop) * g]; })()`);
+  const [x, y] = await page(`(() => { const f = document.querySelector('iframe'), v = visualViewport, b = ${doc}.querySelector('${q}').getBoundingClientRect(); let z = 1; if (!('currentCSSZoom' in Element.prototype)) for (let e = ${doc}.querySelector('${q}'); e; e = e.parentElement) z *= Number(getComputedStyle(e).zoom) || 1; /* before Chrome 128 */ let x = (b.left + b.width / 2) * z, y = (b.top + b.height / 2) * z; if (f) { const o = f.getBoundingClientRect(), k = o.width / f.contentWindow.innerWidth; x = o.left + x * k; y = o.top + y * k; } const g = ${W} / v.width; return [(x - v.offsetLeft) * g, (y - v.offsetTop) * g]; })()`);
   await page(`(() => { window.__hit = []; for (const [n, w] of [['top', window], ['frame', document.querySelector('iframe')?.contentWindow]]) w?.addEventListener('pointerdown', (e) => __hit.push(n + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY) + ' ' + (e.target.dataset?.testid || e.target.className || e.target.tagName)), true); })()`);
   adb('shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y + top)));
   await wait(1500);
