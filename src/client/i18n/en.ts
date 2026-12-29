@@ -191,4 +191,8 @@ export const en: Record<string, string> = {
   'dice.they.3': 'Fire dice for {name}! 🔥',
   'dice.they.4': 'Dice of light for {name}! ✨',
   'dice.they.5': 'Golden dice for {name}! 🏆',
+  'rescue.title': 'The game stopped for a moment',
+  'rescue.text': 'Your place at the table is kept.',
+  'rescue.again': 'Back to the game',
+  'rescue.home': 'Home page',
 };

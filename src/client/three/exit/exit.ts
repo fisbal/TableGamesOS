@@ -3,6 +3,7 @@
  * head in disbelief, then trudge off under a small rain cloud, kicking a die on the way.
  * The picture is see-through: the game stays visible behind it.
  */
+import { sharp } from '../../light';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -102,7 +103,7 @@ export class Exit {
 
   private constructor(private host: HTMLElement, private o: ExitOptions, person: Awaited<ReturnType<typeof loadPerson>>) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(sharp(1.75));
     this.renderer.setClearColor(0, 0);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;

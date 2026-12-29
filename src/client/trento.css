@@ -163,7 +163,7 @@
 .cover-trento > span { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%) translate(calc((var(--i) - 1) * 72px), calc(abs(var(--i) - 1) * 12px)) rotate(calc((var(--i) - 1) * 10deg)); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
 .cover-trento > span:nth-child(2) { z-index: 1; --s: 66px; }
 .cover-trento > b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); font: 700 128px/1 var(--f-display); color: rgba(255,214,150,.2); font-variant-numeric: lining-nums; }
-.game-card:hover .cover-trento > span { transform: translate(-50%, -50%) translate(calc((var(--i) - 1) * 80px), 0) rotate(calc((var(--i) - 1) * 22deg)); }
+@media (hover: hover) { .game-card:hover .cover-trento > span { transform: translate(-50%, -50%) translate(calc((var(--i) - 1) * 80px), 0) rotate(calc((var(--i) - 1) * 22deg)); } }
 .lobby-game .cover-trento { width: 190px; height: 110px; transform: scale(.82); }
 
 @media (min-width: 1001px) { .tr { --s: 88px; } .tr-tray { width: 780px; min-height: 226px; } .tr-seats[data-count="1"] .tr-seat, .tr-seats[data-count="2"] .tr-seat, .tr-seats[data-count="3"] .tr-seat, .tr-seats[data-count="4"] .tr-seat { --sh: 92px; width: 136px; } .tr-seats[data-count="7"], .tr-seats[data-count="8"], .tr-seats[data-count="9"] { gap: 6px; } .tr-seats[data-count="9"] .tr-seat, .tr-seats[data-count="8"] .tr-seat { width: 108px; } .tr-seat.is-me { --sh: 84px; } }

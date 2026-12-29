@@ -2,6 +2,7 @@
  * The brag: someone walks in over the table, says it is the best, kisses two fingers and throws the kiss in the air,
  * dances, and runs back where it came from. Drawn on a see-through canvas: the game stays visible and playable.
  */
+import { sharp } from '../../light';
 import * as THREE from 'three';
 import { clamp, mix, outBack, outCubic, seeded, smooth, span } from '../podium/kit';
 import type { AvatarDef } from '../../../shared/avatars';
@@ -94,7 +95,13 @@ export class Brag {
   private constructor(private host: HTMLElement, private o: BragOptions, person: Awaited<ReturnType<typeof loadPerson>>) {
     this.def = person.def;
     this.r = tuned(new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }));
-    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    this.r.setPixelRatio(sharp(2));
+    // the graphics chip gave up: the painted portrait goes on with the show
+    this.r.domElement.addEventListener('webglcontextlost', () => {
+      if (this.dead) return;
+      this.dispose();
+      this.o.onSlow?.();
+    });
     this.r.setClearColor(0, 0);
     host.appendChild(this.r.domElement);
     const { scene, key } = litScene(this.r);

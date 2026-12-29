@@ -4,6 +4,7 @@
  *   engraved on it → the winner raises it under confetti → the camera leaves room for the results.
  * Everything follows one clock, so the show can be skipped or started at its last picture.
  */
+import { sharp } from '../../light';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clamp, disposeTree, mix, outBack, outCubic, smooth, span } from './kit';
@@ -113,7 +114,7 @@ export class Show {
   private constructor(private host: HTMLElement, private o: ShowOptions, people: Awaited<ReturnType<typeof loadPerson>>[]) {
     const small = Math.min(innerWidth, innerHeight) < 600;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(sharp(2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

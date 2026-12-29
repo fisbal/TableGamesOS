@@ -38,7 +38,7 @@
 
 .cover-chevaux { position: absolute; inset: 0; display: grid; place-items: center; }
 .cover-chevaux img { width: auto; height: 152px; max-width: 100%; object-fit: contain; filter: drop-shadow(0 10px 10px rgba(0,0,0,.45)); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
-.game-card:hover .cover-chevaux img { transform: translateY(-4px) scale(1.05); }
+@media (hover: hover) { .game-card:hover .cover-chevaux img { transform: translateY(-4px) scale(1.05); } }
 .lobby-game .cover-chevaux { position: relative; inset: auto; width: 200px; height: 110px; }
 .lobby-game .cover-chevaux img { height: 104px; }
 

@@ -134,3 +134,7 @@
 - Signs and emoji (Martin, 2026-12-29: "Gifts not showing on TV but phones"): a Fire TV stick with Fire OS 7 is Android 9 inside and has no emoji newer than 2018, it draws an empty box. So: gifts and other signs that matter are our own
   drawings (`src/client/ui/icons.ts`; in a text `<Drawn>`, alone `<Art>`, `slam` and `flyLabel` put them in by themselves), and every other emoji comes from our own small font on a TV or an old phone (`ui/emoji.ts`). A new emoji in the code: run
   `scripts/emoji/build.py`, `emoji.test.ts` tells. On the TV, gifts stand under the name with their number.
+- Modest phones and black screens (Martin's Tecno Spark 20, 4 GB, 2026-12-29: trails in the list of games, then black during Cascade). The list once held 57 graphics layers (24 screens of picture memory): on a cover never use
+  `backface-visibility`, `preserve-3d`, `will-change` or an SVG noise filter, and write `.game-card:hover` only inside `@media (hover: hover)` (a finger that scrolls counts as hovering). `src/client/light.ts`: 4 GB or less =
+  `.is-light` (`light.css`: no endless lights, no blurred glass; `sharp()` for 3D). The page refuses browser translation (`translate="no"`): Chrome moves the words into its own tags and React then fails. `Rescue.tsx` around the app loads the page
+  again and returns to the same game; `three/loss.ts` builds a 3D board again when the phone took its graphics away. Live check: `scripts/check-light.mjs`.

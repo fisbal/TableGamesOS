@@ -1,0 +1,12 @@
+/* Phones with 4 GB of memory or less: see light.ts. What moves for ever on a cover makes a layer of its own, and of all that is drawn after it. */
+.is-light :is(.game-cover, .shelf-cover, .lobby-game) .die::before,
+.is-light :is(.game-cover, .shelf-cover, .lobby-game) .die *,
+.is-light :is(.game-cover, .shelf-cover, .lobby-game) .die *::before,
+.is-light :is(.game-cover, .shelf-cover, .lobby-game) .die *::after { animation: none !important; }
+.is-light :is(.game-cover, .shelf-cover, .lobby-game) .die:is([data-skin=ice], [data-skin=light], [data-skin=gold]) .die-toss::after { transform: rotate(50deg); }
+/* the same board without true perspective, which would need a layer */
+.is-light .cover-squares { transform: translate(-50%, -50%) scaleY(.47) rotate(45deg); }
+.is-light, .is-light * { backdrop-filter: none !important; }
+.is-light .topbar-game { background: #0d0c0a; }
+/* Lights that beat by painting again and again stand still at their brightest, as on the TV (tv.css). */
+.is-light :is(.tr-shield.is-low svg, .tr-seat.is-target, .card.is-target, .turn-banner.is-mine, .mine.is-active, .score-row.is-active, .jk-meld.is-hot, .jk-pile.is-hot *, .jk-lay, .lo-cell.is-blink) { animation-play-state: paused !important; animation-delay: -.5s !important; }
