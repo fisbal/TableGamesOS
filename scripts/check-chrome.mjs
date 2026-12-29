@@ -29,7 +29,7 @@ let want = '';
 /** runs code in the page that Chrome shows */
 async function page(code) {
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
-  const p = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.type === 'page' && x.url.startsWith(want));
+  const p = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.type === 'page' && x.url.split(/[?#]/)[0] === want);
   const ws = new WebSocket(p.webSocketDebuggerUrl);
   try {
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = () => no(new Error('no line')))));
@@ -51,8 +51,10 @@ const measures = () => page(`(() => { const v = visualViewport, f = document.que
 let top = 0;
 async function tap(q) {
   const [x, y] = await page(`(() => { const f = document.querySelector('iframe'), v = visualViewport, b = ${doc}.querySelector('${q}').getBoundingClientRect(); let x = b.left + b.width / 2, y = b.top + b.height / 2; if (f) { const o = f.getBoundingClientRect(), k = o.width / f.contentWindow.innerWidth; x = o.left + x * k; y = o.top + y * k; } const g = ${W} / v.width; return [(x - v.offsetLeft) * g, (y - v.offsetTop) * g]; })()`);
+  await page(`(() => { window.__hit = []; for (const [n, w] of [['top', window], ['frame', document.querySelector('iframe')?.contentWindow]]) w?.addEventListener('pointerdown', (e) => __hit.push(n + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY) + ' ' + (e.target.dataset?.testid || e.target.className || e.target.tagName)), true); })()`);
   adb('shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y + top)));
-  await wait(900);
+  await wait(1500);
+  console.log('tap', q, Math.round(x), Math.round(y + top), await page('JSON.stringify(window.__hit)'));
 }
 async function fits(what, judge) {
   const m = await measures();
@@ -71,6 +73,7 @@ try {
   adb('wait-for-device');
   adb('reverse', 'tcp:4173', 'tcp:4173');
   adb('reverse', 'tcp:9000', 'tcp:9000');
+  adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   console.log(adb('shell', 'dumpsys', 'package', PKG).match(/versionName=\S+/)?.[0]);
   adb('shell', 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line');
   adb('shell', 'am', 'set-debug-app', '--persistent', PKG);

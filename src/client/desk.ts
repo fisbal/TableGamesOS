@@ -25,7 +25,8 @@ const width = () => (lying() ? Math.max : Math.min)(screen.width, screen.height)
 function shrunk() {
   const short = Math.min(screen.width, screen.height);
   if (!short || short >= 600 || !(matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1)) return false;
-  return document.documentElement.clientWidth > width() * 1.2;
+  // held sideways a phone is nearly as wide as that page: a little too wide is enough to tell
+  return document.documentElement.clientWidth > width() * 1.03;
 }
 
 /** true: the frame shows the page, nothing else is to be drawn here */
@@ -56,6 +57,8 @@ export function asPhone(): boolean {
   fit();
   addEventListener('resize', fit);
   addEventListener('scroll', fit);
+  // the phone may say that it was turned after the page has its new size (seen in Chrome: the console stayed as wide as before, cut off)
+  screen.orientation?.addEventListener?.('change', fit);
   seen?.addEventListener('resize', fit);
   seen?.addEventListener('scroll', fit);
   document.documentElement.style.cssText = 'overflow:hidden;touch-action:pan-x pan-y;height:100%';
@@ -65,6 +68,7 @@ export function asPhone(): boolean {
   f.src = location.href;
   // a phone that closes the page for a while opens it again at this address: keep the table's code in it
   setInterval(() => {
+    fit(); // whatever was missed above: put right within half a second
     try {
       const at = f.contentWindow!.location.href;
       if (at.startsWith(location.origin) && at !== location.href) history.replaceState(history.state, '', at);
