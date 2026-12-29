@@ -274,8 +274,11 @@ async function run(game) {
       const cdp = await phone.newCDPSession(p);
       const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: z.y + z.height / 2 }] });
       await touch('touchStart', z.x + z.width / 2);
-      for (const d of [10, 25, 40]) await touch('touchMove', z.x + z.width / 2 + d);
-      ok(await p.locator('.pad-stick.is-right').count(), 'the joystick follows the thumb');
+      for (const d of [8, 20, 12]) await touch('touchMove', z.x + z.width / 2 + d);
+      await p.waitForTimeout(150);
+      ok(!(await p.locator('.pad-stick.is-right').count()), 'a small move of the thumb is no push');
+      for (const d of [25, 40]) await touch('touchMove', z.x + z.width / 2 + d);
+      ok(await p.locator('.pad-stick.is-right').waitFor({ timeout: 1000 }).then(() => true, () => false), 'the joystick follows the thumb');
       await p.waitForTimeout(700);
       await touch('touchEnd');
       ok(!(await p.locator('.pad-stick.is-right').count()), 'and lets go');

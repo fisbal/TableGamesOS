@@ -155,6 +155,18 @@ export function adoptQuietLine(p: Peer) {
   }, 1000);
 }
 
+/**
+ * On Wi-Fi a packet is lost now and then. The browser notices at once when others follow, but after a single one it waits up to half a second:
+ * that was the lag that came "sometimes" with the joystick (Martin, 2026-12-29), and then several steps arrived together. So a few tiny
+ * packets follow each message; a device with an older version of the page takes no notice of them. With 3% loss: 420 ms became 80 ms.
+ */
+const following = new WeakMap<DataConnection, ReturnType<typeof setTimeout>[]>();
+export function sendQuick(c: DataConnection, msg: unknown) {
+  c.send(msg);
+  following.get(c)?.forEach(clearTimeout);
+  following.set(c, [15, 30, 45, 60].map((ms) => setTimeout(() => c.open && c.send({ t: 'tick' }), ms)));
+}
+
 /* ------------------------------------------------------------------ host */
 
 /** Proves to the signalling server that a reconnecting or reloaded host is the same device. */
@@ -196,7 +208,7 @@ export function hostRoom(
     const show = tvs.get(playerId);
     if (show) return show(msg);
     const c = conns.get(playerId);
-    if (c?.open) c.send(fit(msg));
+    if (c?.open) sendQuick(c, fit(msg));
   };
 
   const host = new RoomHost(opts.restore ?? { code, gameId: opts.gameId, hostName: opts.name, avatar: opts.avatar }, deliver);
@@ -493,7 +505,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
     code,
     isHost: false,
     send(msg) {
-      if (conn?.open) conn.send(msg);
+      if (conn?.open) sendQuick(conn, msg);
       else ev.onError('err.offline');
     },
     close() {

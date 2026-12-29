@@ -9,9 +9,9 @@ import type { ClientMsg, PadView } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { Brand } from '../ui/Brand';
 import { setPadOn, setPoint, type PadBoard } from './point';
+import { createStick, type Dir, type Lean } from './stick';
 import './pad.css';
 
-type Dir = 'up' | 'down' | 'left' | 'right';
 type Row = { el: Element; items: HTMLElement[]; cols: number };
 
 const PadIcon = () => (
@@ -477,67 +477,43 @@ const Suit = ({ d }: { d: string }) => (
 
 /**
  * The joystick, made to be used without looking: the thumb may land anywhere on the left side and slide from there. A tap on the edge of the
- * disc is one step that way. Held to one side, it goes on; every step is a small buzz.
+ * disc is one step that way. Held to one side, it goes on; every step is a small buzz. How it feels: `stick.ts`.
  */
 function Stick({ go }: { go(d: Dir): void }) {
   const { t } = useI18n();
   const disc = useRef<HTMLDivElement>(null);
   const act = useRef(go);
   act.current = go;
-  const from = useRef<{ id: number; x: number; y: number } | null>(null);
-  const [lean, setLean] = useState<{ x: number; y: number; d: Dir | null } | null>(null);
+  const finger = useRef<number | null>(null);
+  const [lean, setLean] = useState<Lean | null>(null);
   const d = lean?.d ?? null;
   const step = (d: Dir) => {
     navigator.vibrate?.(9);
     act.current(d);
   };
-  // the first step at once, the next ones while it is held
-  useEffect(() => {
-    if (!d) return;
-    step(d);
-    let id = setTimeout(function more() {
-      step(d);
-      id = setTimeout(more, 130);
-    }, 380);
-    return () => clearTimeout(id);
-  }, [d]);
-  const read = (x: number, y: number, r: number, was: Dir | null) => {
-    const far = Math.hypot(x, y);
-    // sticks to the direction it has near a diagonal
-    const flat = Math.abs(x) * (was === 'left' || was === 'right' ? 1.35 : 1) > Math.abs(y) * (was === 'up' || was === 'down' ? 1.35 : 1);
-    const k = far > r ? r / far : 1;
-    const min = was ? r * 0.32 : r * 0.45;
-    return { x: x * k, y: y * k, d: far < min ? null : flat ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down' } as const;
-  };
+  const [stick] = useState(() => createStick(step, setLean));
+  useEffect(() => () => stick.up(false), [stick]);
   const up = (e: React.PointerEvent) => {
-    if (from.current?.id !== e.pointerId) return;
-    from.current = null;
-    setLean(null);
+    if (finger.current !== e.pointerId) return;
+    finger.current = null;
+    stick.up(e.type === 'pointerup');
   };
   return (
     <div
       className="pad-zone"
       onPointerDown={(e) => {
-        if (from.current) return;
+        if (finger.current !== null) return;
         e.preventDefault();
-        const b = disc.current!.getBoundingClientRect(), r = b.width / 2;
-        const x = e.clientX - b.left - r, y = e.clientY - b.top - r, far = Math.hypot(x, y);
-        // on the edge of the disc: that way. Anywhere else: the thumb slides from where it is
-        const edge = far > r * 0.5 && far < r * 1.12;
-        from.current = edge ? { id: e.pointerId, x: b.left + r, y: b.top + r } : { id: e.pointerId, x: e.clientX, y: e.clientY };
+        finger.current = e.pointerId;
+        const b = disc.current!.getBoundingClientRect();
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
           /* the finger is gone already */
         }
-        setLean(edge ? read(x, y, r * 0.42, null) : { x: 0, y: 0, d: null });
+        stick.down(e.clientX, e.clientY, b.left + b.width / 2, b.top + b.height / 2, b.width);
       }}
-      onPointerMove={(e) => {
-        const f = from.current;
-        if (!f || f.id !== e.pointerId) return;
-        const r = disc.current!.offsetWidth * 0.21;
-        setLean((o) => read(e.clientX - f.x, e.clientY - f.y, r, o?.d ?? null));
-      }}
+      onPointerMove={(e) => finger.current === e.pointerId && stick.move(e.clientX, e.clientY)}
       onPointerUp={up}
       onPointerCancel={up}
       onContextMenu={(e) => e.preventDefault()}
