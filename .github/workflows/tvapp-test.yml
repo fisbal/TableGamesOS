@@ -1,0 +1,111 @@
+name: TV app test
+
+# Our TV app (tvapp/) on an emulated Android TV: it shows its number, a phone page sends it a table, the remote's Back returns. Publishes nothing.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tvapp/**
+      - src/client/tv/**
+      - src/net/tvbox.ts
+      - scripts/check-tvapp.mjs
+      - .github/workflows/tvapp-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  tv:
+    name: Our TV app on an emulated TV (${{ matrix.what }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    # The emulated Android TV itself stops (its software graphics, not the app) when a whole table is drawn: there we check that the app installs,
+    # is in the TV's row of apps and shows its number. The rest runs on a plain Android 14 with a TV-sized screen.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: number, target: android-tv, arch: x86 }
+          - { what: table, target: google_apis, arch: x86_64 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build the app and the page
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: "false"
+        run: |
+          (cd tvapp && gradle assembleDebug --no-daemon -q) &
+          npm ci && npx vite build && npx playwright install --with-deps chromium
+          wait
+          ls -la tvapp/app/build/outputs/apk/debug
+      - name: Test
+        id: first
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: tv_720p
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ONLY=${{ matrix.what }} timeout 600 node scripts/check-tvapp.mjs
+      - name: What stopped it
+        id: why
+        if: steps.first.outcome == 'failure'
+        run: |
+          # only an emulator that died gives a second try; a failed check stays a failure
+          test -f emulator-stopped && rm emulator-stopped
+      - name: Test again on a new emulator
+        if: steps.first.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: tv_720p
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ONLY=${{ matrix.what }} timeout 600 node scripts/check-tvapp.mjs
+      # The pictures, small, as text in the log: base64 of one JPEG.
+      - name: Contact sheet
+        if: always()
+        run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(glob.glob("screens/tvapp/*.png"))[:4]
+          sheet = Image.new("RGB", (1600, 900))
+          for i, f in enumerate(files):
+              im = Image.open(f).convert("RGB"); im.thumbnail((800, 450)); sheet.paste(im, (i % 2 * 800, i // 2 * 450))
+          b = io.BytesIO(); sheet.save(b, "JPEG", quality=75)
+          t = base64.b64encode(b.getvalue()).decode()
+          print(" ".join(files))
+          for i in range(0, len(t), 4000): print("SHEET " + t[i:i + 4000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tvapp-${{ matrix.what }}
+          path: screens/tvapp

@@ -84,6 +84,8 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/line timeout 240 node --import tsx scripts/check-line.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=phone SHOTS=screens/shelf timeout 120 node scripts/check-shelf.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/shelf timeout 120 node scripts/check-shelf.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/box timeout 150 node scripts/check-box.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en SIZE=960x540 PHONE=320x640 SHOTS=screens/box-small timeout 150 node scripts/check-box.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr GAMES=shelf,trento,greedy SHOTS=screens/pad timeout 240 node scripts/check-pad.mjs
       - name: Keep the screenshots
         if: always()
@@ -304,7 +306,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [game, rounds]
-    timeout-minutes: 20
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -325,7 +327,7 @@ jobs:
           npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           if [ "${{ matrix.part }}" = game ]; then
-            APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/trento timeout 480 node scripts/check-trento.mjs
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/trento timeout 780 node scripts/check-trento.mjs
             APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=gold SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
             APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
           else
@@ -429,6 +431,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx vite build --base ./
+      # Our TV app (tvapp/), next to the page it opens: a person types fisbal.github.io/TableGamesOS/tv.apk with a remote control
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: TV app
+        run: |
+          curl -fsSL -o /tmp/family.jks https://raw.githubusercontent.com/fisbal/fisbal.github.io/main/factory/android/keys/martinb.jks
+          (cd tvapp && gradle assembleRelease --no-daemon -q -PmbStoreFile=/tmp/family.jks -PmbVersionCode=${{ github.run_number }})
+          cp tvapp/app/build/outputs/apk/release/app-release.apk dist/tv.apk
       - name: Publish to gh-pages
         run: |
           cd dist

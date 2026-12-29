@@ -9,17 +9,21 @@ const WIDTHS = [910, 1000, 1100, 1200, 1320, 1440, 1600, 1760, 1920, 2240]; // b
  * The whole TV. The table is drawn in a frame of a known width, stretched to fill the screen: a TV says it is anything from
  * 640 to 3840 wide, and everything must be readable from the sofa. The frame asks for more room when a table does not fit.
  */
-export function TvShell({ table }: { table: string }) {
+/** `box`: inside our TV app, which goes back to its number when the table closes; it has no mouse and no buttons. */
+export function TvShell({ table, box }: { table: string; box?: { closed(): void } }) {
   const { t } = useI18n();
   const frame = useRef<HTMLIFrameElement>(null);
   const [step, setStep] = useState(1);
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
   const [mouse, setMouse] = useState(true);
+  const done = useRef(box);
+  done.current = box;
   useEffect(() => {
     const fit = () => setSize({ w: innerWidth, h: innerHeight });
     const told = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return;
       if (e.data?.tv === 'grow') setStep((s) => { const want = WIDTHS[s]! * (Number(e.data.by) || 1), i = WIDTHS.findIndex((x, n) => n > s && x >= want); return i < 0 ? WIDTHS.length - 1 : i; });
+      if (e.data?.tv === 'closed') done.current?.closed();
       if (e.data?.tv === 'fresh') setStep(Math.max(0, WIDTHS.findIndex((x) => x >= (Number(e.data.min) || 0)))); // Loto's big board of numbers needs a wide layout
     };
     addEventListener('resize', fit);
@@ -61,7 +65,7 @@ export function TvShell({ table }: { table: string }) {
         style={{ width: w, height: h, transform: `translate(-50%, -50%) scale(${k})` }}
         allow="autoplay"
       />
-      {!app && mouse && (
+      {!app && !box && mouse && (
         <div className="tv-tools">
           {document.fullscreenEnabled && (
             <button className="btn btn-gold" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})} data-testid="tv-full">

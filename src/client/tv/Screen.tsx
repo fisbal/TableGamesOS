@@ -97,6 +97,10 @@ export function TvScreen({ table }: { table: string }) {
     };
   }, [table]);
 
+  useEffect(() => {
+    if (closed) window.parent.postMessage({ tv: 'closed' }, location.origin);
+  }, [closed]);
+
   /* ---------- as large as possible, but everything in sight ---------- */
   const main = useRef<HTMLElement>(null);
   const screen = !snap ? '' : snap.status === 'lobby' ? 'lobby' : 'game:' + snap.gameId + snap.players.length;
