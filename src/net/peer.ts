@@ -41,7 +41,7 @@ export interface RoomLink {
   isHost: boolean;
 }
 
-const PREFIX = 'tgos-';
+export const PREFIX = 'tgos-';
 const env = (import.meta as any).env ?? {};
 
 /**
@@ -78,7 +78,7 @@ const METERED: RTCIceServer = {
   credential: RELAY_PASS,
 };
 let iceServers: RTCIceServer[] = [...STUN, METERED];
-const iceReady: Promise<void> = (async () => {
+export const iceReady: Promise<void> = (async () => {
   if (!env.VITE_TURN_API || typeof fetch === 'undefined') return;
   try {
     const ctl = new AbortController();
@@ -92,7 +92,7 @@ const iceReady: Promise<void> = (async () => {
   }
 })();
 
-function peerOptions(): PeerOptions {
+export function peerOptions(): PeerOptions {
   const config = { iceServers, sdpSemantics: 'unified-plan' } as RTCConfiguration;
   // Test switch: localStorage tgos.relay = "only" forces every link through the relay.
   try {
@@ -110,7 +110,7 @@ function peerOptions(): PeerOptions {
   return o;
 }
 
-const store = {
+export const store = {
   get<T>(k: string): T | null {
     try {
       return JSON.parse(localStorage.getItem(k) || 'null');
@@ -143,7 +143,7 @@ export const lastSession = () => store.get<{ code: string; role: 'host' | 'guest
  * without a goodbye), the server hands the line over but says nothing, and PeerJS would wait for its
  * "OPEN" for ever. A line that stays connected and is not refused within three seconds is ours.
  */
-function adoptQuietLine(p: Peer) {
+export function adoptQuietLine(p: Peer) {
   const inner = p as unknown as { socket?: { _socket?: WebSocket }; _handleMessage?(m: { type: string }): void };
   let quiet = 0;
   const id = setInterval(() => {
@@ -158,7 +158,7 @@ function adoptQuietLine(p: Peer) {
 /* ------------------------------------------------------------------ host */
 
 /** Proves to the signalling server that a reconnecting or reloaded host is the same device. */
-function lineToken(code: string): string {
+export function lineToken(code: string): string {
   const key = 'tgos.line.' + code;
   let token = store.get<string>(key);
   if (!token) {

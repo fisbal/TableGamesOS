@@ -1,0 +1,66 @@
+name: TV app test
+
+# Our TV app (tvapp/) on an emulated Android TV: it shows its number, a phone page sends it a table, the remote's Back returns. Publishes nothing.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tvapp/**
+      - src/client/tv/**
+      - src/net/tvbox.ts
+      - scripts/check-tvapp.mjs
+      - .github/workflows/tvapp-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  tv:
+    name: Our TV app on an emulated TV
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build the app and the page
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: "false"
+        run: |
+          (cd tvapp && gradle assembleDebug --no-daemon -q) &
+          npm ci && npx vite build && npx playwright install --with-deps chromium
+          wait
+          ls -la tvapp/app/build/outputs/apk/debug
+      - name: Test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: timeout 600 node scripts/check-tvapp.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tvapp
+          path: screens/tvapp

@@ -6,3 +6,7 @@ node_modules/
 /dist-check/
 /dist-demo/
 __pycache__/
+/tvapp/.gradle/
+/tvapp/build/
+/tvapp/app/build/
+/tvapp/local.properties
