@@ -784,7 +784,7 @@ button { font: inherit; color: inherit; }
 .is-lcd .lactions { gap: 5px; }
 .is-lcd .lactions .btn { padding-inline: 9px; }
 .lactions.is-idle { visibility: hidden; }
-.lplay { display: inline-grid; justify-items: center; }
+.lplay { display: inline-grid; justify-items: center; align-content: center; gap: 0; }
 .lplay::after { content: attr(data-wide); height: 0; overflow: hidden; visibility: hidden; }
 .lettra-side { display: flex; flex-direction: column; gap: 12px; }
 .lscores, .lwords { background: rgba(6,20,15,.45); border: 1px solid rgba(242,217,138,.14); border-radius: 16px; padding: 12px; }
