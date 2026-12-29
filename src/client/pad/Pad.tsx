@@ -356,9 +356,16 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
       }
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // a phone that is turned goes through sizes that are neither the old one nor the new one: measured in between, the board stayed too small
+    let calmed = 0;
+    const turned = () => {
+      fit();
+      clearTimeout(calmed);
+      calmed = window.setTimeout(fit, 700);
+    };
+    const ro = new ResizeObserver(turned);
     ro.observe(box);
-    addEventListener('resize', fit);
+    addEventListener('resize', turned);
     const finger = () => void (calm.current = Date.now() + 6000);
     el.addEventListener('pointerdown', finger);
     let twice = 0, room = 0;
@@ -379,7 +386,8 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
     }, 250);
     return () => {
       ro.disconnect();
-      removeEventListener('resize', fit);
+      clearTimeout(calmed);
+      removeEventListener('resize', turned);
       el.removeEventListener('pointerdown', finger);
       clearInterval(id);
       el.classList.remove('is-lcd', 'has-win');

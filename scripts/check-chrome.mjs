@@ -132,6 +132,8 @@ try {
       await tap('[data-testid=key-1]');
       ok((await page(`${doc}.querySelector('[data-testid=remote-code]').value`)) === '1', 'a finger presses what it touches');
     }
+    const board = () => page(`Number(${doc}.querySelector('.is-lcd')?.style.getPropertyValue('--lcd'))`);
+    const before = await board();
     adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '1');
     await wait(3000);
@@ -147,6 +149,7 @@ try {
     photo(name + '-upright-1500-later');
     await wait(3000);
     photo(name + '-upright-4500-later');
+    if (judge) ok((await board()) >= before, 'turned and back: as large as before ' + before + ' ' + (await board()));
     await open(site);
     await until('home', () => has('[data-testid=open-table]'));
     await wait(2000);
