@@ -39,7 +39,10 @@ export function TvBox() {
       },
     });
     addEventListener('popstate', off);
-    return () => (close(), removeEventListener('popstate', off));
+    // the remote's Back button in our TV app: true = a table was on, and is left
+    const app = window as { __tvBack?: () => boolean };
+    app.__tvBack = () => !!now.current && (history.back(), true);
+    return () => (close(), removeEventListener('popstate', off), void delete app.__tvBack);
   }, [setLang]);
 
   // "the table is closed" stays readable for a moment

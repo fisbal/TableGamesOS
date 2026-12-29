@@ -149,8 +149,9 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        if (!failed && web.canGoBack()) web.goBack();
-        else finish();
+        // not web.canGoBack(): Chromium leaves out the steps that a page adds while nobody touches it
+        if (failed) finish();
+        else web.evaluateJavascript("!!(window.__tvBack&&__tvBack())", left -> { if (!"true".equals(left)) finish(); });
     }
 
     @Override

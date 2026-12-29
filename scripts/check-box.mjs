@@ -112,8 +112,9 @@ await shown();
 await closeModal(p);
 console.log('one stops, then again with one tap');
 
-await tv.goBack();
+if (!(await tv.evaluate(() => window.__tvBack()))) errors.push('Back does not leave the table'); // what our TV app calls
 await waiting();
+if (await tv.evaluate(() => window.__tvBack())) errors.push('Back does not leave the app');
 console.log('the remote’s Back button returns to the number');
 
 const g = await mk('guest', phoneSize);
