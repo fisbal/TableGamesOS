@@ -24,10 +24,12 @@ async function until(what, fn, s = 60) {
   photo('stopped');
   throw new Error(`${what}: not after ${s} s (${last})`);
 }
+/** the address last opened: the other tabs sleep and give no answer */
+let want = '';
 /** runs code in the page that Chrome shows */
 async function page(code) {
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
-  const p = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.type === 'page' && /TableGamesOS|4173/.test(x.url));
+  const p = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.type === 'page' && x.url.startsWith(want));
   const ws = new WebSocket(p.webSocketDebuggerUrl);
   try {
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = () => no(new Error('no line')))));
@@ -72,8 +74,16 @@ try {
   console.log(adb('shell', 'dumpsys', 'package', PKG).match(/versionName=\S+/)?.[0]);
   adb('shell', 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line');
   adb('shell', 'am', 'set-debug-app', '--persistent', PKG);
-  const open = (u) => adb('shell', 'am', 'start', '-n', PKG + '/com.google.android.apps.chrome.Main', '-a', 'android.intent.action.VIEW', '-d', u);
-  open(HOME);
+  const open = async (u) => {
+    want = u;
+    try {
+      for (const x of await (await fetch('http://127.0.0.1:9333/json')).json()) if (x.type === 'page') await fetch('http://127.0.0.1:9333/json/close/' + x.id);
+    } catch {
+      /* Chrome is not open yet */
+    }
+    adb('shell', 'am', 'start', '-n', PKG + '/com.google.android.apps.chrome.Main', '-a', 'android.intent.action.VIEW', '-d', u);
+  };
+  await open(HOME);
   await until('Chrome', () => has('body'), 90);
   await wait(4000);
   // "Desktop site" for every site, in Chrome's own settings
@@ -88,8 +98,8 @@ try {
 
   for (const [site, judge] of [...(process.env.LIVE ? [['https://fisbal.github.io/TableGamesOS/', false]] : []), [HOME, true]]) {
     const name = judge ? 'new' : 'live';
-    open(site + 'remote/');
-    await until('controller', async () => (await has('[data-testid=remote-home]')) && page(`location.href.startsWith('${site}')`), 90);
+    await open(site + 'remote/');
+    await until('controller', async () => (await has('[data-testid=remote-home]')), 90);
     await wait(2500);
     const m = await measures();
     if (judge) ok(m.inner[0] > 900, 'Chrome lays the page out for a computer');
@@ -121,7 +131,7 @@ try {
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
     await wait(3000);
     await fits(name + ' upright again', judge);
-    open(site);
+    await open(site);
     await until('home', () => has('[data-testid=open-table]'));
     await wait(2000);
     await fits(name + ' whole game', judge);

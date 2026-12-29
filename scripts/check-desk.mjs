@@ -79,7 +79,12 @@ for (const at of ['remote/', '']) {
 const y = () => p.evaluate(() => document.querySelector('iframe').contentWindow.scrollY);
 await cdp.send('Input.synthesizePinchGesture', { x: 190, y: 420, scaleFactor: 2, gestureSourceType: 'touch' });
 ok((await whole()).zoom === 1, 'two fingers do not zoom');
-await cdp.send('Input.synthesizeScrollGesture', { x: 190, y: 600, yDistance: -400, gestureSourceType: 'touch' });
+const eye = await p.evaluate(() => [visualViewport.width / 2, visualViewport.height]);
+const finger = (type, k) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: k ? [{ x: eye[0], y: eye[1] * k }] : [] });
+await finger('touchStart', 0.75);
+for (let i = 1; i < 25; i++) await finger('touchMove', 0.75 - i * 0.02), await p.waitForTimeout(16);
+await finger('touchEnd');
+await p.waitForTimeout(300);
 ok((await y()) > 100, 'one finger scrolls ' + (await y()));
 
 // a table of one's own of which nothing was kept
