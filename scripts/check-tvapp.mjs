@@ -118,6 +118,9 @@ try {
   if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', '');
   try {
     photo('problem');
+    // how the app ended, when it is gone: its crash, or what the system says of it
+    console.error('CRASHES\n' + adb('logcat', '-b', 'crash', '-d').slice(-5000));
+    console.error('OUR APP\n' + adb('logcat', '-d').split('\n').filter((x) => /tablegamestv|TableTV|lowmemorykiller|surfaceflinger.*(died|abort)/i.test(x)).slice(-40).join('\n').slice(-7000));
     console.error(adb('logcat', '-d', '-s', 'TableTV', 'chromium', 'AndroidRuntime').slice(-3000));
   } catch {}
   console.error(e);
