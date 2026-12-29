@@ -13,6 +13,7 @@ import { LevelBars, LevelPicker } from '../ui/Level';
 import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
 import { TvButton } from '../tv/TvButton';
+import { Shelf, ShelfIcon, Wishes } from '../ui/Shelf';
 import { Rules } from '../ui/Rules';
 
 const PUBLIC_URL = 'https://fisbal.github.io/TableGamesOS/';
@@ -47,7 +48,7 @@ async function writeClip(text: string) {
   ta.remove();
 }
 
-export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void }) {
+export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnapshot; link: RoomLink; onLeave(): void; shelf: boolean; setShelf(open: boolean): void }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState<'' | 'code' | 'link'>('');
   const [rules, setRules] = useState(false);
@@ -100,6 +101,11 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
             <button className="link" onClick={() => setRules(true)}>
               {t('room.rules')}
             </button>
+            {(isHost || snap.wishes) && (
+              <button className="btn btn-small shelf-open" onClick={() => setShelf(true)} data-testid="shelf-open">
+                <ShelfIcon /> {t(isHost ? 'room.another' : 'shelf.wish')}
+              </button>
+            )}
           </div>
         </div>
         <div className="code-box">
@@ -124,6 +130,7 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
           </div>
           <TvButton code={snap.code} />
         </div>
+        <Wishes snap={snap} send={link.send} />
       </section>
 
       <section className="panel">
@@ -247,6 +254,7 @@ export function Lobby({ snap, link, onLeave }: { snap: RoomSnapshot; link: RoomL
         </button>
       </section>
 
+      {shelf && <Shelf snap={snap} send={link.send} onClose={() => setShelf(false)} />}
       {rules && <Rules gameId={snap.gameId} onClose={() => setRules(false)} />}
     </div>
   );

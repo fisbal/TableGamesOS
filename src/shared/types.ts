@@ -133,6 +133,8 @@ export interface RoomSnapshot {
   stallMs?: number;
   /** Players removed during this game: boards may still show their name. */
   former?: PublicPlayer[];
+  /** Between two games: who would like which one (player id -> game id). Missing when the host runs an older version. */
+  wishes?: Record<string, string>;
   /** Countdown of a game played against the clock: ms left when sent, out of how many. */
   clock?: { left: number; of: number } | null;
   /** True when the host's version can carry voice. */
@@ -181,7 +183,10 @@ export type ClientMsg =
   /** solo games: start over at once, with these options */
   | { t: 'newDeal'; options?: Record<string, string | number> }
   | { t: 'options'; options: Record<string, string | number> }
-  | { t: 'setGame'; gameId: string }
+  /** the table plays another game now; the players and the code stay */
+  | { t: 'setGame'; gameId: string; options?: Record<string, string | number> }
+  /** between two games: the one this player would like (null = never mind) */
+  | { t: 'wish'; gameId: string | null }
   | { t: 'rematch' }
   | { t: 'kick'; playerId: string }
   /** ask the table to vote on removing a player (counts as a yes) */

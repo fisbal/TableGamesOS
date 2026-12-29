@@ -14,7 +14,7 @@ import { placeEmoji, ranking } from '../ui/ranking';
 import { sfx } from '../sound/sound';
 import { IdleNudge, PlayersPanel, VoteBanner } from '../ui/Vote';
 
-export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; link: RoomLink; live: BoardProps['live']; onLeave(): void }) {
+export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: RoomSnapshot; link: RoomLink; live: BoardProps['live']; onLeave(): void; onAnother(): void }) {
   const { t } = useI18n();
   const [rules, setRules] = useState(false);
   const [people, setPeople] = useState(false);
@@ -124,6 +124,11 @@ export function GameScreen({ snap, link, live, onLeave }: { snap: RoomSnapshot; 
                 {isHost && (
                   <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} data-testid="again">
                     {t('end.again')}
+                  </button>
+                )}
+                {isHost && (
+                  <button className="btn btn-ghost" onClick={onAnother} data-testid="end-another">
+                    {t('room.another')}
                   </button>
                 )}
                 <button className="btn btn-ghost" onClick={onPeek} data-testid="peek">

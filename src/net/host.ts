@@ -28,6 +28,8 @@ export interface SavedRoom {
   former?: HostPlayer[];
   /** Live games: the countdown in progress, and when it started. */
   clock?: { key: string; start: number };
+  /** what each player would like to play next */
+  wishes?: Record<string, string>;
 }
 
 interface Vote {
@@ -290,6 +292,7 @@ export class RoomHost {
         r.winners = null;
         r.former = [];
         delete r.clock;
+        delete r.wishes;
         this.waitingSince.clear();
         this.voteCooldown.clear();
         this.bragMemo = {};
@@ -320,12 +323,29 @@ export class RoomHost {
       case 'setGame': {
         if (!isHost || r.status === 'playing') return;
         const g = GAMES[msg.gameId];
-        if (!g) return err('err.badMove');
-        if (r.players.length > g.maxPlayers) return err('err.full');
+        if (!g || g.solo || this.game.solo) return err('err.badMove');
+        if (r.players.filter((p) => !p.bot).length > g.maxPlayers) return err('err.tooMany');
+        // robots make room for a smaller table
+        while (r.players.length > g.maxPlayers) r.players.splice(r.players.map((p) => !!p.bot).lastIndexOf(true), 1);
         r.gameId = g.id;
-        r.options = Object.fromEntries(g.options.map((o) => [o.key, o.default]));
+        r.options = Object.fromEntries(
+          g.options.map((o) => {
+            const v = msg.options?.[o.key];
+            return [o.key, v !== undefined && o.choices.some((c) => c.value === v) ? v : o.default];
+          }),
+        );
         r.status = 'lobby';
         r.state = null;
+        r.winners = null;
+        return this.changed();
+      }
+      case 'wish': {
+        if (r.status === 'playing' || this.game.solo) return;
+        const g = msg.gameId === null ? null : GAMES[msg.gameId];
+        if (g === undefined || g?.solo) return;
+        r.wishes = { ...r.wishes };
+        if (g) r.wishes[playerId] = g.id;
+        else delete r.wishes[playerId];
         return this.changed();
       }
       case 'rematch': {
@@ -697,6 +717,7 @@ export class RoomHost {
       stallMs: this.stallMs,
       clock: clock && { left: Math.max(0, clock.ms - clock.at), of: clock.ms },
       voice: !this.game.solo,
+      wishes: Object.fromEntries(Object.entries(r.wishes ?? {}).filter(([id]) => r.players.some((p) => p.id === id))),
       former: running ? (r.former ?? []).map(({ token, ...p }) => p) : [],
     };
   }

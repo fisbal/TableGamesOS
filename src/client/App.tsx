@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMsg, RoomSnapshot } from '../shared/types';
 import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink, type VoiceMsg } from '../net/peer';
 import { soloRoom } from '../net/solo';
-import { clientGame } from './games/registry';
+import { CLIENT_GAMES, clientGame } from './games/registry';
 import { useI18n } from './i18n';
 import { keepFresh } from './fresh';
 import { Home } from './screens/Home';
@@ -43,6 +43,11 @@ export function App() {
     setFloats((xs) => [...xs.slice(-11), { id, from, emoji }]);
     setTimeout(() => setFloats((xs) => xs.filter((x) => x.id !== id)), 2600);
   }, []);
+
+  // The shelf of games, open on this phone: between two games, or as soon as the table is.
+  const [shelf, setShelf] = useState(false);
+  const shelfRef = useRef(false);
+  shelfRef.current = shelf;
 
   // A very good move: that player's android walks in and shows off.
   const [brag, setBrag] = useState<BragItem | null>(null);
@@ -118,10 +123,15 @@ export function App() {
     voiceRef.current = { live: new LiveVoice(send, setVoiceErr), clips: new ClipPlayer(send) };
     setVoice(voiceRef.current);
     setLink(l);
+    setShelf(false);
     setNotice(null);
   };
 
   const create = (gameId: string, name: string) => open(hostRoom({ gameId, name, avatar: myAvatar(), options: myOptions(gameId) }, events()));
+  const together = (name: string) => {
+    create(CLIENT_GAMES[0]!.id, name);
+    setShelf(true);
+  };
   const solo = (gameId: string, name: string) => {
     history.replaceState(null, '', `${location.pathname}?solo=${gameId}`);
     open(soloRoom({ gameId, name: name || 'Solo', avatar: myAvatar() }, events()));
@@ -169,6 +179,7 @@ export function App() {
       if (!linkRef.current) return;
       if (chatRef.current) setChatOpen(false);
       else if (askRef.current) setAskLeave(false);
+      else if (shelfRef.current) setShelf(false);
       else requestLeave();
       // Stay on the table entry so the next back press is caught too.
       history.pushState({ tgos: 'table' }, '', location.href);
@@ -176,6 +187,16 @@ export function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [link, requestLeave]);
+
+  /** The players stay, the code stays: only the game changes. */
+  const another = () => {
+    setAskLeave(false);
+    if (snapRef.current?.status !== 'lobby') link?.send({ t: 'rematch' });
+    setShelf(true);
+  };
+  useEffect(() => {
+    if (snap?.status === 'playing') setShelf(false);
+  }, [snap?.status]);
 
   // Each new screen (home, lobby, game) starts at the top, not where the last one was scrolled.
   const screenKey = !link ? 'home' : !snap ? 'wait' : snap.status === 'lobby' ? 'lobby' : 'game:' + snap.gameId;
@@ -265,7 +286,7 @@ export function App() {
 
   let screen;
   if (!link) {
-    screen = <Home onCreate={create} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
+    screen = <Home onCreate={create} onTogether={together} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
   } else if (!snap) {
     screen = (
       <div className="connecting">
@@ -278,9 +299,9 @@ export function App() {
       </div>
     );
   } else if (snap.status === 'lobby') {
-    screen = <Lobby snap={snap} link={link} onLeave={requestLeave} />;
+    screen = <Lobby snap={snap} link={link} onLeave={requestLeave} shelf={shelf} setShelf={setShelf} />;
   } else {
-    screen = <GameScreen snap={snap} link={link} live={live} onLeave={requestLeave} />;
+    screen = <GameScreen snap={snap} link={link} live={live} onLeave={requestLeave} onAnother={another} />;
   }
 
   return (
@@ -297,12 +318,18 @@ export function App() {
       {askLeave && link && snap && (
         <div className="modal-back" role="dialog" aria-modal="true" onClick={() => setAskLeave(false)}>
           <div className="modal leave-modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">{t(link.isHost ? 'room.leaveAskHost' : 'room.leaveAsk')}</h2>
+            <h2 className="modal-title">{t(!link.isHost ? 'room.leaveAsk' : snap.status === 'playing' ? 'room.stopAsk' : 'room.leaveAskHost')}</h2>
+            {link.isHost && snap.status !== 'lobby' && <p className="modal-note">{t('room.anotherNote')}</p>}
             {!link.isHost && snap.status !== 'lobby' && <p className="modal-note">{t('room.leaveGameNote')}</p>}
             <div className="modal-actions">
               <button className="btn btn-gold" onClick={() => setAskLeave(false)} data-testid="stay">
                 {t('room.stay')}
               </button>
+              {link.isHost && snap.status !== 'lobby' && (
+                <button className="btn btn-ghost" onClick={another} data-testid="another">
+                  {t('room.another')}
+                </button>
+              )}
               <button className="btn btn-ghost" onClick={leave} data-testid="confirm-leave">
                 {t(link.isHost ? 'room.close' : 'room.leave')}
               </button>

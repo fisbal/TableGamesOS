@@ -979,6 +979,8 @@ button { font: inherit; color: inherit; }
 .leave-modal .modal-note { margin: 0; color: var(--muted, #b9ad94); font-size: .95rem; }
 .leave-modal .modal-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .leave-modal .modal-actions .btn { min-width: 130px; }
+.leave-modal .modal-actions:has(.btn:nth-child(3)) { flex-direction: column; }
+.leave-modal .modal-actions:has(.btn:nth-child(3)) .btn { align-self: stretch; }
 .connecting-hint { max-width: 340px; text-align: center; color: var(--muted, #b9ad94); font-size: .92rem; line-height: 1.45; margin: 0; padding: 0 18px; }
 .join-row [data-testid=paste] { white-space: nowrap; }
 .code-actions { flex-wrap: wrap; }

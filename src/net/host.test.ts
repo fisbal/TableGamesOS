@@ -145,3 +145,64 @@ describe('a TV that watches the table', () => {
     expect(inbox[tv].length).toBe(n);
   });
 });
+
+describe('choosing the next game together', () => {
+  const four = () => {
+    const { h, inbox } = setup();
+    const ids = ['Ana', 'Bob', 'Cleo'].map((n) => {
+      const r = h.hello(n);
+      if (!r.ok) throw 0;
+      return r.playerId;
+    });
+    return { h, inbox, ids };
+  };
+
+  it('keeps the players and the code, and takes the host\'s own options', () => {
+    const { h, ids } = four();
+    h.handle(h.hostId, { t: 'start' });
+    h.handle(h.hostId, { t: 'setGame', gameId: 'trento' });
+    expect(h.room.gameId).toBe('cascade'); // not under a game being played
+    h.handle(h.hostId, { t: 'rematch' });
+    h.handle(ids[0]!, { t: 'setGame', gameId: 'trento' });
+    expect(h.room.gameId).toBe('cascade'); // the host decides
+    h.handle(h.hostId, { t: 'setGame', gameId: 'trento', options: { level: 3, start: 'nonsense' } });
+    expect(h.room).toMatchObject({ gameId: 'trento', code: 'ABCDE', status: 'lobby', winners: null });
+    expect(h.room.options.level).toBe(3);
+    expect(h.room.options.start).not.toBe('nonsense');
+    expect(h.room.players).toHaveLength(4);
+    h.handle(h.hostId, { t: 'start' });
+    expect(h.room.status).toBe('playing');
+  });
+
+  it('robots make room for a smaller table, people do not', () => {
+    const { h, inbox, ids } = four();
+    for (let i = 0; i < 3; i++) h.handle(h.hostId, { t: 'addBot' });
+    h.handle(h.hostId, { t: 'setGame', gameId: 'lettra' });
+    expect(h.room.players.map((p) => p.id)).toEqual([h.hostId, ...ids]);
+    h.handle(h.hostId, { t: 'setGame', gameId: 'chess' });
+    expect(h.room.gameId).toBe('lettra');
+    expect(inbox[h.hostId]!.at(-1)).toEqual({ t: 'error', key: 'err.tooMany' });
+    h.handle(h.hostId, { t: 'setGame', gameId: 'sudoku' });
+    expect(h.room.gameId).toBe('lettra');
+  });
+
+  it('everybody sees what the others would like, until the game starts', () => {
+    const { h, ids } = four();
+    const [ana, bob] = ids as [string, string];
+    const tv = h.watch();
+    h.handle(ana, { t: 'wish', gameId: 'loto' });
+    h.handle(bob, { t: 'wish', gameId: 'loto' });
+    h.handle(bob, { t: 'wish', gameId: 'sudoku' });
+    h.handle(bob, { t: 'wish', gameId: 'nothing' });
+    expect(h.snapshotFor(tv).wishes).toEqual({ [ana]: 'loto', [bob]: 'loto' });
+    h.handle(ana, { t: 'wish', gameId: null });
+    expect(h.snapshotFor(bob).wishes).toEqual({ [bob]: 'loto' });
+    h.remove(bob);
+    expect(h.snapshotFor(ana).wishes).toEqual({});
+    h.handle(ana, { t: 'wish', gameId: 'trento' });
+    h.handle(h.hostId, { t: 'start' });
+    expect(h.snapshotFor(tv).wishes).toEqual({});
+    h.handle(ana, { t: 'wish', gameId: 'loto' });
+    expect(h.snapshotFor(tv).wishes).toEqual({});
+  });
+});

@@ -14,6 +14,7 @@ import { Brand } from '../ui/Brand';
 import { FloatingReactions } from '../ui/Chat';
 import { EndStage, preloadPodium } from '../ui/Podium';
 import { placeEmoji, ranking } from '../ui/ranking';
+import { ShelfGrid } from '../ui/Shelf';
 import './tv.css';
 
 /** Tables of cards and dice are enlarged as far as they fit (the others already fill the screen). Needs the `zoom` of browsers since
@@ -164,7 +165,7 @@ export function TvScreen({ table }: { table: string }) {
       <div className={'tv is-' + snap.status} data-game={snap.gameId} data-over={snap.status === 'ended' || undefined}>
         <header className="tv-bar">
           <Brand small />
-          <b className="tv-name">{t(`${snap.gameId}.name`)}</b>
+          <b className="tv-name">{t(snap.status === 'lobby' ? 'shelf.title' : `${snap.gameId}.name`)}</b>
           <span className="tv-code">{snap.status === 'lobby' ? '' : snap.code}</span>
         </header>
         <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt'} ref={main}>
@@ -199,6 +200,7 @@ export function TvScreen({ table }: { table: string }) {
   );
 }
 
+/** Between two games: who is here and how to join, and every game there is. The one chosen on the host's phone lights up. */
 function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
   const { t } = useI18n();
   const cg = clientGame(snap.gameId)!;
@@ -211,37 +213,38 @@ function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
     q.make();
     return q.createDataURL(8, 16);
   }, [url]);
-  const enough = snap.players.length >= game.minPlayers;
+  const n = snap.players.length;
+  const enough = n >= game.minPlayers;
   return (
     <div className="tv-lobby" data-testid="tv-lobby">
       <section className="tv-invite">
         <h1>{t('tv.join')}</h1>
-        <div className="tv-ways">
-          <img className="tv-qr" src={qr} alt="" />
-          <div className="code" data-testid="tv-code">
-            {snap.code.split('').map((c, i) => (
-              <span key={i}>{c}</span>
-            ))}
-          </div>
+        <img className="tv-qr" src={qr} alt="" />
+        <div className="code" data-testid="tv-code">
+          {snap.code.split('').map((c, i) => (
+            <span key={i}>{c}</span>
+          ))}
         </div>
-        <p>{t('tv.scan')}</p>
-      </section>
-      <section className="tv-table">
-        <div className="tv-cover" style={{ ['--accent' as any]: cg.accent }}>
-          <cg.Cover />
-        </div>
-        <h2>{t('tv.seats', { n: `${snap.players.length} / ${max}` })}</h2>
-        <ul className="tv-seats">
+        <h2>{t('tv.seats', { n: `${n} / ${max}` })}</h2>
+        <ul className={'tv-seats' + (n > 6 ? ' is-many' : '')}>
           {snap.players.map((p) => (
             <li key={p.id} className={p.connected ? '' : 'is-away'}>
-              <Avatar name={p.name} color={p.color} size={snap.players.length > 6 ? 56 : 68} />
+              <Avatar name={p.name} color={p.color} size={n > 6 ? 38 : 52} />
               <b>{bare(p.name)}</b>
             </li>
           ))}
         </ul>
-        <p className="tv-next">
-          <span className="pulse" /> {enough ? t('tv.ready', { name: host }) : t('tv.wait')}
-        </p>
+      </section>
+      <section className="tv-shelf">
+        <ShelfGrid snap={snap} />
+        <div className="tv-chosen" key={snap.gameId}>
+          <h2 data-testid="tv-game">{t(`${snap.gameId}.name`)}</h2>
+          <p>{t(`${snap.gameId}.pitch`)}</p>
+          <p className="tv-next">
+            <span className="pulse" /> {enough ? t('tv.ready', { name: host }) : t('tv.wait')} · {t('home.minutes', { n: cg.minutes })}
+          </p>
+        </div>
+        <p className="tv-how">{t('shelf.tv', { name: host })}</p>
       </section>
     </div>
   );
