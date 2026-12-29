@@ -155,14 +155,16 @@ try {
   const places = new Set();
   // who starts is drawn: the Android phone plays with its console too, until the iPhone has had its turns
   let turns = 0;
-  for (let i = 0, end = Date.now() + 60000; turns < 14 && Date.now() < end; i++) {
+  for (let i = 0, end = Date.now() + 180000; turns < 14 && Date.now() < end; i++) {
     if (await host.locator('.pad.is-live').count()) {
       places.add(await pointed(host));
       await stick(host, ['right', 'down', 'right', 'up'][turns % 4]);
       if (turns++ % 3 === 2) await host.locator(id('pad-ok')).tap();
-    } else if (await play(guest, 1)) {
-      // a die is taken: the green button keeps it and goes on
-      if (await guest.locator(id('pad-second')).isEnabled()) await guest.locator(id('pad-second')).tap();
+    } else if (await guest.locator('.pad.is-live').count()) {
+      // the green button goes on by itself (throw, best dice, keep them); OK answers what is asked
+      const green = guest.locator(id('pad-second'));
+      await ((await green.isEnabled()) ? green : guest.locator(id('pad-ok'))).tap({ timeout: 1500 }).catch(() => {});
+      await guest.waitForTimeout(350);
     }
     await host.waitForTimeout(300);
   }

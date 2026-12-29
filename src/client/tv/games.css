@@ -93,9 +93,21 @@
 .tr-tv .tvt-beside { --sh: 16cqh; }
 .tvt[data-side="3"] .tr-tv .tvt-beside { --sh: 13cqh; }
 .tr-tv .tier-die { position: absolute; right: -1cqh; top: -3.4cqh; }
-.tr-tv .tr-hand { top: auto; bottom: -2.6cqh; gap: .4cqh; }
-.tr-tv .tr-block { --b: 5.4cqh; }
-.tr-tv .tr-block b { font-size: 2.6cqh; line-height: 3.2cqh; min-width: 3.2cqh; height: 3.2cqh; border-radius: 2cqh; right: -1.2cqh; bottom: -1.2cqh; }
+/* gifts: under the name, as large as the place allows, with how many of each */
+.tr-tv .tr-hand { position: static; transform: none; display: flex; align-items: center; justify-content: center; gap: .1em; --max: 9cqh; --room: 30cqh; --b: min(var(--max), calc(var(--room) / var(--u))); font-size: var(--b); }
+.tr-tv .tvt-under:has(.tr-hand) { margin-top: .8cqh; }
+.tvt[data-side="2"] .tr-tv .tr-hand { --max: 7.4cqh; }
+.tvt[data-side="3"] .tr-tv .tr-hand { --max: 5.6cqh; }
+.tvt .is-top .tr-tv .tr-hand { --max: 6.5cqh; --room: 21cqh; }
+.tvt[data-top="4"] .is-top .tr-tv .tr-hand { --max: 4.8cqh; }
+.tr-tv .tr-block, .tr-tv .tr-block.is-miss { --b: inherit; width: auto; height: var(--b); display: inline-flex; align-items: center; gap: .3cqh; background: none; box-shadow: none; }
+.tr-tv .tr-block .art { width: var(--b); height: var(--b); }
+.tr-tv .tr-block b { position: static; height: auto; min-width: 0; padding: 0; background: none; color: inherit; font: 800 calc(var(--b) * .62)/1 var(--f-body); }
+.tr-tv .tr-block b::before { content: '×'; font-size: .8em; }
+.tr-tv .tr-block.is-rest { font: 800 calc(var(--b) * .62)/var(--b) var(--f-body); color: inherit; }
+.tr-tv .tr-cups { margin-left: .4em; }
+.tr-tv .tr-cups .art { margin-right: .1em; }
+.tv .fly-label > .art:only-child { width: 3.6em; height: 3.6em; }
 .tr-tv.is-out .tr-shield { filter: grayscale(1); }
 .tr-tv.is-target .tvt-face i, .tr-tv.is-foe .tvt-face i { box-shadow: 0 0 0 .9cqh #ff7a45, 0 0 4cqh rgba(255,90,40,.7); }
 .tr-tv.is-foe .tvt-plate { background: #7a1c0c; color: #fff; }

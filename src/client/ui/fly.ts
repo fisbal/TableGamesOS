@@ -1,4 +1,5 @@
 import { sfx } from '../sound/sound';
+import { writeDrawn } from './icons';
 
 /**
  * Flies a copy of `target` from `from` to where `target` sits, along a soft arc,
@@ -73,7 +74,7 @@ export function flyLabel(text: string, from: Element | null, to: Element | null,
   const b = to.getBoundingClientRect();
   const tag = document.createElement('div');
   tag.className = cls;
-  tag.textContent = text;
+  writeDrawn(tag, text);
   Object.assign(tag.style, { position: 'fixed', left: `${a.left + a.width / 2}px`, top: `${a.top + a.height / 2}px`, zIndex: '80', pointerEvents: 'none' });
   document.body.appendChild(tag);
   const dx = b.left + b.width / 2 - (a.left + a.width / 2);

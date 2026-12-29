@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { Drawn } from './Drawn';
 
 export function Rules({ gameId, onClose }: { gameId: string; onClose(): void }) {
   const { t } = useI18n();
@@ -15,10 +16,10 @@ export function Rules({ gameId, onClose }: { gameId: string; onClose(): void }) 
                 <p key={i}>
                   {rest.length ? (
                     <>
-                      <b>{head}</b> — {rest.join(' — ')}
+                      <b>{head}</b> — <Drawn>{rest.join(' — ')}</Drawn>
                     </>
                   ) : (
-                    line
+                    <Drawn>{line}</Drawn>
                   )}
                 </p>
               );

@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { BoardProps } from '../registry';
 import type { Ev, Gift, Held, TAction, TView } from '../../../games/trento/logic';
 import { DICE, GAIN, GOAL, HELD, STEPS, alike, bite, boosts, comboOf, count, power, prizes, skippable, sum } from '../../../games/trento/logic';
 import { useI18n } from '../../i18n';
+import { Art, Drawn } from '../../ui/Drawn';
 import { AVATAR_COLORS } from '../../ui/Avatar';
 import { flyLabel } from '../../ui/fly';
 import { sfx } from '../../sound/sound';
@@ -87,7 +88,7 @@ function Gauge({ kept, picked, left, dice, gold }: { kept: number; picked: numbe
           {combo && !golden && need > 0 ? hint : need > 0 ? (left ? t(left === 1 ? 'trento.need1' : 'trento.need', { n: need, d: left }) : t('trento.short', { n: need })) : need === 0 ? t(left ? 'trento.reached' : 'trento.safe') : t('trento.over', { n: -need })}
         </span>
       </div>
-      {hint && (golden || !(combo && need > 0)) && <p className="tr-near" data-testid="tr-near">⭐ {hint}</p>}
+      {hint && (golden || !(combo && need > 0)) && <p className="tr-near" data-testid="tr-near"><Art sign="⭐" /> {hint}</p>}
     </div>
   );
 }
@@ -314,7 +315,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       if (e.k === 'bounce') {
         end += 900;
         later(end, () => {
-          slam('✨', boxOf(seat(e.who)), '#c9962a', 0, 'shield');
+          slam('🫧', boxOf(seat(e.who)), '#c9962a', 0, 'shield');
           wave(boxOf(seat(e.who)), '#ffd75a', 2.4);
           tell(t('trento.say.bounce', { name: name(e.who) }), 'gold');
         });
@@ -541,66 +542,73 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     // a second tap closes it
     if (say?.tone === 'info') return setSay(null);
     const hand = hands.get(id);
-    const lines = [hand?.miss && `💤 ${t('trento.miss')}`, hand?.safe && `✨ ${t('trento.safe1')}`, ...HELD.map((k) => hand?.[k] && `${ICONS[k]}${hand[k]! > 1 ? ' ×' + hand[k] : ''} ${t('trento.prize.' + k)}${lang === 'fr' ? '\u00a0' : ''}: ${whatIs(k)}`)];
+    const lines = [hand?.miss && `💤 ${t('trento.miss')}`, hand?.safe && `🫧 ${t('trento.safe1')}`, ...HELD.map((k) => hand?.[k] && `${ICONS[k]}${hand[k]! > 1 ? ' ×' + hand[k] : ''} ${t('trento.prize.' + k)}${lang === 'fr' ? '\u00a0' : ''}: ${whatIs(k)}`)];
     setSay({ key: Date.now(), tone: 'info', text: lines.filter(Boolean).join('\n') });
   };
   const gift = (k: Held, n: number) => {
     const label = (n > 1 ? `${n} × ` : '') + t('trento.' + k);
     return (
       <span key={k + n} className="tr-block" title={label} role="img" aria-label={label}>
-        {ICONS[k]}
+        <Art sign={ICONS[k]} />
         {n > 1 && <b>{n}</b>}
       </span>
     );
   };
   const bag = me && !me.out ? HELD.filter((k) => hands.get(you)?.[k]) : [];
 
+  const tv = useTv();
   const about = (p: TView['players'][number], big = false) => {
     const can = canHit.has(p.id);
     const hand = hands.get(p.id);
     const cards = HELD.filter((k) => hand?.[k]);
     const total = cards.reduce((n, k) => n + hand![k]!, 0);
     // my own gifts have a row of their own
-    const row = big ? [] : cards.length > SHOWN ? cards.slice(0, SHOWN - 1) : cards;
+    const most = tv ? SHOWN + 1 : SHOWN;
+    const row = big ? [] : cards.length > most ? cards.slice(0, most - 1) : cards;
     const rest = big ? 0 : total - row.reduce((n, k) => n + hand![k]!, 0);
     const gone = (!!p.out || closing) && !(points.get(p.id) ?? 0);
+    /** how wide the row is, in icons: on the TV they are as large as the plate allows */
+    const wide = 1.14 * (row.length + (hand?.miss ? 1 : 0) + (hand?.safe ? 1 : 0)) + row.reduce((n, k) => n + (hand![k]! > 1 ? 0.45 + 0.36 * String(hand![k]).length : 0), 0) + (rest ? 0.5 + 0.36 * String(rest).length : 0);
+    const gifts = !gone && (row.length > 0 || hand?.safe || hand?.miss) && (
+      <span className="tr-hand" data-testid="tr-hand" style={{ '--u': wide } as CSSProperties} onClick={can ? undefined : () => explain(p.id)}>
+        {hand?.miss && (
+          <span className="tr-block is-miss" title={t('trento.miss')} role="img" aria-label={t('trento.miss')}>
+            <Art sign="💤" />
+          </span>
+        )}
+        {hand?.safe && row.length + (rest ? 1 : 0) < most && (
+          <span className="tr-block" title={t('trento.safe1')} role="img" aria-label={t('trento.safe1')}>
+            <Art sign="🫧" />
+          </span>
+        )}
+        {row.map((k) => gift(k, hand![k]!))}
+        {rest > 0 && <span className="tr-block is-rest">+{rest}</span>}
+      </span>
+    );
     const marks = (
       <>
         <Shield points={points.get(p.id) ?? p.points} max={v.rules.start} color={color(p.id)} out={gone} />
         {!gone && <TierDie tier={tiers.get(p.id) ?? 0} label={t('dice.' + (tiers.get(p.id) ?? 0))} />}
-        {!gone && (row.length > 0 || hand?.safe || hand?.miss) && (
-          <span className="tr-hand" data-testid="tr-hand" onClick={can ? undefined : () => explain(p.id)}>
-            {hand?.miss && (
-              <span className="tr-block is-miss" title={t('trento.miss')} role="img" aria-label={t('trento.miss')}>
-                💤
-              </span>
-            )}
-            {hand?.safe && row.length + (rest ? 1 : 0) < SHOWN && (
-              <span className="tr-block" title={t('trento.safe1')} role="img" aria-label={t('trento.safe1')}>
-                ✨
-              </span>
-            )}
-            {row.map((k) => gift(k, hand![k]!))}
-            {rest > 0 && <span className="tr-block is-rest">+{rest}</span>}
-          </span>
-        )}
+        {!tv && gifts}
       </>
     );
     const active = (ask ? ask.who : v.turnId) === p.id && !over && !busy;
     const state = (can ? ' is-target' : '') + (hand?.miss && !gone ? ' is-missing' : '') + ((foe === p.id || (all && v.targets.includes(p.id))) && war ? ' is-foe' : '') + (hand?.safe && !gone ? ' is-safe' : '') + (gone ? ' is-out' : '');
-    return { can, gone, marks, active, state };
+    return { can, gone, marks, gifts, active, state };
   };
   const tvSeat = (p: TView['players'][number]): TvPlayer => {
-    const { gone, marks, active, state } = about(p);
+    const { gone, marks, gifts, active, state } = about(p);
+    const cups = !!heats && wins(p) > 0 && <span className="tr-cups" data-testid="tr-wins"><Art sign="🏆" />{wins(p)}</span>;
     return {
       id: p.id,
       name: name(p.id),
+      mark: cups,
       color: playerColor(p.id),
       active,
       away: gone,
       className: 'tr-tv' + state,
       beside: marks,
-      under: gone ? t(p.left ? 'trento.gone' : p.sit ? 'trento.sit' : 'trento.out') : !!heats && wins(p) > 0 && <span data-testid="tr-wins">{'🏆'.repeat(Math.min(3, wins(p)))}{wins(p) > 3 && ' ' + wins(p)}</span>,
+      under: gone ? t(p.left ? 'trento.gone' : p.sit ? 'trento.sit' : 'trento.out') : gifts,
     };
   };
   const seatOf = (p: TView['players'][number], big = false) => {
@@ -617,7 +625,8 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
         <span className="tr-name">
           {!!heats && wins(p) > 0 && (
             <span className="tr-wins" role="img" title={t('trento.wins', { n: wins(p) })} aria-label={t('trento.wins', { n: wins(p) })} data-testid="tr-wins">
-              🏆{wins(p)}
+              <Art sign="🏆" />
+              {wins(p)}
             </span>
           )}
           {name(p.id)}
@@ -627,7 +636,6 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
     );
   };
 
-  const tv = useTv();
   const arena = (
       <div className="tr-arena">
         {heats > 0 && !closing && (
@@ -668,14 +676,14 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
           </div>
           {say && (
             <div key={'say' + say.key} className={'tr-say is-' + (say.tone || 'plain')} style={{ animationDuration: sayMs(say) + 'ms' }} data-testid="tr-say">
-              {say.text}
+              <Drawn>{say.text}</Drawn>
             </div>
           )}
         </div>
         {war ? (
           <p className="tr-warline">
             {t('trento.warline', { n: face, d: bites })}
-            {(v.attack?.double || v.attack?.steal || all) && <span className="tr-boost"> {v.attack!.double && '⚡'}{v.attack!.steal && '🧲'}{all && '☄️'}</span>}
+            {(v.attack?.double || v.attack?.steal || all) && <span className="tr-boost"> {v.attack!.double && <Art sign="⚡" />}{v.attack!.steal && <Art sign="🧲" />}{all && <Art sign="☄️" />}</span>}
             {!!v.attack?.dealt && <b> · −{v.attack.dealt}</b>}
           </p>
         ) : (
@@ -718,7 +726,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             )}
             {canSkip.length > 0 && (
               <button className="btn btn-ghost" onClick={() => (canSkip.length === 1 ? act({ t: 'skip', who: canSkip[0]! }) : setSkipping(!skipping))} data-testid="tr-skip">
-                {skipping ? t('trento.skipNo') : `⏭️ ${canSkip.length === 1 ? t('trento.skipOne', { name: name(canSkip[0]!) }) : t('trento.skipUse')}`}
+                {!skipping && <Art sign="⏭️" />} {skipping ? t('trento.skipNo') : canSkip.length === 1 ? t('trento.skipOne', { name: name(canSkip[0]!) }) : t('trento.skipUse')}
               </button>
             )}
             {mine && !busy && v.phase === 'pick' &&
@@ -730,7 +738,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
                 <>
                   <p className="tr-aim tr-tip">{t('trento.tap')}</p>
                   <button className="btn btn-gold btn-big" onClick={() => setPicked(best())} data-testid="tr-best">
-                    ⭐ {t('trento.best')}
+                    <Art sign="⭐" /> {t('trento.best')}
                   </button>
                 </>
               ))}
@@ -741,28 +749,28 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             )}
             {mine && v.phase === 'pick' && !busy && count(me, 'reroll') > 0 && (
               <button className="btn btn-ghost btn-small" onClick={() => act({ t: 'reroll' })} data-testid="tr-reroll">
-                🔁 {t('trento.rerollUse')}
+                <Art sign="🔁" /> {t('trento.rerollUse')}
               </button>
             )}
             {mayUse.map((g) => (
               <button key={g} className="btn btn-ghost btn-small tr-use" onClick={() => (sfx('pick'), act({ t: 'use', what: g }))} title={t('trento.' + g)} data-testid={'tr-use-' + g}>
-                {ICONS[g]} {t('trento.prize.' + g)}
+                <Art sign={ICONS[g]} /> {t('trento.prize.' + g)}
               </button>
             ))}
             {mine && !busy && v.phase === 'attack' && foe && (
               <button className="btn btn-big tr-attack" onClick={() => act({ t: 'strike' })} data-testid="tr-strike">
-                ⚔️ {t(v.attack!.hits ? 'trento.again' : 'trento.attack', { n: v.attack!.dice, name: name(foe) })}
+                <Art sign="⚔️" /> {t(v.attack!.hits ? 'trento.again' : 'trento.attack', { n: v.attack!.dice, name: name(foe) })}
               </button>
             )}
             {mine && all && !busy && (
               <button className="btn btn-big tr-attack" onClick={() => act({ t: 'strike' })} data-testid="tr-strike">
-                ☄️ {t('trento.stormGo', { n: v.attack!.dice })}
+                <Art sign="☄️" /> {t('trento.stormGo', { n: v.attack!.dice })}
               </button>
             )}
             {mine && prize?.n === 4 && (
               <>
                 <button className="btn btn-gold btn-big" onClick={() => choose('points')} data-testid="tr-prize-points">
-                  ⭐ {t('trento.take', { n: GAIN.four })}
+                  <Art sign="⭐" /> {t('trento.take', { n: GAIN.four })}
                 </button>
                 <button className="btn btn-ghost" onClick={() => choose('go')} data-testid="tr-prize-go">
                   {over30 > 0 ? t('trento.goWar', { n: over30 }) : over30 === 0 ? t('trento.goEven', { n: GAIN.even }) : t(count(me, 'ice') ? 'trento.goIce' : 'trento.goUnder', { n: -over30 })}
@@ -773,12 +781,12 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
               <>
                 {!back && (ask!.what !== 'hit' || count(me, 'block') > 0) && (
                   <button className="btn btn-gold btn-big" onClick={() => act({ t: 'block', use: true })} data-testid="tr-block">
-                    {myLoss ? `🧊 ${t('trento.iceUse')}` : `🛡️ ${t('trento.blockUse')}`}
+                    <Art sign={myLoss ? '🧊' : '🛡️'} /> {t(myLoss ? 'trento.iceUse' : 'trento.blockUse')}
                   </button>
                 )}
                 {mirror && (
                   <button className="btn btn-gold btn-big" onClick={() => act({ t: 'block', use: 'mirror' })} data-testid="tr-mirror">
-                    ↩️ {t(back ? 'trento.mirrorAgain' : 'trento.mirrorUse')}
+                    <Art sign="↩️" /> {t(back ? 'trento.mirrorAgain' : 'trento.mirrorUse')}
                   </button>
                 )}
                 <button className="btn btn-ghost" onClick={() => act({ t: 'block', use: false })} data-testid="tr-noblock">
@@ -808,7 +816,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             <div className="tr-prize-list">
               {prizes(v).map((g) => (
                 <button key={g} type="button" onClick={() => choose(g)} data-testid={'tr-prize-' + g}>
-                  <i>{ICONS[g as Gift]}</i>
+                  <i><Art sign={ICONS[g as Gift]} /></i>
                   <b>{t('trento.prize.' + g, { n: GAIN.five })}</b>
                   <small>{t('trento.prizeIs.' + g)}</small>
                 </button>
@@ -821,7 +829,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
       {heat && (
         <div className="tr-heat" data-testid="tr-heat-card" role="status">
           <div className="tr-heat-card">
-            <span className="tr-heat-cup">🏆</span>
+            <span className="tr-heat-cup"><Art sign="🏆" /></span>
             <h3>{t(heat.who === you ? 'trento.heatYou' : 'trento.heatWon', { name: name(heat.who) })}</h3>
             <ol>
               {v.players
@@ -887,7 +895,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             <div className="tr-peek">
               {coach === 0 && [6, 5, 6].map((d, i) => <Die className="tr-die" key={i} value={d} seed={i} state={i === 1 ? '' : 'picked'} />)}
               {coach === 1 && <Shield points={26} max={30} color={color(you)} />}
-              {coach === 3 && <span className="tr-peek-gifts">🎁 <b>+{GAIN.even}</b> 🔁 🧊</span>}
+              {coach === 3 && <span className="tr-peek-gifts"><Art sign="🎁" /> <b>+{GAIN.even}</b> <Art sign="🔁" /> <Art sign="🧊" /></span>}
               {coach === 2 && [4, 4, 1].map((d, i) => <Die className="tr-die" key={i} value={d} seed={i} state={d === 4 ? 'hit' : 'dim'} />)}
             </div>
             <p className="sp-coach-text">{t('trento.coach.' + (coach + 1), { a: GAIN.even, b: GAIN.six, c: GAIN.out })}</p>

@@ -7,6 +7,7 @@ import './styles.css';
 import './solo.css';
 import './level.css';
 import './voice.css';
+import { ownEmoji } from './ui/emoji';
 import { I18nProvider } from './i18n';
 import { App } from './App';
 
@@ -20,6 +21,8 @@ const table = (key: string) => {
 const TvShell = lazy(() => import('./tv/Shell').then((m) => ({ default: m.TvShell })));
 const TvBox = lazy(() => import('./tv/Box').then((m) => ({ default: m.TvBox })));
 const TvScreen = lazy(() => import('./tv/Screen').then((m) => ({ default: m.TvScreen })));
+
+ownEmoji(ask.has('tv') || ask.has('tvframe') || ask.has('tvbox'));
 
 createRoot(document.getElementById('root')!).render(
   <I18nProvider>

@@ -4,6 +4,7 @@
  * One canvas for all particles, removed when the last one fades.
  */
 import { sfx } from '../../sound/sound';
+import { writeDrawn } from '../../ui/icons';
 
 const COLOURS = ['#ff6d86', '#ffc14d', '#35d3d0', '#a68bff'];
 export const GOLD = ['#fff3c4', '#f6dc86', '#d8ae3c', '#ffb84d'];
@@ -155,7 +156,7 @@ export function slam(text: string, at: Box | null, colour: string, wait = 0, sou
   sfx(sound, { wait: wait + 110 });
   if (!at || calm()) return;
   const el = overlay('fo-slam', at);
-  el.textContent = text;
+  writeDrawn(el, text);
   // a long word must fit the phone
   if (text.length > 5) el.style.fontSize = `min(110px, ${Math.round(140 / text.length)}vw)`;
   el.style.setProperty('--c', colour);

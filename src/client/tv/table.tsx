@@ -31,6 +31,8 @@ const PLACES: Record<number, [number, number, number]> = { 1: [1, 0, 0], 2: [1, 
 export interface TvPlayer {
   id: string;
   name: string;
+  /** small, after the name: heats won */
+  mark?: ReactNode;
   color: number;
   /** whose turn it is */
   active?: boolean;
@@ -85,7 +87,10 @@ function Seat({ p }: { p: TvPlayer }) {
         {p.beside && <span className="tvt-beside">{p.beside}</span>}
       </span>
       <span className="tvt-plate">
-        <b className="tvt-name">{p.name}</b>
+        <b className="tvt-name">
+          {p.name}
+          {p.mark}
+        </b>
         {(p.big !== undefined || p.small) && (
           <span className="tvt-line">
             {p.big !== undefined && <strong key={p.beat}>{p.big}</strong>}
