@@ -33,6 +33,18 @@ const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f));
 const news = () => subs.forEach((f) => f());
 /** The pad is offered when a TV shows the table; in the controller, always. */
 export const padFits = (snap: { screens?: number }) => REMOTE || !!snap.screens;
+/** The TV can lose the table for a moment (Wi-Fi): the console must not leave the player's hands for that. */
+const TV_AWAY_MS = 30_000;
+export function usePadFits(snap: { screens?: number }): boolean {
+  const fits = padFits(snap);
+  const [held, setHeld] = useState(fits);
+  useEffect(() => {
+    if (fits) return setHeld(true);
+    const id = setTimeout(() => setHeld(false), TV_AWAY_MS);
+    return () => clearTimeout(id);
+  }, [fits]);
+  return fits || held;
+}
 export const usePadOn = () => useSyncExternalStore(sub, () => on);
 export function setPadOn(v: boolean) {
   on = v;

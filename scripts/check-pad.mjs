@@ -175,7 +175,10 @@ async function run(game) {
         if (!(await inSight())) hidden++;
         if (acts === 6) await shot('1');
         // in Loto a wrong number is only refused; in Lettra never pass
-        if (k !== 'lpass' && k !== 'lswap') await press('ok');
+        // the game can end at this very moment, and the console leaves with it: only then may the button be missing
+        if (k !== 'lpass' && k !== 'lswap') {
+          try { await press('ok'); } catch (e) { if (await p.locator(id('end')).isVisible()) break; await shot('stuck'); console.error('no OK button, the phone shows', (await p.evaluate(() => document.body.innerText)).slice(0, 400)); throw e; }
+        }
         acts++;
         if (i % 3 === 2 && (await p.locator(id('pad-second')).isEnabled())) await press('second').catch(() => {});
         await p.waitForTimeout(120);
@@ -286,6 +289,17 @@ async function run(game) {
       await p.waitForTimeout(700);
       await touch('touchEnd');
       ok(!(await p.locator('.pad-stick.is-right').count()), 'and lets go');
+    }
+    if (game === 'finalo' && !(await p.locator('[data-over]').count())) {
+      // the TV loses the table for a moment (Wi-Fi): the console stays in the hands
+      await tv.goto(URL);
+      let gone = 0;
+      for (let i = 0; i < 12; i++) {
+        await p.waitForTimeout(250);
+        if (!(await p.locator(id('pad')).count()) && !(await p.locator('[data-over]').count())) gone++;
+      }
+      await tv.goto(`${URL}?tv=${code}`);
+      ok(!gone, 'the TV is away for a moment, the console stays ' + gone);
     }
     // a short game may be over by now: the console leaves by itself for the winners' show
     if (!(await p.locator('[data-over]').count())) {

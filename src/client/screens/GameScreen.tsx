@@ -7,7 +7,7 @@ import { Brand } from '../ui/Brand';
 import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
 import { Pad, PadButton } from '../pad/Pad';
-import { OPEN_GAMES, padFits, usePadOn } from '../pad/point';
+import { OPEN_GAMES, usePadFits, usePadOn } from '../pad/point';
 import { GetRemote } from '../remote/GetRemote';
 import { REMOTE } from '../../shared/site';
 import { Rules } from '../ui/Rules';
@@ -61,7 +61,8 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
     return () => clearTimeout(id);
   }, [myTurn]);
   // with the table on a TV, the phone can be a gamepad
-  const canPad = padFits(snap) && (!cg.solo || isHost) && snap.status === 'playing';
+  const tv = usePadFits(snap);
+  const canPad = tv && (!cg.solo || isHost) && snap.status === 'playing';
   const pad = canPad && wantPad;
   const iWon = winners.includes(snap.you);
 
