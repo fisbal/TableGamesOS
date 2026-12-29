@@ -81,9 +81,20 @@ try {
     console.log('the phone calls this TV:', (await p.locator(id('tv-box-' + number)).innerText()).split('\n')[0]);
     const inside = (css) => tv(`!!document.querySelector('iframe')?.contentDocument?.querySelector('${css}')`);
     await until('table on the TV', () => inside('[data-testid=tv-lobby]'), 90);
-    await wait(3000);
+    await until('pictures on the TV', () => tv(`[...document.querySelector('iframe').contentDocument.images].every((i) => i.complete && i.naturalWidth)`));
+    await wait(4000);
     photo('2-lobby');
     console.log('the table is on the TV');
+
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    if ((await until('number again', waiting)) !== number) throw new Error('another number');
+    console.log('Back returns to the number');
+    // the phone still has this TV in its list: one tap lets it go, one more sends the table again
+    await p.click(id('tv-box-' + number));
+    await p.locator(`${id('tv-box-' + number)}[aria-pressed=false]:enabled`).waitFor();
+    await p.click(id('tv-box-' + number));
+    await until('table again', () => inside('[data-testid=tv-lobby]'), 90);
+    console.log('one tap brings the table back');
     await p.locator(id('tv-modal')).getByRole('button', { name: 'Fermer' }).click();
     await p.click(id('start'));
     await until('game on the TV', () => inside('.tv.is-playing'));
@@ -92,13 +103,15 @@ try {
     console.log('the game is on the TV');
 
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-    if ((await until('number again', waiting)) !== number) throw new Error('another number');
-    console.log('Back returns to the number');
+    await until('number after the game', waiting);
+    console.log('Back returns to the number after a game too');
   }
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await until('the app is left', () => !adb('shell', 'dumpsys', 'activity', 'activities').match(/ResumedActivity.*tablegamestv/));
   console.log('Back leaves the app\nTV app check passed');
 } catch (e) {
+  // the emulator itself stopped (its software graphics): the workflow starts another one, once
+  if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', '');
   try {
     photo('problem');
     console.error(adb('logcat', '-d', '-s', 'TableTV', 'chromium', 'AndroidRuntime').slice(-3000));

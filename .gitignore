@@ -10,3 +10,4 @@ __pycache__/
 /tvapp/build/
 /tvapp/app/build/
 /tvapp/local.properties
+emulator-stopped
