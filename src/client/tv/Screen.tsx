@@ -70,7 +70,8 @@ export function TvScreen({ table }: { table: string }) {
     const l = plugIn(table, {
       closed: (reason) => setClosed(reason),
       msg: (m) => {
-        if (m.t === 'snapshot') setSnap((last.current = m.snap));
+        // the answer to our own question, below: only news is drawn
+        if (m.t === 'snapshot') (m.snap.rev !== last.current?.rev || m.snap.status !== last.current.status) && setSnap((last.current = m.snap));
         else if (m.t === 'live') ears.current.forEach((f) => f(m.data));
         else if (m.t === 'pad') setPoint(m.from, m.pad);
         else if (m.t === 'closed') setClosed(m.reason);
@@ -84,10 +85,13 @@ export function TvScreen({ table }: { table: string }) {
       },
     });
     link.current = l;
+    // should a message ever get lost, the TV catches up by itself
+    const ask = setInterval(() => last.current && l.send({ t: 'watch' }), 8000);
     const moved = () => window.parent.dispatchEvent(new Event('tv-moved'));
     addEventListener('pointermove', moved);
     return () => {
       clearTimeout(id);
+      clearInterval(ask);
       removeEventListener('pointermove', moved);
       l.close();
     };
@@ -102,7 +106,7 @@ export function TvScreen({ table }: { table: string }) {
   const screen = !snap ? '' : snap.status === 'lobby' ? 'lobby' : 'game:' + snap.gameId + snap.players.length;
   useEffect(() => {
     if (!screen) return;
-    window.parent.postMessage({ tv: 'fresh', min: screen.startsWith('game:loto') ? 1100 : 0 }, location.origin);
+    window.parent.postMessage({ tv: 'fresh', min: /^game:(loto|gribouille)/.test(screen) ? 1100 : 0 }, location.origin);
     let over = 0, was = Infinity;
     const tooBig = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 3 || el.scrollWidth > el.clientWidth + 3;
     const id = setInterval(() => {

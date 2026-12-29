@@ -293,9 +293,11 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
   }, [refresh, send]);
 
   /* ---------- the board on the console's screen ---------- */
+  const [late, setLate] = useState(false);
   useLayoutEffect(() => {
     const el = root.current, box = glass.current;
-    if (!el || !box) return;
+    // drawn before the board it shows (the shelf, opened with the console already on): once more, before anything is painted
+    if (!el || !box) return setLate(true);
     el.classList.add('is-lcd');
     const css = el.style;
     const fit = () => {
@@ -348,7 +350,7 @@ export function Pad({ root, send, active, beat, waiting, open, title, menu, chat
       for (const k of ['--x', '--y', '--w-lcd', '--h-lcd', '--lcd']) css.removeProperty(k);
       for (const x of el.querySelectorAll<HTMLElement>('[data-point]')) delete x.dataset.point;
     };
-  }, [root, open]);
+  }, [root, open, late]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

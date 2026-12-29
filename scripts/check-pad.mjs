@@ -53,6 +53,19 @@ async function run(game) {
 
   if (game === 'shelf') {
     await p.click(id('pad-on'));
+    // opened again with the console already on: every game inside its screen, not all over the page (Martin's photo, 2026-12-29)
+    for (const again of [false, true]) {
+      if (again) await p.keyboard.press('Escape'), await p.locator(id('shelf')).waitFor({ state: 'detached' }), await p.click(id('shelf-open'));
+      await p.locator('.shelf-body').waitFor();
+      await p.waitForTimeout(900);
+      const out = await p.evaluate(() => {
+        const g = document.querySelector('.pad-glass').getBoundingClientRect(), r = document.querySelector('.shelf-body').getBoundingClientRect();
+        const wide = [...document.querySelectorAll('.shelf-body .shelf-game')].some((x) => x.getBoundingClientRect().right > g.right + 2 || x.getBoundingClientRect().left < g.left - 2);
+        return wide || Math.abs(r.height - g.height) > 6 || Math.abs(r.top - g.top) > 6;
+      });
+      ok(!out, `the games are inside the console's screen${again ? ', opened again too' : ''}`);
+    }
+    await shot('again');
     await see.locator('[data-point~=at][data-pick=pick-surpass]').waitFor();
     // the light goes 24 px beyond the tile: whatever cuts it on the way up to the page is a fault (Martin's photo, 2026-12-29)
     const whole = async () => {

@@ -127,7 +127,7 @@ export function FinaloBoard({ snap, send, playerName: fullName, playerColor }: B
     reading.current = false;
     setSummary(null);
   };
-  useTvClose(summary, closeSummary);
+  useTvClose(summary, closeSummary, snap.rev);
 
   /* ---------- show every move: where it comes from, where it goes, what it does ---------- */
   const seen = useRef({ seq: v.seq, hand: v.hand });

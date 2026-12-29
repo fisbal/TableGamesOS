@@ -109,7 +109,7 @@ export function JokeroBoard({ snap, send, playerName, playerColor }: BoardProps)
   const [tip, setTip] = useState<{ text: string; zone?: 'stock' | 'pile' } | null>(null);
   const [by, setBy] = useState<'rank' | 'suit'>(() => (mission?.parts.some((p) => p.k === 'suit' || p.k === 'line') ? 'suit' : 'rank'));
   const [summary, setSummary] = useState<MView['lastRound']>(null);
-  useTvClose(summary, () => setSummary(null));
+  useTvClose(summary, () => setSummary(null), snap.rev);
   const [coach, setCoach] = useState(() => {
     try {
       return localStorage.getItem(COACH) ? -1 : 0;

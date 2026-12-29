@@ -125,3 +125,69 @@
 .tvt:not([data-top="0"]) .turn-score-val { font-size: 6.5cqh; }
 .tvt:not([data-top="0"]) .dice-table { gap: 1.8cqh; }
 .tvt:not([data-top="0"]) .tr-arena { gap: 1.2cqh; }
+
+/* ---------- boards with the players at their side: the faces take the room there is ---------- */
+.tv :is(.ch-list, .gr-seats, .lscores) .avatar { width: auto !important; height: auto !important; align-self: stretch; aspect-ratio: 1; flex: none; }
+/* Petits Chevaux */
+.tv .ch { max-width: none; }
+.tv .ch-side { gap: 10px; padding: 12px; min-height: 0; }
+.tv .ch-play { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 12px; }
+.tv .ch-tray { height: 112px; border-radius: 20px; }
+.tv .ch-tray .die { --s: 66px; }
+.tv .ch-status { font-size: 1.1rem; margin: 0; }
+.tv .ch-list { flex: 1; min-height: 0; margin: 0; display: grid; grid-auto-rows: minmax(0, 84px); align-content: center; gap: 8px; }
+.tv .ch-list li { min-height: 0; padding: 6px 12px 6px 6px; border-radius: 18px; gap: 12px; }
+.tv .ch-list b { font-size: 1.25rem; }
+.tv .ch-homes i { width: 17px; height: 17px; }
+.tv .ch-list:has(li:nth-child(6)) { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 60px); gap: 6px; }
+.tv .ch-list:has(li:nth-child(6)) li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 7px; padding: 5px; border-radius: 13px; align-items: center; }
+.tv .ch-list:has(li:nth-child(6)) .avatar { grid-row: 1 / 3; height: 46px !important; width: 46px !important; align-self: center; }
+.tv .ch-list:has(li:nth-child(6)) b { font-size: .98rem; align-self: end; line-height: 1.15; }
+.tv .ch-list:has(li:nth-child(6)) :is(.ch-homes, small) { grid-column: 2; align-self: start; }
+.tv .ch-list:has(li:nth-child(6)) .ch-homes i { width: 13px; height: 13px; }
+
+/* chess and checkers: a player on each side of the board's height */
+.tv .felt > .chess { max-width: none; grid-template-columns: 176px minmax(0, 1fr) 196px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.tv .chess-stage { display: contents; }
+.tv .chess-stage .board3d { grid-column: 2; grid-row: 1 / 3; height: 100%; }
+.tv .chess-bar { grid-column: 1; flex-direction: column; justify-content: center; gap: 6px; padding: 8px; text-align: center; }
+.tv .chess-bar .avatar { width: min(118px, 27vh) !important; height: min(118px, 27vh) !important; }
+.tv .chess-bar-name { align-items: center; width: 100%; }
+.tv .chess-bar-name b { font-size: 1.3rem; max-width: 100%; }
+.tv .chess-side-chip { font-size: .85rem; }
+.tv .chess-taken { margin: 0; justify-content: center; }
+.tv .chess-side { grid-column: 3; grid-row: 1 / 3; min-height: 0; overflow: hidden; }
+.tv .chess-status { font-size: 1.15rem; }
+
+/* Lettra */
+.tv .felt > .lettra { flex: 1 1 0; min-height: 0; margin-block: 0; max-width: none; grid-template-columns: minmax(0, 1fr) 316px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+.tv .lettra-side { min-height: 0; }
+.tv .lscore { height: 54px; box-sizing: border-box; padding: 4px 10px 4px 5px; flex-wrap: nowrap; gap: 11px; border-radius: 15px; }
+.tv .lscore-name { font-size: 1.2rem; }
+.tv .lscore b { font-size: 1.6rem; }
+.tv .lscores { padding: 8px; }
+.tv .lwords { flex: 1; min-height: 0; overflow: hidden; }
+.tv .lwords ol { max-height: none; overflow: hidden; }
+
+/* Loto */
+.tv .lo-seat { width: 236px; padding: 6px 14px 6px 7px; gap: 11px; border-radius: 18px; }
+.tv .lo-seat .avatar { width: 58px !important; height: 58px !important; }
+.tv .lo-name { font-size: 1.2rem; }
+.tv .lo-seat small { font-size: .95rem; }
+.tv .lo-score { font-size: 1.6rem; }
+.tv .lo-seats[data-count="5"] .lo-seat { width: 200px; }
+.tv .lo-seats:has(.lo-seat:nth-child(6)) .lo-seat { width: 198px; padding-block: 3px; }
+.tv .lo-seats:has(.lo-seat:nth-child(6)) .avatar { width: 46px !important; height: 46px !important; }
+.tv .lo-seats:has(.lo-seat:nth-child(6)) .lo-name { font-size: 1.05rem; line-height: 1.1; }
+.tv .lo-seats:has(.lo-seat:nth-child(6)) small { font-size: .85rem; }
+
+/* Gribouille */
+.tv .felt > .gr { flex: 1 1 0; min-height: 0; margin-block: 0; align-items: stretch; grid-template-columns: 226px minmax(0, 1fr) 250px; grid-template-rows: minmax(0, 1fr); }
+.tv .gr-main { justify-content: center; }
+.tv .gr-seats { min-height: 0; display: grid; grid-auto-rows: minmax(0, 88px); align-content: center; }
+.tv .gr-seat { min-height: 0; padding: 5px 10px 5px 6px; gap: 11px; border-radius: 18px; }
+.tv .gr-name { font-size: 1.2rem; }
+.tv .gr-seats:has(.gr-seat:nth-child(8)) .gr-seat-body { flex: 1; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.tv .gr-seats:has(.gr-seat:nth-child(8)) .gr-name { font-size: 1.1rem; }
+.tv .gr-score { font-size: 1rem; }
+.tv .gr-feed { align-self: start; max-height: 100%; overflow: hidden; box-sizing: border-box; }

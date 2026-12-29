@@ -1,23 +1,28 @@
 /** The table as the TV shows it: big faces seated all around, in the order of play, and the middle left to the game. */
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { AVATAR_COLORS, Avatar, useFace } from '../ui/Avatar';
+import { OnTv, useTv } from './on';
 import { painting } from '../ui/portraits';
 import './table.css';
 import './games.css';
 
-/** Is this board drawn on the TV? */
-export const OnTv = createContext(false);
-export const useTv = () => useContext(OnTv);
+export { OnTv, useTv };
 
-/** Nobody can press a button on the TV: the result of a round leaves by itself, before the next round has gone far. */
-export function useTvClose(open: unknown, close: () => void, ms = 9000) {
+/** Nobody can press a button on the TV: the result of a round leaves by itself, sooner when the players have gone on (`rev`: the table's number). */
+export function useTvClose(open: unknown, close: () => void, rev: number) {
   const tv = useTv();
+  const since = useRef({ at: 0, rev: 0 });
   useEffect(() => {
-    if (!tv || !open) return;
-    const id = setTimeout(close, ms);
-    return () => clearTimeout(id);
+    if (tv && open) since.current = { at: Date.now(), rev };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tv, open]);
+  const on = rev !== since.current.rev;
+  useEffect(() => {
+    if (!tv || !open) return;
+    const id = setTimeout(close, Math.max(0, since.current.at + (on ? 4500 : 9000) - Date.now()));
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tv, open, on]);
 }
 
 /** How many sit on the left, at the top, on the right. The sides first: what is played in the middle needs the height. */

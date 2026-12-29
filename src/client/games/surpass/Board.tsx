@@ -208,7 +208,7 @@ export function SurpassBoard({ snap, send, playerName, playerColor }: BoardProps
   const [swapMode, setSwapMode] = useState(false);
   const [hintPass, setHintPass] = useState(false);
   const [summary, setSummary] = useState<SView['lastRound']>(null);
-  useTvClose(summary, () => setSummary(null));
+  useTvClose(summary, () => setSummary(null), snap.rev);
   const [coach, setCoach] = useState<number>(() => {
     try {
       return localStorage.getItem('tgos.surpass.coach') ? -1 : 0;
