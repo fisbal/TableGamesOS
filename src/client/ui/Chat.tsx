@@ -14,7 +14,7 @@ const EMOJI: Record<string, string[]> = {
   '🐶': ['🐶', '🐱', '🐭', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧', '🦉', '🐢', '🐙', '🦄', '🐝', '🦋', '🌈', '☀️'],
 };
 
-export function Chat({
+export function Chat({ shelf,
   snap,
   send,
   open,
@@ -25,6 +25,8 @@ export function Chat({
 }: {
   snap: RoomSnapshot;
   send(m: ClientMsg): void;
+  /** the shelf of games is open: it takes the place of the page with the chat's button */
+  shelf?: boolean;
   open: boolean;
   setOpen(o: boolean): void;
   voice: VoiceKit | null;
@@ -50,7 +52,7 @@ export function Chat({
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setSlot(document.getElementById('chat-slot'));
-  }, [snap.status, snap.gameId, snap.screens, padOn]); // the gamepad has a place of its own for it
+  }, [snap.status, snap.gameId, snap.screens, padOn, shelf]); // the gamepad has a place of its own for it
   useEffect(() => {
     if (open) setSeen(lastId);
   }, [open, lastId]);

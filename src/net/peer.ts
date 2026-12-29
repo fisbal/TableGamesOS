@@ -222,6 +222,8 @@ export function hostRoom(
   }
   host.prepareGame().catch(() => {});
   host.onChange = (room) => store.set('tgos.host.' + room.code, room);
+  // at once: a table opened again before anybody did anything must be found too
+  host.onChange(host.room);
   store.set('tgos.last', { code, role: 'host' });
 
   const start = async () => {
@@ -480,7 +482,11 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
   peer.on('error', (e: any) => {
     if (closed) return;
     if (e.type === 'peer-unavailable') {
-      if (!everOpen) return finish('err.noRoom');
+      if (!everOpen) {
+        // the table is gone: do not offer to go back to it
+        if (!opts.watch && lastSession()?.code === code) store.del('tgos.last');
+        return finish('err.noRoom');
+      }
       return retry(); // host is reloading
     }
     if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'disconnected') retry();
