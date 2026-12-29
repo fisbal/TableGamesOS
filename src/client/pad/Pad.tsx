@@ -1,12 +1,14 @@
 /**
- * The phone as a gamepad, for a table shown on the TV. The game's own board stays alive behind it, out of sight: the pad walks through
- * the buttons that the board offers, row by row, and presses them. So every rule and every button of a game works without a word about
- * the pad in that game; only boards made of squares (chess, checkers) tell how to press one (`PadSurface`).
+ * The phone as a pocket console, for a table shown on the TV. The game's own board is the picture on the console's screen, drawn smaller:
+ * the pad walks through the buttons that the board offers and presses them, and a finger on the screen works too. So every rule and every
+ * button of a game works without a word about the pad in that game; only boards made of squares (chess, checkers) tell how to press one
+ * (`PadSurface`). In games with nothing secret in the hand (`open`) the TV also shows what is pointed at; in the others only this screen does.
  */
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { ClientMsg, PadView } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { setPadOn, type PadBoard } from './point';
+import { Brand } from '../ui/Brand';
+import { setPadOn, setPoint, type PadBoard } from './point';
 import './pad.css';
 
 type Dir = 'up' | 'down' | 'left' | 'right';
@@ -31,13 +33,49 @@ export const PadButton = () => {
 const keyOf = (b: HTMLElement, i: number) => b.dataset.seat ?? b.dataset.testid ?? 'b' + i;
 const textOf = (b: HTMLElement) => (b.textContent?.trim() || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').slice(0, 70);
 
-export function Pad({ root, send, active, beat, waiting }: { root: RefObject<HTMLElement | null>; send(m: ClientMsg): void; active: boolean; beat: number; waiting: string }) {
+const CLICKS = 'button:not(:disabled), [role=button], [data-pad], input:not(:disabled)';
+/** the large button of the moment, most urgent first */
+const MAIN = ['.fo-catch', '.fo-callbtn.is-late', '.lo-shout', '.btn-big', '.btn-gold', '.fo-callbtn'];
+/** where to start: what the game itself lights up */
+const FIRST = ['.is-playable', 'input', '.ltile', '.is-can', '.sp-vow', '.jk-pile.is-hot', '.gr-card', '.btn-gold', '.is-on'];
+const mid = (b: Element) => {
+  const r = b.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+};
+/** The next thing in that direction, as the eye sees it. */
+function toward(all: HTMLElement[], from: HTMLElement, d: Dir) {
+  const a = mid(from), flat = d === 'left' || d === 'right', sign = d === 'left' || d === 'up' ? -1 : 1;
+  let best: HTMLElement | undefined, least = Infinity;
+  for (const b of all) {
+    if (b === from) continue;
+    const c = mid(b);
+    const on = sign * (flat ? c.x - a.x : c.y - a.y), off = Math.abs(flat ? c.y - a.y : c.x - a.x);
+    // to the side: on the same line only. Up and down: another line, the nearest one first
+    if (on < 3 || (flat ? off > Math.max(a.h, c.h) * 0.5 : on < Math.min(a.h, c.h) * 0.45)) continue;
+    const far = flat ? on + off : on * 2 + Math.max(0, off - (a.w + c.w) / 4);
+    if (far < least) (least = far), (best = b);
+  }
+  // at the end of a line: the next one of the same group (a hand of cards on two lines)
+  if (!best && flat) {
+    const group = all.filter((b) => b.parentElement === from.parentElement);
+    best = group[group.indexOf(from) + sign];
+  }
+  return best;
+}
+
+/** `open`: nothing secret in the hand, the TV shows what is pointed at. `menu`: what stands behind the Menu button. */
+export function Pad({ root, send, active, beat, waiting, open, title, menu, chat }: { root: RefObject<HTMLElement | null>; send(m: ClientMsg): void; active: boolean; beat: number; waiting: string; open: boolean; title: string; menu?: ReactNode; chat?: boolean }) {
   const { t } = useI18n();
+  const glass = useRef<HTMLDivElement>(null);
+  const [menuOn, setMenuOn] = useState(false);
+  /** has the player moved since their turn came? until then, the best thing to start with is pointed at */
+  const touched = useRef(false);
+  useEffect(() => void (active && (touched.current = false)), [active]);
+  const here = useRef<{ el: HTMLElement | null; id: string }>({ el: null, id: '' });
   const cur = useRef({ key: '', row: null as Element | null, sq: -1, board: false });
   const sent = useRef('');
   const live = useRef({ active, beat });
   live.current = { active, beat };
-  const [aside, setAside] = useState(false);
   const [now, setNow] = useState({ any: false, text: '', main: '', undo: false });
 
   /** What can be pressed at this moment. */
@@ -45,8 +83,15 @@ export function Pad({ root, send, active, beat, waiting }: { root: RefObject<HTM
     const el = root.current!;
     const { active } = live.current;
     const host = el.querySelector<PadBoard>('[data-testid=board3d]');
+    // a question or a window of the board comes first
     const promo = el.querySelector('.promo');
+    const win = [...el.querySelectorAll('.modal-back')].pop();
     const rows: Row[] = [];
+    const eye = !open || !!win; // go by what is seen on this screen, not row by row as on the TV
+    if (eye) {
+      const all = [...(win ?? el).querySelectorAll<HTMLElement>(CLICKS)].filter((b) => b.offsetWidth && !b.closest('[data-nopad]'));
+      return { rows: all.length ? [{ el, items: all, cols: 0 }] : rows, board: undefined, eye, win };
+    }
     for (const b of (promo ?? el).querySelectorAll<HTMLElement>('button:not(:disabled)')) {
       if (!b.offsetWidth || b.closest('.board3d-tools, [data-nopad]') || (!active && b.closest('.chess-actions'))) continue;
       // a list has one button per line of the list
@@ -55,18 +100,58 @@ export function Pad({ root, send, active, beat, waiting }: { root: RefObject<HTM
       if (last) last.items.push(b);
       else rows.push({ el: box, items: [b], cols: Number((box as HTMLElement).dataset.padCols) || 0 });
     }
-    return { rows, board: active && !promo ? host?.pad : undefined };
-  }, [root]);
+    return { rows, board: active && !promo ? host?.pad : undefined, eye, win };
+  }, [root, open]);
+
+  /** a finger that has just moved the picture keeps it where it is */
+  const calm = useRef(0);
+  /** the thing pointed at glows on this screen, and is in sight */
+  const mark = useCallback(
+    (b: HTMLElement | null, show: boolean) => {
+      const el = root.current!;
+      for (const x of el.querySelectorAll<HTMLElement>('[data-point]')) if (x !== b) delete x.dataset.point;
+      if (!b) return;
+      if (b.dataset.point !== 'at') b.dataset.point = 'at';
+      if (!show && Date.now() < calm.current) return;
+      for (let box = b.parentElement; box; box = box === el ? null : box.parentElement) {
+        if (box.scrollHeight < box.clientHeight + 4 || !/auto|scroll/.test(getComputedStyle(box).overflowY)) continue;
+        const r = b.getBoundingClientRect(), s = box.getBoundingClientRect();
+        const z = s.height / box.offsetHeight || 1;
+        if (r.height < s.height - 30 && (r.top < s.top + 6 || r.bottom > s.bottom - 6)) box.scrollBy({ top: (r.top + r.height / 2 - s.top - s.height / 2) / z, behavior: 'smooth' }), (calm.current = Date.now() + 700);
+      }
+    },
+    [root],
+  );
 
   const refresh = useCallback(() => {
     const el = root.current;
     if (!el) return;
-    // rules, first steps: a window of the board is read on the phone
-    const window_ = !!el.querySelector('.modal-back');
-    setAside(window_);
-    const { rows, board } = window_ ? { rows: [], board: undefined } : look();
+    const { rows, board, eye, win } = look();
+    el.classList.toggle('has-win', !!win);
     const c = cur.current;
     const all = rows.flatMap((r) => r.items);
+    const tell = (n: { any: boolean; text: string; main: string; undo: boolean }) => setNow((o) => (JSON.stringify(o) === JSON.stringify(n) ? o : n));
+    if (eye) {
+      if (sent.current !== 'null') {
+        sent.current = 'null';
+        setPoint('me', null);
+        if (open) send({ t: 'pad', pad: null });
+      }
+      const h = here.current;
+      const best = () => FIRST.map((q) => all.find((b) => b.matches(q))).find(Boolean);
+      let at = h.el && all.includes(h.el) ? h.el : null;
+      if (!touched.current) at = best() ?? at;
+      const kept = !!at && at === h.el;
+      at ??= (h.id && all.find((b) => b.dataset.testid === h.id)) || null;
+      if (!at && all.length) {
+        const near = h.el && all.find((b) => b.parentElement === h.el!.parentElement);
+        at = near ?? best() ?? all[0]!;
+      }
+      here.current = { el: at, id: at?.dataset.testid ?? '' };
+      mark(at, !kept);
+      const main = MAIN.map((q) => all.find((b) => b.matches(q))).find(Boolean);
+      return tell({ any: all.length > 0, text: '', main: main ? textOf(main) : '', undo: false });
+    }
     const boxes = [board, ...rows.map((r) => r.el)].filter(Boolean);
     const same = c.board ? !!board : rows.some((r) => r.el === c.row);
     const first = c.board ? !!board : rows[0]?.el === c.row && !board;
@@ -89,17 +174,18 @@ export function Pad({ root, send, active, beat, waiting }: { root: RefObject<HTM
         ? { items: all.map((b, i) => ({ k: keyOf(b, i), text: textOf(b), ...(b.getAttribute('aria-pressed') === 'true' ? { on: true } : {}) })), at, ...(board ? { board: { at: c.board ? c.sq : -1, ...board.state() } } : {}) }
         : null;
     // now and then once more, for a TV that has just come
-    const mark = JSON.stringify(pad) + (pad ? live.current.beat : '');
-    if (mark !== sent.current) {
-      sent.current = mark;
+    const news = JSON.stringify(pad) + (pad ? live.current.beat : '');
+    if (news !== sent.current) {
+      sent.current = news;
+      setPoint('me', pad);
       send({ t: 'pad', pad });
     }
+    const to = at >= 0 ? all[at]! : null;
+    mark(to, to !== here.current.el);
+    here.current.el = to;
     const main = all.find((b) => b.classList.contains('btn-big'));
-    setNow((o) => {
-      const n = { any: !!pad, text: at >= 0 ? textOf(all[at]!) : '', main: main ? textOf(main) : '', undo: !!board && board.state().sel !== null };
-      return JSON.stringify(o) === JSON.stringify(n) ? o : n;
-    });
-  }, [look, root, send]);
+    tell({ any: !!pad, text: at >= 0 ? textOf(all[at]!) : '', main: main ? textOf(main) : '', undo: !!board && board.state().sel !== null });
+  }, [look, mark, open, root, send]);
 
   const soon = useCallback(() => {
     refresh();
@@ -108,7 +194,17 @@ export function Pad({ root, send, active, beat, waiting }: { root: RefObject<HTM
 
   const go = useCallback(
     (d: Dir) => {
-      const { rows, board } = look();
+      const { rows, board, eye, win } = look();
+      touched.current = true;
+      if (eye) {
+        const all = rows[0]?.items ?? [], from = here.current.el;
+        const to = from && all.includes(from) ? toward(all, from, d) : all[0];
+        if (to) {
+          here.current = { ...here.current, el: to, id: to.dataset.testid ?? '' };
+          mark(to, true);
+        } else if (d === 'up' || d === 'down') (win?.querySelector('.modal') ?? root.current!).scrollBy({ top: d === 'up' ? -90 : 90, behavior: 'smooth' });
+        return soon();
+      }
       const c = cur.current;
       const step = d === 'up' || d === 'left' ? -1 : 1;
       if (c.board && board) {
@@ -144,25 +240,45 @@ export function Pad({ root, send, active, beat, waiting }: { root: RefObject<HTM
       }
       soon();
     },
-    [look, soon],
+    [look, mark, root, soon],
   );
 
   const ok = useCallback(() => {
-    const { rows, board } = look();
+    const { rows, board, eye } = look();
     const c = cur.current;
+    touched.current = true;
+    if (eye) {
+      const b = here.current.el;
+      if (!b || !rows[0]?.items.includes(b)) return soon();
+      const field = !!b.closest('[data-pad-field]');
+      if (b instanceof HTMLInputElement) return b.focus(); // the keyboard of the phone
+      b.click();
+      // from the hand to where the card or the letter goes, and back
+      setTimeout(() => {
+        const el = root.current;
+        const to = !el || el.querySelector('.modal-back') ? null : el.querySelector<HTMLElement>(field ? '[data-pad-back]' : '[data-pad-start]');
+        if (to) {
+          here.current = { ...here.current, el: to, id: to.dataset.testid ?? '' };
+          mark(to, true);
+        } else if (field) here.current = { ...here.current, el: null, id: '' };
+        refresh();
+      }, 40);
+      return;
+    }
     if (c.board && board) board.press(c.sq);
     else {
       const all = rows.flatMap((r) => r.items);
       all.find((b, i) => keyOf(b, i) === c.key && (b.closest('[data-pad-cols]') ?? b.parentElement) === c.row)?.click();
     }
     soon();
-  }, [look, soon]);
+  }, [look, mark, refresh, root, soon]);
 
   /** the second button: puts the piece back, or presses the large button of the game at once */
   const second = useCallback(() => {
-    const { rows, board } = look();
+    const { rows, board, eye } = look();
+    const all = rows.flatMap((r) => r.items);
     if (board && board.state().sel !== null) board.cancel();
-    else rows.flatMap((r) => r.items).find((b) => b.classList.contains('btn-big'))?.click();
+    else (eye ? MAIN.map((q) => all.find((b) => b.matches(q))).find(Boolean) : all.find((b) => b.classList.contains('btn-big')))?.click();
     soon();
   }, [look, soon]);
 
@@ -171,20 +287,72 @@ export function Pad({ root, send, active, beat, waiting }: { root: RefObject<HTM
     const id = setInterval(refresh, 120);
     return () => {
       clearInterval(id);
+      setPoint('me', null);
       send({ t: 'pad', pad: null });
     };
   }, [refresh, send]);
-  // the board plays on behind the pad
-  useEffect(() => {
-    const el = root.current;
-    if (!el || aside) return;
-    el.classList.add('is-padded');
-    return () => el.classList.remove('is-padded');
-  }, [root, aside]);
+
+  /* ---------- the board on the console's screen ---------- */
+  useLayoutEffect(() => {
+    const el = root.current, box = glass.current;
+    if (!el || !box) return;
+    el.classList.add('is-lcd');
+    const css = el.style;
+    const fit = () => {
+      const a = box.getBoundingClientRect(), b = (el.offsetParent ?? document.body).getBoundingClientRect();
+      css.setProperty('--x', a.left - b.left + 'px');
+      css.setProperty('--y', a.top - b.top + 'px');
+      css.setProperty('--w-lcd', box.clientWidth + 'px');
+      css.setProperty('--h-lcd', box.clientHeight + 'px');
+      size();
+    };
+    let z = 0, win = false;
+    const over = () => el.scrollHeight > el.clientHeight + 3 || el.scrollWidth > el.clientWidth + 3;
+    const least = () => Number(getComputedStyle(el).getPropertyValue('--lcd-min')) || 0.6;
+    /** the largest size at which everything is in sight; below the smallest one, the screen follows what is pointed at */
+    const size = (from = 0.9) => {
+      const min = least();
+      for (z = from; ; z = Math.max(min, z - 0.05)) {
+        css.setProperty('--lcd', z.toFixed(2));
+        if (z <= min || !over()) return;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    addEventListener('resize', fit);
+    const finger = () => void (calm.current = Date.now() + 6000);
+    el.addEventListener('pointerdown', finger);
+    let twice = 0, room = 0;
+    const id = setInterval(() => {
+      const w = !!el.querySelector('.modal-back');
+      if (w !== win) {
+        win = w;
+        el.scrollTop = 0;
+        return size();
+      }
+      // twice in a row: a card in the air is not a board that is too big
+      twice = z > least() && over() ? twice + 1 : 0;
+      if (twice > 1) size(z);
+      // much less on the board than before (a new turn): larger again
+      const all = el.firstElementChild!.getBoundingClientRect().height;
+      room = z < 0.85 && !w && all < el.clientHeight * 0.82 ? room + 1 : 0;
+      if (room === 6) size();
+    }, 250);
+    return () => {
+      ro.disconnect();
+      removeEventListener('resize', fit);
+      el.removeEventListener('pointerdown', finger);
+      clearInterval(id);
+      el.classList.remove('is-lcd', 'has-win');
+      for (const k of ['--x', '--y', '--w-lcd', '--h-lcd', '--lcd']) css.removeProperty(k);
+      for (const x of el.querySelectorAll<HTMLElement>('[data-point]')) delete x.dataset.point;
+    };
+  }, [root, open]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (aside || (e.target as HTMLElement).closest?.('input, textarea')) return;
+      if (menuOn || (e.target as HTMLElement).closest?.('input, textarea')) return;
       const d = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as Record<string, Dir>)[e.key];
       if (!d && e.key !== 'Enter') return;
       e.preventDefault();
@@ -193,56 +361,183 @@ export function Pad({ root, send, active, beat, waiting }: { root: RefObject<HTM
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
-  }, [go, ok, aside]);
+  }, [go, ok, menuOn]);
 
-  if (aside) return null;
+  const label2 = now.undo ? t('pad.undo') : now.main;
   return (
-    <section className={'pad' + (now.any ? ' is-live' : '')} data-testid="pad" data-nopad>
-      <div className="pad-screen" role="status">
-        <b>{t('pad.look')}</b>
-        <span data-testid="pad-text">{now.any ? now.text : waiting && t('pad.wait', { name: waiting })}</span>
-      </div>
-      <div className="pad-cross">
-        {(['up', 'left', 'right', 'down'] as const).map((d) => (
-          <Key key={d} className={'pad-arrow is-' + d} label={t('pad.' + d)} press={() => go(d)} again testId={'pad-' + d}>
-            <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden>
-              <path d="M12 6.500 19 16H5Z" fill="currentColor" />
+    <section className={'pad' + (now.any ? ' is-live' : '') + (open ? '' : ' is-hand')} data-testid="pad" data-nopad>
+      <div className="pad-body">
+        <svg className="pad-lower" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <path d="M0 9C30 -3 70 -3 100 9V100H0Z" fill="url(#pad-felt)" />
+          <path d="M0 9C30 -3 70 -3 100 9" fill="none" stroke="#d9b356" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          <defs>
+            <linearGradient id="pad-felt" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#1f7253" />
+              <stop offset=".5" stopColor="#144b37" />
+              <stop offset="1" stopColor="#08291d" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <div className="pad-screen">
+          <div className="pad-head" role="status">
+            <i className="pad-lamp" />
+            <b>{active ? t('pad.turn') : waiting ? t('pad.wait', { name: waiting }) : t('pad.look')}</b>
+            <span>{title}</span>
+          </div>
+          <div className="pad-glass" ref={glass} />
+          {open && (
+            <div className="pad-strip" data-testid="pad-text">
+              {now.text}
+            </div>
+          )}
+        </div>
+        <Brand />
+        <Stick go={go} />
+        <div className="pad-acts">
+          <span className="pad-act is-second">
+            <Key className="pad-second" label={label2} off={!label2} press={second} testId="pad-second">
+              <Suit d={SPADE} />
+            </Key>
+            <small>{label2}</small>
+          </span>
+          <span className="pad-act is-ok">
+            <Key className="pad-ok" label={t('pad.ok')} press={ok} testId="pad-ok">
+              <Suit d={CLUB} />
+            </Key>
+            <small>{t('pad.ok')}</small>
+          </span>
+        </div>
+        <div className="pad-pills">
+          <button className="pad-pill" onClick={() => setMenuOn(true)} data-testid="pad-menu">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+              <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2.600" strokeLinecap="round" />
             </svg>
-          </Key>
-        ))}
+            {t('pad.menu')}
+          </button>
+          {chat && <span className="chat-slot" id="chat-slot" />}
+        </div>
+        <span className="pad-vents" aria-hidden>
+          <i /><i /><i /><i />
+        </span>
       </div>
-      <div className="pad-acts">
-        <Key className="pad-second" label={now.undo ? t('pad.undo') : now.main} off={!now.undo && !now.main} press={second} testId="pad-second">
-          {now.undo ? t('pad.undo') : now.main || '·'}
-        </Key>
-        <Key className="pad-ok" label={t('pad.ok')} press={ok} testId="pad-ok">
-          {t('pad.ok')}
-        </Key>
-      </div>
-      <button className="link pad-off" onClick={() => setPadOn(false)} data-testid="pad-off">
-        {t('pad.off')}
-      </button>
+      {menuOn && (
+        <div className="modal-back pad-menu-back" onClick={() => setMenuOn(false)}>
+          <div className="modal pad-menu" role="dialog" aria-modal aria-label={t('pad.menu')} onClick={(e) => (e.target as HTMLElement).closest('[data-shut]') ? setMenuOn(false) : e.stopPropagation()}>
+            <button className="btn btn-gold" onClick={() => setMenuOn(false)} data-testid="pad-menu-close">
+              {t('pad.close')}
+            </button>
+            <button className="btn btn-ghost" onClick={() => setPadOn(false)} data-testid="pad-off">
+              {t('pad.off')}
+            </button>
+            {menu}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
-/** Answers when the finger comes down, like a real gamepad. Held, an arrow goes on. */
-function Key({ className, label, press, again, off, testId, children }: { className: string; label: string; press(): void; again?: boolean; off?: boolean; testId: string; children: React.ReactNode }) {
-  const [down, setDown] = useState(false);
-  const act = useRef(press);
-  act.current = press;
+const SPADE = 'M0-9C5-3 9-1 9 4A4.600 4.600 0 0 1 1.500 7L3 11H-3L-1.500 7A4.600 4.600 0 0 1-9 4C-9-1-5-3 0-9Z';
+const CLUB = 'M0-10A4.800 4.800 0 0 1 4-2.600A4.800 4.800 0 1 1 1.500 5L3 10H-3L-1.500 5A4.800 4.800 0 1 1-4-2.600A4.800 4.800 0 0 1 0-10Z';
+const Suit = ({ d }: { d: string }) => (
+  <svg viewBox="-19 -19 38 38" aria-hidden>
+    <path d={d} fill="currentColor" />
+  </svg>
+);
+
+/**
+ * The joystick, made to be used without looking: the thumb may land anywhere on the left side and slide from there. A tap on the edge of the
+ * disc is one step that way. Held to one side, it goes on; every step is a small buzz.
+ */
+function Stick({ go }: { go(d: Dir): void }) {
+  const { t } = useI18n();
+  const disc = useRef<HTMLDivElement>(null);
+  const act = useRef(go);
+  act.current = go;
+  const from = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [lean, setLean] = useState<{ x: number; y: number; d: Dir | null } | null>(null);
+  const d = lean?.d ?? null;
+  const step = (d: Dir) => {
+    navigator.vibrate?.(9);
+    act.current(d);
+  };
+  // the first step at once, the next ones while it is held
   useEffect(() => {
-    if (!down || !again) return;
+    if (!d) return;
+    step(d);
     let id = setTimeout(function more() {
-      act.current();
+      step(d);
       id = setTimeout(more, 130);
     }, 380);
     return () => clearTimeout(id);
-  }, [down, again]);
+  }, [d]);
+  const read = (x: number, y: number, r: number, was: Dir | null) => {
+    const far = Math.hypot(x, y);
+    // sticks to the direction it has near a diagonal
+    const flat = Math.abs(x) * (was === 'left' || was === 'right' ? 1.35 : 1) > Math.abs(y) * (was === 'up' || was === 'down' ? 1.35 : 1);
+    const k = far > r ? r / far : 1;
+    const min = was ? r * 0.32 : r * 0.45;
+    return { x: x * k, y: y * k, d: far < min ? null : flat ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down' } as const;
+  };
+  const up = (e: React.PointerEvent) => {
+    if (from.current?.id !== e.pointerId) return;
+    from.current = null;
+    setLean(null);
+  };
+  return (
+    <div
+      className="pad-zone"
+      onPointerDown={(e) => {
+        if (from.current) return;
+        e.preventDefault();
+        const b = disc.current!.getBoundingClientRect(), r = b.width / 2;
+        const x = e.clientX - b.left - r, y = e.clientY - b.top - r, far = Math.hypot(x, y);
+        // on the edge of the disc: that way. Anywhere else: the thumb slides from where it is
+        const edge = far > r * 0.5 && far < r * 1.12;
+        from.current = edge ? { id: e.pointerId, x: b.left + r, y: b.top + r } : { id: e.pointerId, x: e.clientX, y: e.clientY };
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* the finger is gone already */
+        }
+        setLean(edge ? read(x, y, r * 0.42, null) : { x: 0, y: 0, d: null });
+      }}
+      onPointerMove={(e) => {
+        const f = from.current;
+        if (!f || f.id !== e.pointerId) return;
+        const r = disc.current!.offsetWidth * 0.21;
+        setLean((o) => read(e.clientX - f.x, e.clientY - f.y, r, o?.d ?? null));
+      }}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className={'pad-stick' + (d ? ' is-' + d : '')} ref={disc} role="group" aria-label={t('pad.stick')}>
+        {(['up', 'right', 'down', 'left'] as const).map((k) => (
+          // screen readers and tests press these; a finger is read by the zone around
+          <button key={k} type="button" className={'pad-way way-' + k} aria-label={t('pad.' + k)} onClick={(e) => e.detail === 0 && step(k)} data-testid={'pad-' + k}>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M12 7 19 16.500Q12 13.500 5 16.500Z" fill="currentColor" />
+            </svg>
+          </button>
+        ))}
+        <span className="pad-cap" style={{ transform: `translate(${lean?.x ?? 0}px, ${lean?.y ?? 0}px)` }}>
+          <i />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Answers when the finger comes down, like a real gamepad. */
+function Key({ className, label, press, off, testId, children }: { className: string; label: string; press(): void; off?: boolean; testId: string; children: React.ReactNode }) {
+  const [down, setDown] = useState(false);
+  const act = useRef(press);
+  act.current = press;
   return (
     <button
       type="button"
-      className={className + (down ? ' is-down' : '')}
+      className={className + (down ? ' is-pressed' : '')}
       aria-label={label}
       disabled={off}
       data-testid={testId}
@@ -254,7 +549,7 @@ function Key({ className, label, press, again, off, testId, children }: { classN
           /* the finger is gone already */
         }
         setDown(true);
-        navigator.vibrate?.(12);
+        navigator.vibrate?.(14);
         act.current();
       }}
       onPointerUp={() => setDown(false)}

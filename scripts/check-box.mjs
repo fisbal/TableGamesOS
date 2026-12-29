@@ -33,7 +33,11 @@ const p = await mk('phone', phoneSize);
 const fits = async (page, what) => {
   const bad = await page.evaluate(() => {
     const out = [], e = document.documentElement;
-    if (e.scrollWidth > innerWidth + 1) out.push(`page ${e.scrollWidth}px wide on ${innerWidth}`);
+    if (e.scrollWidth > innerWidth + 1) {
+      // name what sticks out, or nobody can tell afterwards
+      const wide = [...document.querySelectorAll('body *')].map((x) => [x.getBoundingClientRect().right, x]).filter(([r]) => r > innerWidth + 1).sort((a, b) => b[0] - a[0]).slice(0, 4);
+      out.push(`page ${e.scrollWidth}px wide on ${innerWidth}: ` + wide.map(([r, x]) => `${x.tagName}.${x.getAttribute('class') ?? ''} ${Math.round(r)}`).join(', '));
+    }
     for (const x of document.querySelectorAll('.box, .box *, .tv-modal *')) {
       const r = x.getBoundingClientRect();
       if (r.width && (r.right > innerWidth + 1 || r.left < -1)) out.push(`${x.className || x.tagName} sticks out`);

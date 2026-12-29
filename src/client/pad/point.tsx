@@ -4,8 +4,8 @@ import type { PadView } from '../../shared/types';
 import { Avatar } from '../ui/Avatar';
 import './pad.css';
 
-/** Games without anything secret in the hand: they can be played with the eyes on the TV only. */
-export const PAD_GAMES = new Set(['trento', 'greedy', 'chevaux', 'chess', 'checkers']);
+/** Games without anything secret in the hand: the TV shows what is pointed at, they can be played without looking at the phone. */
+export const OPEN_GAMES = new Set(['trento', 'greedy', 'chevaux', 'chess', 'checkers']);
 
 /** A 3D board that can be played square by square (chess, checkers): `pad` on its element. */
 export interface PadSurface {

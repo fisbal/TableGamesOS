@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ClientMsg, RoomSnapshot } from '../../shared/types';
 import { PHRASES, REACTIONS } from '../../net/host';
 import { useI18n } from '../i18n';
+import { usePadOn } from '../pad/point';
 import { Avatar, AVATAR_COLORS } from './Avatar';
 import { ClipBubble, Recorder, MicIcon, VoiceButton, VoiceCard, type VoiceKit } from './Voice';
 
@@ -45,10 +46,11 @@ export function Chat({
   const unread = open ? 0 : snap.chat.filter((m) => m.id > seen && m.from && m.from !== snap.you).length;
 
   // In a game the chat button sits in the top bar, so it never covers cards.
+  const padOn = usePadOn();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setSlot(document.getElementById('chat-slot'));
-  }, [snap.status, snap.gameId]);
+  }, [snap.status, snap.gameId, snap.screens, padOn]); // the gamepad has a place of its own for it
   useEffect(() => {
     if (open) setSeen(lastId);
   }, [open, lastId]);
@@ -83,6 +85,7 @@ export function Chat({
         <svg viewBox="0 0 24 24" width={slot ? 18 : 24} height={slot ? 18 : 24} aria-hidden>
           <path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-4.5 3.6A.6.6 0 0 1 3.5 21V18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 6.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z" />
         </svg>
+        <span className="chat-word">{t('pad.chat')}</span>
         {unread > 0 && <span className="chat-unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
         );

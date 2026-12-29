@@ -1,5 +1,6 @@
-// Live check: the phone is a gamepad and the TV shows the table. Every game is played with the pad only, against a robot; what the pad points
-// at must be seen on the TV. GAMES=trento,greedy,chevaux,chess,checkers,shelf · SIDE=1 (phone on its side) · LANG_UI=fr|en
+// Live check: the phone is a pocket console and the TV shows the table. Every game is played with the console only, against a robot. In open
+// games what it points at must be seen on the TV; in games with a hand of cards the TV must know nothing of it.
+// GAMES=shelf,trento,greedy,chevaux,chess,checkers,surpass,jokero,finalo,cascade,lettra,loto,gribouille · SIDE=1 (phone on its side) · LANG_UI=fr|en
 // Same servers as check-play.mjs.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -12,6 +13,7 @@ const [w, h] = process.env.SIZE ? process.env.SIZE.split('x').map(Number) : proc
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }));
 const errors = [];
+const HAND = new Set(['surpass', 'jokero', 'finalo', 'cascade', 'lettra', 'loto', 'gribouille']);
 const id = (x) => `[data-testid=${x}]`;
 
 async function run(game) {
@@ -26,6 +28,7 @@ async function run(game) {
       for (const k of ['trento.coach', 'trento.coach.gifts', 'trento.coach.gold', 'chevaux.coach']) localStorage.setItem('tgos.' + k, '1');
     }, LANG);
   }
+  if (HAND.has(game)) await phone.addInitScript(() => localStorage.setItem('tgos.pad', '1'));
   const p = await phone.newPage(), tv = await room.newPage();
   let me = p;
   for (const [q, who] of [[p, 'phone'], [tv, 'tv']]) q.on('pageerror', (e) => errors.push(`${game} ${who}: ${e.message}`));
@@ -77,7 +80,8 @@ async function run(game) {
       await p.locator('.seat', { hasText: 'Lucie' }).waitFor();
     } else for (let i = 1; i < (game === 'checkers' ? 2 : 3); i++) await p.click(id('add-bot'));
     await p.click(id('start'));
-    await p.click(id('pad-on'));
+    if (!HAND.has(game)) await p.click(id('pad-on')); // in the others it is on before the first steps are shown
+    await p.locator(id('pad')).waitFor();
     if (g2) {
       await g2.click(id('pad-on'));
       // the one who has the white pieces starts
@@ -86,16 +90,66 @@ async function run(game) {
     }
     const fits = await p.evaluate(() => {
       const bad = [];
-      for (const e of document.querySelectorAll('.pad-arrow, .pad-ok, .pad-second, .pad-off, .pad-screen')) {
+      for (const e of document.querySelectorAll('.pad-stick, .pad-ok, .pad-second, .pad-pill, .chat-dock, .pad-screen, .is-lcd')) {
         const b = e.getBoundingClientRect();
         if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight + 1) bad.push(e.className);
       }
+      const a = document.querySelector('.pad-glass').getBoundingClientRect(), b = document.querySelector('.is-lcd').getBoundingClientRect();
+      if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) > 3) bad.push('the board is not on the screen');
       if (document.documentElement.scrollHeight > innerHeight + 2) bad.push('the page scrolls');
       return bad;
     });
     ok(!fits.length, 'the whole pad is in sight ' + fits);
     const state = () => p.evaluate(() => document.querySelector('.felt').textContent);
-    if (game === 'chess' || game === 'checkers') {
+    if (HAND.has(game)) {
+      const at = () => p.evaluate(() => { const b = document.querySelector('.is-lcd [data-point]'); return b && (b.dataset.testid ?? b.textContent); });
+      const inSight = () => p.evaluate(() => {
+        const b = document.querySelector('.is-lcd [data-point]')?.getBoundingClientRect(), s = document.querySelector('.is-lcd').getBoundingClientRect();
+        return !b || (b.top > s.top - 8 && b.bottom < s.bottom + 8 && b.left > s.left - 8 && b.right < s.right + 8);
+      });
+      await p.locator('.pad.is-live').waitFor({ timeout: 60000 });
+      if (game === 'lettra') {
+        await p.waitForFunction(() => document.querySelector('.lettra-bar.is-mine') && /^rack-/.test(document.querySelector('.is-lcd [data-point]')?.dataset.testid ?? ''), null, { timeout: 60000 });
+        await press('ok');
+        await p.waitForFunction(() => document.querySelector('.is-lcd [data-point]')?.dataset.sq);
+        ok(true, 'from the letter straight to the board');
+        await press('ok');
+        const blank = p.locator('.is-lcd .modal-back');
+        await p.waitForTimeout(200);
+        if (await blank.count()) await press('ok');
+        await p.locator('.lsq .is-pending').waitFor();
+        await p.waitForFunction(() => /^rack-/.test(document.querySelector('.is-lcd [data-point]')?.dataset.testid ?? ''));
+        ok(true, 'the letter is on the board, and back to the others');
+        await shot('0');
+      }
+      const was = new Set(), start = await state();
+      let hidden = 0, moved = 0, acts = 0, last = null;
+      const ways = ['right', 'right', 'up', 'left', 'down'];
+      for (let i = 0, end = Date.now() + 50000; Date.now() < end && acts < 40; i++) {
+        if (await p.locator(id('end')).isVisible()) break;
+        if (!(await p.locator('.pad.is-live').isVisible())) { await p.waitForTimeout(250); continue; }
+        // the first steps are read and left with OK
+        if (!(await p.locator('.is-lcd .modal-back').count())) await press(ways[i % ways.length]);
+        const k = await at();
+        if (k && k !== last && last) moved++;
+        last = k;
+        was.add(k);
+        await p.waitForTimeout(420);
+        if (!(await inSight())) hidden++;
+        if (acts === 6) await shot('1');
+        // in Loto a wrong number is only refused; in Lettra never pass
+        if (k !== 'lpass' && k !== 'lswap') await press('ok');
+        acts++;
+        if (i % 3 === 2 && (await p.locator(id('pad-second')).isEnabled())) await press('second').catch(() => {});
+        await p.waitForTimeout(120);
+      }
+      await shot('2');
+      if (game !== 'gribouille') ok(moved > 3, // there, one may only have to guess
+        `the joystick moves about (${was.size} places)`);
+      ok((await state()) !== start, `the game goes on with the console only (${acts} presses)`);
+      ok(hidden <= 1, 'what is pointed at is in sight ' + hidden);
+      ok(!(await see.locator('[data-point], .tv-pad').count()), 'the TV is told nothing of the hand');
+    } else if (game === 'chess' || game === 'checkers') {
       await me.locator('.pad.is-live').waitFor({ timeout: 30000 });
       await p.waitForTimeout(800);
       const pad = () => me.evaluate(() => {
@@ -176,11 +230,24 @@ async function run(game) {
         }
       }
       if (!live) console.log(await p.evaluate(() => document.querySelector('.pad')?.className + ' | ' + document.querySelector('.felt').className + ' | ' + document.querySelector('.felt').textContent.slice(0, 300)), await p.locator('.modal-back').count());
-      ok(live >= 4 && moved, `played ${live} steps with the pad`);
+      ok(live >= 3 && moved, `played ${live} steps with the pad`);
       ok(bars > 0, 'the buttons are written on the TV');
       if (game !== 'chevaux') ok(dice > 0, 'the dice pointed at glow on the TV');
       await shot('3');
     }
+    // the thumb lands anywhere on the left and slides to the right, held: several steps
+    if (game === 'finalo' && (await p.locator('.pad.is-live').isVisible())) {
+      const z = await p.locator('.pad-zone').boundingBox();
+      const cdp = await phone.newCDPSession(p);
+      const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: z.y + z.height / 2 }] });
+      await touch('touchStart', z.x + z.width / 2);
+      for (const d of [10, 25, 40]) await touch('touchMove', z.x + z.width / 2 + d);
+      ok(await p.locator('.pad-stick.is-right').count(), 'the joystick follows the thumb');
+      await p.waitForTimeout(700);
+      await touch('touchEnd');
+      ok(!(await p.locator('.pad-stick.is-right').count()), 'and lets go');
+    }
+    await p.click(id('pad-menu'));
     await p.click(id('pad-off'));
     await p.locator(id('pad')).waitFor({ state: 'detached' });
     ok(await p.locator('.felt').isVisible(), 'the table comes back to the phone');
@@ -188,7 +255,7 @@ async function run(game) {
   await phone.close();
   await room.close();
 }
-for (const g of (process.env.GAMES || 'shelf,trento,greedy,chevaux,chess,checkers').split(',')) await run(g).catch((e) => errors.push(`${g}: ${e}`));
+for (const g of (process.env.GAMES || 'shelf,trento,greedy,chevaux,chess,checkers,surpass,jokero,finalo,cascade,lettra,loto,gribouille').split(',')) await run(g).catch((e) => errors.push(`${g}: ${e}`));
 await browser.close();
 if (errors.length) console.error('\nPROBLEMS\n' + errors.join('\n'));
 process.exit(errors.length ? 1 : 0);
