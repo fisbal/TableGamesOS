@@ -88,20 +88,20 @@ async function run(size) {
   await p.evaluate(() => history.back());
   await p.locator(id('shelf')).waitFor({ state: 'detached' });
   await guest.click(id('shelf-open'));
-  await guest.click(id('pick-chess'));
+  await guest.click(id('pick-greedy'));
   await guest.click(id('shelf-ok'));
   await p.locator(id('wishes')).waitFor();
   await shot(p, '7-wish');
   await p.locator('.wish').click();
-  await see.locator('.shelf-game.is-on ' + id('fans-chess')).waitFor();
+  await see.locator('.shelf-game.is-on ' + id('fans-greedy')).waitFor();
   await p.click(id('start'));
-  await Promise.all([p, guest].map((q) => q.waitForSelector('.chess')));
-  await see.locator('.tv.is-playing[data-game=chess]').waitFor();
-  ok(true, 'from Trento to chess with the same players and the same code');
+  await Promise.all([p, guest].map((q) => q.waitForSelector('.greedy')));
+  await see.locator('.tv.is-playing[data-game=greedy]').waitFor();
+  ok(true, 'from Trento to Greedy with the same players and the same code');
   for (const q of [p, guest, tv]) await q.context().close();
 }
 const sizes = process.env.ONLY ? process.env.ONLY.split(',') : Object.keys(SIZES);
-for (const s of sizes) await run(s).catch((e) => errors.push(`${s}: ${e}`)); // one at a time: three screens with 3D boards are enough for one computer
+for (const s of sizes) await run(s).catch((e) => errors.push(`${s}: ${e}`)); // one at a time: three screens are enough for one computer
 await browser.close();
 if (errors.length) console.error('\nPROBLEMS\n' + errors.join('\n'));
 process.exit(errors.length ? 1 : 0);
