@@ -33,18 +33,20 @@ async function table(gameId, robots, setup) {
 // ---- Cascade vs 2 robots
 await table('cascade', 2, () => p.getByRole('button', { name: /10/ }).first().click());
 await p.waitForSelector('.cascade');
-let myTurns = 0, shot = false;
+let myTurns = 0, shot = false, idle = 0; // idle = how long the robots have been playing since my last turn
 for (let i = 0; i < 4000 && !(await p.locator('[data-over]').count()); i++) {
-  if (i === 600) { await p.screenshot({ path: `${OUT}/cascade-stall.png` }); throw new Error('cascade vs robots stalled'); }
+  if (idle === 400) { await p.screenshot({ path: `${OUT}/cascade-stall.png` }); throw new Error('cascade vs robots stalled'); }
   if (!(await p.locator('.turn-banner.is-mine').count())) {
     if (!shot && myTurns > 1) {
       await p.waitForTimeout(250); // mid-flight of a robot's card
       await p.screenshot({ path: `${OUT}/cascade-robot-move.png` });
       shot = true;
     }
+    idle++;
     await p.waitForTimeout(150);
     continue;
   }
+  idle = 0;
   for (let g = 0; g < 40; g++) {
     const src = p.locator('.mine .card.is-playable').first();
     if (!(await src.count())) break;

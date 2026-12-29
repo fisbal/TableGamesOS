@@ -280,8 +280,11 @@ async function run(game) {
       await touch('touchEnd');
       ok(!(await p.locator('.pad-stick.is-right').count()), 'and lets go');
     }
-    await p.click(id('pad-menu'));
-    await p.click(id('pad-off'));
+    // a short game may be over by now: the console leaves by itself for the winners' show
+    if (!(await p.locator('[data-over]').count())) {
+      await p.click(id('pad-menu'));
+      await p.click(id('pad-off'));
+    }
     await p.locator(id('pad')).waitFor({ state: 'detached' });
     ok(await p.locator('.felt').isVisible(), 'the table comes back to the phone');
   }
