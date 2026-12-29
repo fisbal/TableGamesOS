@@ -32,6 +32,7 @@ export default defineConfig({
   base: './',
   plugins: [react(), remotePage()],
   assetsInclude: ['**/*.glb', '**/*.bin'],
-  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 1000 },
+  // play/ is the invitation (src/invite): a light page of its own, the one people send to each other
+  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 1000, rolldownOptions: { input: { index: 'index.html', play: 'play/index.html' } } },
   test: { include: ['src/**/*.test.ts'] },
 });

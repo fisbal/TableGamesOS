@@ -40,6 +40,7 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/iphone node scripts/check-iphone.mjs
           APP_URL=http://127.0.0.1:4173/ ENGINE=webkit ONLY=phone,small,pc SHOTS=screens/iphone-letters node --import tsx scripts/check-letters.mjs
           APP_URL=http://127.0.0.1:4173/ ENGINE=webkit SHOTS=screens/iphone-remote node scripts/check-remote.mjs
+          APP_URL=http://127.0.0.1:4173/ ENGINE=webkit ONLY=phone,small,tablet SHOTS=screens/iphone-invite node scripts/check-invite.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
