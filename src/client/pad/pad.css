@@ -121,15 +121,19 @@
 @media (max-width: 385px) { .pad-vents { display: none; } }
 /* held sideways: the same console lying down, joystick on the left, buttons on the right */
 @media (orientation: landscape) and (max-height: 620px) {
-  .pad-body, .pad.is-hand .pad-body { --stick: min(25vw, 54dvh, 210px); --ok: min(10.500vw, 24dvh, 92px); --glass: calc(100dvh - 116px); width: 100%; height: 100%; padding: 8px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-radius: 40px 40px 70px 70px;
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.85fr) minmax(0, 1fr); }
-  .pad-screen { grid-column: 2; grid-row: 1; }
+  .pad-body, .pad.is-hand .pad-body { --stick: min(22vw, 58dvh, 210px); --ok: min(10vw, 24dvh, 92px); --glass: calc(100dvh - 68px); width: 100%; height: 100%; padding: 8px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-radius: 40px 40px 70px 70px;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 2.25fr) minmax(0, 1fr); }
+  .pad-screen { grid-column: 2; grid-row: 1 / 3; }
   .pad-body > .brand { display: none; }
-  .pad-zone { grid-column: 1; grid-row: 1 / 3; }
-  .pad-acts { grid-column: 3; grid-row: 1 / 3; }
+  .pad-zone { grid-column: 1; grid-row: 1; }
+  .pad-acts { grid-column: 3; grid-row: 1; }
   .pad-act.is-ok { right: 0; }
   .pad-act.is-second { left: 0; }
-  .pad-pills { grid-row: 4; grid-column: 2; grid-row: 2; justify-self: center; padding: 8px 0 0; }
+  /* Menu under the joystick, the chat under the buttons: the screen gets the whole height */
+  .pad-pills { display: contents; }
+  .pad-pills > .pad-pill { grid-column: 1; grid-row: 2; }
+  .pad-pills > .pad-pill { justify-self: center; }
+  .pad-pills > .chat-slot { grid-column: 3; grid-row: 2; display: flex; justify-content: center; align-items: center; gap: 8px; }
   .pad-pill, .pad-pills .chat-dock { transform: none; }
   .pad-vents { display: none; }
   .pad-lower, .pad.is-hand .pad-lower { height: 60%; }
@@ -157,3 +161,79 @@
 .tv-pad-who { display: flex; align-items: center; gap: 9px; margin-right: 6px; font-size: 1.1rem; }
 .tv-pad-item { max-width: 20em; padding: 9px 18px; border-radius: 14px; border: 1px solid var(--line); background: #1b1710; color: var(--ink); font-weight: 650; font-size: 1.02rem; line-height: 1.2; text-align: center; }
 .tv-pad-item.is-at { background: var(--gold-grad); color: #1a1405; border-color: #fff3c4; box-shadow: 0 0 0 4px rgba(79,216,255,.75), 0 0 28px rgba(79,216,255,.55); }
+
+/* the console lying down: a low, wide screen. The table on the left, what the player holds on the right, so that both are in sight */
+@media (orientation: landscape) and (max-height: 620px) {
+  .is-lcd { --lcd-min: .5; }
+  .is-lcd :is(.fo, .sp, .jk, .cascade, .tr, .lettra, .lo) { display: grid; box-sizing: border-box; width: 100%; max-width: none; min-height: var(--in) !important; margin: 0; padding: 0; gap: 8px; align-content: center; align-items: center; }
+  .is-lcd :is(.chess-side, .ch-side) .turn-banner { flex: none; height: auto; min-height: 0; font-size: .95rem; line-height: 1.2; margin: 0; }
+  .is-lcd :is(.chess-side, .ch-side) .btn { padding: 9px 8px; min-height: 0; font-size: .95rem; flex-direction: row; }
+
+  /* the shelf: all the games in sight */
+  .is-lcd .shelf:not(.is-solo) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+  .is-lcd .ch-tray { height: 90px; width: 100%; }
+  .is-lcd .ch-tray .die { --s: 60px; }
+  .is-lcd .ch-act { min-height: 0; }
+
+  .is-lcd .fo { --w: 68px; grid-template-columns: 220px minmax(330px, 1fr); }
+  .is-lcd .fo > :not(.fo-arena, .fo-me, .fo-seats, .modal-back) { grid-column: 1 / -1; }
+  .is-lcd .fo-table { width: 220px; height: 210px; }
+  .is-lcd .fo-me { min-width: 0; box-sizing: border-box; padding: 8px; }
+
+  .is-lcd .sp { --cw: 62px; grid-template-columns: 200px minmax(330px, 1fr); }
+  .is-lcd .sp-info { display: none; }
+  .is-lcd .sp-table { min-width: 0; min-height: 200px; box-sizing: border-box; padding: 8px 4px; }
+  .is-lcd .sp-me { min-width: 0; box-sizing: border-box; padding: 8px; }
+
+  .is-lcd .jk { --w: 54px; grid-template-columns: 230px minmax(0, 1fr); grid-template-rows: auto auto; }
+  .is-lcd .jk-status { grid-column: 1; margin: 0; }
+  .is-lcd .jk-mid { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .is-lcd .jk-pile { --w: 46px; padding: 3px 6px; gap: 4px; }
+  .is-lcd .jk-mission { flex: none; width: 100%; box-sizing: border-box; padding: 8px 10px; }
+  .is-lcd .jk-me { grid-column: 2; grid-row: 1 / 3; min-width: 0; box-sizing: border-box; padding: 8px; }
+  .is-lcd .jk-melds { grid-column: 1 / -1; grid-row: 3; }
+  .is-lcd .jk-melds.is-empty { display: none; }
+
+  .is-lcd .cascade { --cw: 58px; grid-template-columns: 376px minmax(200px, 1fr); }
+  .is-lcd .cascade .centre { grid-column: 1; grid-row: 1; padding: 6px; gap: 4px; min-width: 0; box-sizing: border-box; }
+  .is-lcd .cascade .mine { display: contents; }
+  .is-lcd .cascade .ladders { padding: 8px; gap: 8px; }
+  .is-lcd .cascade .ladders .pile > :last-child { white-space: nowrap; font-size: .5rem; letter-spacing: 0; }
+  .is-lcd .cascade .discard-row { gap: 8px; }
+  .is-lcd .cascade .my-stock { grid-column: 1; grid-row: 2; justify-self: start; }
+  .is-lcd .cascade .my-discards { grid-column: 1; grid-row: 2; justify-self: end; }
+  .is-lcd .cascade .my-hand { grid-column: 2; grid-row: 1 / 3; }
+  .is-lcd .cascade .my-hand { width: 100%; min-width: 0; }
+  .is-lcd .cascade .hand-row { flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+  .is-lcd .tr { grid-template-columns: minmax(0, 1fr) 190px; --s: min(60px, calc((var(--w-lcd) / var(--lcd, .85) - 340px) / 6)); }
+  .is-lcd .tr > .tr-arena { grid-column: 1; grid-row: 1 / 3; min-width: 0; }
+  .is-lcd .tr > .tr-seats { grid-column: 2; grid-row: 1; }
+  .is-lcd .tr > .tr-me { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; }
+  .is-lcd .tr-actions { width: 100%; flex-direction: column; }
+
+  .is-lcd .lettra { grid-template-columns: minmax(0, 1fr); }
+  .is-lcd .lettra-main { display: grid; grid-template-columns: max-content minmax(300px, 1fr); gap: 10px; align-items: center; width: 100%; }
+  .is-lcd .lettra-board-wrap { width: auto; }
+  .is-lcd .lettra-board { --cell: calc((var(--in) - 34px) / 15); padding: 6px; gap: 1px; }
+  .is-lcd .lrack { --gap: 5px; padding: 8px 9px 11px; }
+  .is-lcd .lrack .ltile { --t: 32px; }
+  .is-lcd .lactions { flex-wrap: wrap; justify-content: center; }
+  .is-lcd .lettra-bar { width: 100%; min-width: 0; box-sizing: border-box; position: static; }
+
+  .is-lcd .lo { grid-template-columns: 200px minmax(0, 1fr); --cell: calc((var(--w-lcd) / var(--lcd, .85) - 245px) / 9); }
+  .is-lcd .lo-top { min-width: 0; display: flex; flex-direction: column; }
+  .is-lcd .lo-stage { display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; }
+  .is-lcd .lo-stage .lo-bag { width: 74px; }
+  .is-lcd .lo-spot { width: 96px; height: 120px; }
+  .is-lcd .lo-keg.is-big { --k: 96px; }
+  .is-lcd .lo-roll { zoom: .65; }
+  .is-lcd .lo-say em { font-size: 1.1rem; }
+  .is-lcd .lo-say span, .is-lcd .lo-rail { display: none; }
+  .is-lcd .lo-now { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .is-lcd .lo-cards { min-width: 0; }
+  .is-lcd .lo-prizes li:not(.is-now) { display: none; }
+  .is-lcd .lo-now > * { grid-column: 1; }
+  .is-lcd .lo-bar { grid-column: 1 / -1; }
+}

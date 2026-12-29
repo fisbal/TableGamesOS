@@ -14,6 +14,7 @@ import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
 import { TvButton } from '../tv/TvButton';
 import { REMOTE, webUrl } from '../../shared/site';
+import { PadButton } from '../pad/Pad';
 import { GetRemote } from '../remote/GetRemote';
 import { Shelf, ShelfIcon, Wishes } from '../ui/Shelf';
 import { Rules } from '../ui/Rules';
@@ -124,7 +125,7 @@ export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnap
             )}
           </div>
           <TvButton code={snap.code} />
-          {!REMOTE && <GetRemote />}
+          {REMOTE ? <PadButton /> : <GetRemote />}
         </div>
         <Wishes snap={snap} send={link.send} />
       </section>

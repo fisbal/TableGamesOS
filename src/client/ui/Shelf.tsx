@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { sfx } from '../sound/sound';
 import { Avatar } from './Avatar';
 import { GAMES } from '../../games/registry';
+import { REMOTE } from '../../shared/site';
 import { Pad, PadButton } from '../pad/Pad';
 import { padFits, usePadOn } from '../pad/point';
 import { myOptions } from './mine';
@@ -101,7 +102,7 @@ export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: Cli
       <div className="modal shelf-modal" role="dialog" aria-modal aria-label={t('shelf.title')} onClick={(e) => e.stopPropagation()} data-testid="shelf">
         <h2 className="modal-title">{t('shelf.title')}</h2>
         {padFits(snap) && !pad && <PadButton />}
-        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" open tall title={t('shelf.title')} />}
+        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" open tall head={t('shelf.title')} title={t(`${snap.gameId}.name`)} fixed={REMOTE} />}
         <div className="shelf-body" ref={body}>
         <p className="muted shelf-sub">{isHost ? t('shelf.host') : t('shelf.guest', { name: host?.name ?? '' })}</p>
         <div className="shelf-scroll">

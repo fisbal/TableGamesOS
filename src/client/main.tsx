@@ -7,6 +7,7 @@ import './styles.css';
 import './solo.css';
 import './level.css';
 import './voice.css';
+import { asPhone } from './desk';
 import { ownEmoji } from './ui/emoji';
 import { I18nProvider } from './i18n';
 import { App } from './App';
@@ -24,7 +25,7 @@ const TvScreen = lazy(() => import('./tv/Screen').then((m) => ({ default: m.TvSc
 
 ownEmoji(ask.has('tv') || ask.has('tvframe') || ask.has('tvbox'));
 
-createRoot(document.getElementById('root')!).render(
+if (!asPhone()) createRoot(document.getElementById('root')!).render(
   <I18nProvider>
     <Suspense fallback={null}>{table('tvframe') ? <TvScreen table={table('tvframe')} /> : table('tv') ? <TvShell table={table('tv')} /> : ask.has('tvbox') ? <TvBox /> : <App />}</Suspense>
   </I18nProvider>,

@@ -1,30 +1,30 @@
-/* ---------- the controller: its first screen, and "Get the controller" in the game ---------- */
-.rem { min-height: 100dvh; box-sizing: border-box; padding: 0 max(18px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); display: flex; flex-direction: column; align-items: center; gap: 16px; background: radial-gradient(ellipse 120% 70% at 50% 0, #22775a, #0f3e2d 60%, #0b3022); }
-.rem > * { width: 100%; max-width: 560px; box-sizing: border-box; }
-.rem .topbar { margin: 0; padding-left: 0; padding-right: 0; }
-.rem-brand { display: flex; align-items: center; gap: 12px; font: 700 1.3rem/1 var(--f-display); letter-spacing: .04em; }
-.rem-brand img { border-radius: 11px; box-shadow: 0 4px 12px rgba(0,0,0,.45); }
-.rem h2 { margin: 0; font: 700 1.15rem/1.2 var(--f-display); color: var(--gold-hi); }
-.rem p { margin: 0; }
-.rem .muted { color: #b9c9bf; }
-.rem-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: rgba(5,12,9,.6); border: 1px solid rgba(217,179,86,.4); }
-.rem-card .btn { justify-content: center; }
-.rem-keep { border-color: var(--gold); }
-.rem-keep summary { list-style: none; display: flex; }
-.rem-keep summary::-webkit-details-marker { display: none; }
-.rem-keep details[open] summary { margin-bottom: 14px; }
-.rem-row { display: flex; gap: 10px; }
-.rem-row .input { flex: 1; min-width: 0; }
-.rem-row .btn { flex: none; min-width: 84px; }
-.rem-code { text-align: center; font-size: 1.5rem; font-weight: 750; letter-spacing: .16em; }
-.rem-code::placeholder { opacity: .4; }
-.rem-me { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(5,12,9,.4); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.rem-me > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.rem-me small { color: #b9c9bf; }
-.rem-me b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.08rem; }
-.rem-me i { font-style: normal; color: var(--gold-hi); font-weight: 650; }
-.rem-face { flex: none; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 30%, #e6c46a, #8d6516); box-shadow: 0 0 0 2px var(--gold); }
-.rem-tvs { display: flex; flex-direction: column; gap: 10px; }
+/* ---------- the controller: a console from the first screen on ---------- */
+.game.rem { position: relative; height: 100dvh; }
+.rem-lcd { background: radial-gradient(ellipse 110% 80% at 50% 0, #22775a, #0f3e2d 60%, #0b3022); color: var(--ink); }
+.rem-lcd.is-lcd { --lcd-min: .55; --in: calc((var(--h-lcd) - 12px) / var(--lcd, .85)); }
+.rc { min-height: var(--in); box-sizing: border-box; padding: 4px 6px; display: flex; flex-direction: column; justify-content: center; }
+.rc > :is(form, div:first-child:last-child) { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.rc p { margin: 0; }
+.rc .muted { color: #b9c9bf; text-align: center; }
+.rc .tv-warn { text-align: center; }
+.rc .btn-big { width: 100%; justify-content: center; }
+.rc-line { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; min-height: 52px; padding: 8px 14px; border-radius: 14px; border: 1px solid rgba(217,179,86,.45); background: rgba(5,12,9,.45); color: var(--gold-hi); font: inherit; text-align: left; cursor: pointer; }
+.rc-line b { flex: 1; }
+.rc-line img { border-radius: 9px; margin-left: -4px; }
+.rc-line i { font: 700 1.7rem/1 var(--f-body, inherit); width: 26px; text-align: center; }
+.rc-line em { font-style: normal; font-weight: 750; padding: 8px 14px; border-radius: 11px; background: var(--gold-grad); color: #1a1405; }
+
+/* who plays */
+.rc-face { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.rc-face > span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rc-face img { width: 150px; height: 150px; border-radius: 50%; object-fit: cover; background: radial-gradient(circle at 50% 30%, #e6c46a, #8d6516); box-shadow: 0 0 0 3px var(--gold), 0 10px 24px rgba(0,0,0,.4); }
+.rc-face small { font: 700 1.05rem/1.2 var(--f-display); color: var(--gold-hi); }
+.rc-face button { width: 58px; height: 74px; border-radius: 16px; border: 1px solid rgba(217,179,86,.5); background: rgba(5,12,9,.45); color: var(--gold-hi); display: grid; place-items: center; cursor: pointer; }
+.rc-name { display: flex; flex-direction: column; gap: 12px; }
+.rc-name .input { width: 100%; box-sizing: border-box; text-align: center; font-size: 1.3rem; font-weight: 700; min-height: 54px; }
+
+/* the player's TVs */
+.rem .tv-mine:empty { display: none; }
 .rem .tv-mine li { background: rgba(5,12,9,.6); box-shadow: inset 0 0 0 1px rgba(217,179,86,.4); }
 .rem .tv-mine .is-live { box-shadow: inset 0 0 0 1.5px #4dff9f, 0 0 20px rgba(77,255,159,.25); }
 .rem .is-live :is(small, .tv-row > svg) { color: #7dffba; }
@@ -33,8 +33,64 @@
 .rem .tv-row b { font-size: 1.12rem; }
 .rem .tv-row em { flex: none; font-style: normal; font-weight: 750; font-size: .95rem; padding: 10px 13px; border-radius: 12px; border: 1px solid rgba(242,217,138,.45); color: var(--gold-hi); }
 .rem .tv-row em.is-play { background: var(--gold-grad); color: #1a1405; border-color: transparent; padding: 10px 18px; }
-.rem-whole { text-align: center; margin-top: auto; padding: 10px; }
-@media (max-width: 360px) { .rem .ava-change { padding-left: 9px; padding-right: 9px; } .rem .ava-mine img { width: 76px; margin-left: -8px; } .rem .tv-row { gap: 8px; padding-left: 10px; } .rem .tv-row em { padding: 9px; font-size: .86rem; max-width: 84px; text-align: center; } .rem .tv-pen { width: 32px; } }
+
+/* a TV's number: a drawn TV, and keys for the thumb or the joystick */
+.rem-set { position: relative; display: block; flex: none; margin: 0 auto 14px; width: 250px; max-width: 100%; padding: 6px; box-sizing: border-box; border-radius: 16px; background: linear-gradient(160deg, #f0d48a, #9a7426 45%, #5c430f); box-shadow: 0 12px 26px rgba(0,0,0,.45); cursor: text; }
+.rem-set::before { content: ''; position: absolute; left: 50%; bottom: -12px; width: 34%; height: 12px; margin-left: -17%; background: linear-gradient(#5c430f, #c79f48); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%); }
+.rem-set > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 104px; border-radius: 11px; background: radial-gradient(ellipse at 50% 0, #14402f, #06140e 80%); box-shadow: inset 0 0 0 2px #0b0a08; }
+.rem-set small { color: #e4eee8; font-size: .95rem; }
+.rem-code { width: 100%; box-sizing: border-box; padding: 0 0 0 .1em; border: 0; outline: 0; background: none; color: var(--gold-hi); font: 700 2.7rem/1.15 var(--f-display); letter-spacing: .1em; text-align: center; caret-color: #4dff9f; }
+.rem-code::placeholder { color: rgba(242,217,138,.4); }
+.rc-side { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.rc-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.rc-keys button { min-height: 54px; padding: 0; border-radius: 13px; border: 1px solid rgba(242,217,138,.35); background: linear-gradient(180deg, #2b5f4b, #143a2b); color: #fff; font: 700 1.5rem/1 var(--f-body, inherit); cursor: pointer; }
+.rc-keys button.is-abc { font-size: .95rem; }
+.rc-keys.is-abc { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.rc-keys.is-abc button { min-height: 46px; font-size: 1.2rem; }
+.rc-keys.is-abc button:is(.is-abc, .is-del) { grid-column: span 2; font-size: 1.05rem; }
+.rc-keys.is-abc button.is-del { grid-column: span 3; }
+.rc-keys.is-abc .is-go { grid-column: span 4; }
+.rc-keys .is-go { grid-column: span 3; background: var(--gold-grad); color: #1a1405; border-color: transparent; font-size: 1.15rem; }
+.rc-keys button:disabled { opacity: .45; cursor: default; }
+.rc-keys .is-go:disabled { background: rgba(5,12,9,.4); color: #b9c9bf; }
+
+.rc-icon { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 1.1rem; }
+.rc-icon img { border-radius: 17px; }
+.rc .tv-steps { font-size: 1.12rem; line-height: 1.35; }
+
+.rc-wait { align-items: center; gap: 18px; text-align: center; }
+
+/* at a table, between two games */
+.rc-lobby { gap: 14px; }
+.rc-table { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.rc-cover { flex: none; position: relative; width: 150px; height: 118px; border-radius: 16px; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 45%, #0b0a08), #0b0a08); box-shadow: inset 0 0 0 1px rgba(217,179,86,.4); }
+.rc-cover > * { zoom: .58; flex: none; }
+.rc-what { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; }
+.rc-what h1 { margin: 0; font: 700 1.5rem/1.1 var(--f-display); color: var(--gold-hi); }
+.rc-code { color: #b9c9bf; font-size: .92rem; }
+.rc-code b { color: var(--ink); letter-spacing: .12em; }
+.rc-seats { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+.rc-seats li { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.rc-seats .is-away { opacity: .45; }
+.rc-seats small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
+.rc-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.rc-acts .btn:not(.btn-big) { flex: 1; justify-content: center; min-height: 48px; font-size: 1.1rem; border-color: rgba(217,179,86,.55); }
+.rc-what .btn { border-color: rgba(217,179,86,.55); }
+.modal.pad-menu a.btn { text-decoration: none; justify-content: center; }
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .rc.rc-who > form:first-child, .rc.rc-number > form:first-child { flex-direction: row; align-items: center; gap: 18px; }
+  .rc-name, .rc-side { flex: 1; min-width: 0; }
+  .rc-face { gap: 10px; }
+  .rc-face button { width: 46px; }
+  .rem-set { width: 168px; margin-bottom: 12px; }
+  .rem-code { font-size: 2rem; }
+  .rem-set small { font-size: .8rem; }
+  .rc-face img { width: 118px; height: 118px; }
+  .rc-face button { width: 38px; }
+  .rc-face { gap: 7px; }
+  .rc-number .muted { font-size: .85rem; }
+}
 
 /* above the console's menu */
 .rem-over { z-index: 80; }

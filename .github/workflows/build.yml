@@ -91,6 +91,8 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvsize timeout 90 node scripts/check-tvsize.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SHOTS=screens/remote timeout 150 node scripts/check-remote.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en PHONE=1024x768 SHOTS=screens/remote-tablet timeout 150 node scripts/check-remote.mjs
+          APP_URL=http://127.0.0.1:4173/ SHOTS=screens/desk timeout 120 node scripts/check-desk.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr SIDE=1 SIZE=780x277 GAMES=finalo,cascade SHOTS=screens/pad-side timeout 240 node scripts/check-pad.mjs
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/invite timeout 120 node scripts/check-invite.mjs
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvround timeout 200 node scripts/check-tvround.mjs
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/tvsolo timeout 180 node scripts/check-tvsolo.mjs

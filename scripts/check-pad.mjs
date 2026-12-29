@@ -162,7 +162,10 @@ async function run(game) {
         if (await p.locator(id('end')).isVisible()) break;
         if (!(await p.locator('.pad.is-live').isVisible())) { await p.waitForTimeout(250); continue; }
         // the first steps are read and left with OK
-        if (!(await p.locator('.is-lcd .modal-back').count())) await press(ways[i % ways.length]);
+        // OK on a card jumps to where it can go: every other time OK is pressed again there, as a player does. Moving away each time
+        // can walk in a circle for ever: take the card, move off, take it, put it back
+        const jumped = i % 2 && (await p.locator('.is-lcd [data-point~=at][data-pad-start]').count());
+        if (!jumped && !(await p.locator('.is-lcd .modal-back').count())) await press(ways[i % ways.length]);
         const k = await at();
         if (k && k !== last && last) moved++;
         last = k;

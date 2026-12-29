@@ -8,6 +8,9 @@ import { useI18n } from './i18n';
 import { keepFresh } from './fresh';
 import { Home } from './screens/Home';
 import { RemoteHome } from './remote/RemoteHome';
+import { RemoteLobby } from './remote/RemoteLobby';
+import { Console } from './remote/Console';
+import { usePadOn } from './pad/point';
 import { REMOTE } from '../shared/site';
 import { callBox } from '../net/tvbox';
 import { markSent } from './tv/TvButton';
@@ -322,11 +325,20 @@ export function App() {
     return () => clearTimeout(id);
   }, [cutOff]);
 
+  const padOn = usePadOn();
   let screen;
   if (!link) {
     screen = REMOTE ? <RemoteHome onJoin={join} onTv={onTv} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} /> : <Home onCreate={create} onTogether={together} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
   } else if (!snap) {
-    screen = (
+    screen = REMOTE ? (
+      <Console page="wait" title={t('remote.name')} head={t(status === 'reconnecting' ? 'status.reconnecting' : 'status.connecting')}>
+        <div className="spinner" />
+        {slow && <p className="connecting-hint">{t('status.slow')}</p>}
+        <button className="btn btn-ghost" onClick={leave} data-testid="back">
+          {t('room.leave')}
+        </button>
+      </Console>
+    ) : (
       <div className="connecting">
         <div className="spinner" />
         <p>{t(status === 'reconnecting' ? 'status.reconnecting' : 'status.connecting')}</p>
@@ -337,7 +349,8 @@ export function App() {
       </div>
     );
   } else if (snap.status === 'lobby') {
-    screen = <Lobby snap={snap} link={link} onLeave={requestLeave} shelf={shelf} setShelf={setShelf} />;
+    const Table = REMOTE && padOn ? RemoteLobby : Lobby;
+    screen = <Table snap={snap} link={link} onLeave={requestLeave} shelf={shelf} setShelf={setShelf} />;
   } else {
     screen = <GameScreen snap={snap} link={link} live={live} onLeave={requestLeave} onAnother={another} />;
   }
@@ -348,7 +361,7 @@ export function App() {
       {screen}
       {link && snap && !soloGame && (
         <>
-          <Chat snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} voice={voice} voiceErr={voiceErr} setVoiceErr={setVoiceErr} />
+          <Chat shelf={shelf} snap={snap} send={(m) => link.send(m)} open={chatOpen} setOpen={setChatOpen} voice={voice} voiceErr={voiceErr} setVoiceErr={setVoiceErr} />
           {voice && !chatOpen && <SpeakingNow live={voice.live} snap={snap} />}
           <FloatingReactions items={floats} name={(id) => snap.players.find((p) => p.id === id)?.name ?? ''} />
         </>

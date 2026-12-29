@@ -69,11 +69,19 @@ function toward(all: HTMLElement[], from: HTMLElement, d: Dir) {
     const group = all.filter((b) => b.parentElement === from.parentElement);
     best = group[group.indexOf(from) + sign];
   }
+  // still nothing: what stands beside, a little higher or lower (the console lying down: the table on the left, the hand on the right)
+  if (!best && flat && !free)
+    for (const b of all) {
+      const c = mid(b), on = sign * (c.x - a.x), off = Math.abs(c.y - a.y);
+      if (b === from || on < a.w * 0.6 || off > Math.max(a.h, c.h) * 1.2) continue;
+      if (on + off * 2 < least) (least = on + off * 2), (best = b);
+    }
   return best;
 }
 
 /** `tall`: a larger screen. `glow`: a game with cards of one player, for all to see: walked by what the eye sees, and the TV shows it. `open`: nothing secret in the hand, the TV shows what is pointed at. `menu`: what stands behind the Menu button. */
-export function Pad({ root, send, active, beat, waiting, open, glow, tall, title, menu, chat }: { root: RefObject<HTMLElement | null>; send(m: ClientMsg): void; active: boolean; beat: number; waiting: string; open: boolean; glow?: boolean; tall?: boolean; title: string; menu?: ReactNode; chat?: boolean }) {
+/** `head`: other words than "your turn" at the top of the screen. `fixed`: there is no page without the console to go to. */
+export function Pad({ root, send, active, beat, waiting, open, glow, tall, title, menu, chat, head, fixed }: { head?: string; fixed?: boolean; root: RefObject<HTMLElement | null>; send(m: ClientMsg): void; active: boolean; beat: number; waiting: string; open: boolean; glow?: boolean; tall?: boolean; title: string; menu?: ReactNode; chat?: boolean }) {
   const { t } = useI18n();
   const glass = useRef<HTMLDivElement>(null);
   const [menuOn, setMenuOn] = useState(false);
@@ -411,7 +419,7 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
         <div className="pad-screen">
           <div className="pad-head" role="status">
             <i className="pad-lamp" />
-            <b>{active ? t('pad.turn') : waiting ? t('pad.wait', { name: waiting }) : t('pad.look')}</b>
+            <b>{head ?? (active ? t('pad.turn') : waiting ? t('pad.wait', { name: waiting }) : t('pad.look'))}</b>
             <span>{title}</span>
           </div>
           <div className="pad-glass" ref={glass} />
@@ -456,9 +464,11 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
             <button className="btn btn-gold" onClick={() => setMenuOn(false)} data-testid="pad-menu-close">
               {t('pad.close')}
             </button>
-            <button className="btn btn-ghost" onClick={() => setPadOn(false)} data-testid="pad-off">
-              {t('pad.off')}
-            </button>
+            {!fixed && (
+              <button className="btn btn-ghost" onClick={() => setPadOn(false)} data-testid="pad-off">
+                {t('pad.off')}
+              </button>
+            )}
             {menu}
           </div>
         </div>
