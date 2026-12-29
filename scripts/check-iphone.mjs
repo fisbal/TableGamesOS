@@ -160,7 +160,10 @@ try {
       places.add(await pointed(host));
       await stick(host, ['right', 'down', 'right', 'up'][turns % 4]);
       if (turns++ % 3 === 2) await host.locator(id('pad-ok')).tap();
-    } else await play(guest, 1);
+    } else if (await play(guest, 1)) {
+      // a die is taken: the green button keeps it and goes on
+      if (await guest.locator(id('pad-second')).isEnabled()) await guest.locator(id('pad-second')).tap();
+    }
     await host.waitForTimeout(300);
   }
   places.delete(null);
