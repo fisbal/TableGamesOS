@@ -58,11 +58,12 @@ async function tap(q) {
   await wait(1500);
   console.log('tap', q, Math.round(x), Math.round(y + top), await page('JSON.stringify(window.__hit)'));
 }
-async function fits(what, judge) {
+/** alone: no keyboard over the page, so the frame is as high as what is seen */
+async function fits(what, judge, alone = false) {
   const m = await measures();
   console.log(what, JSON.stringify(m));
   photo(what.replace(/\W+/g, '-'));
-  const good = m.frame && Math.abs(m.frame[0] - m.seen[0]) <= 3 && Math.abs(m.frame[2] - m.seen[2]) <= 3 && Math.abs(m.frame[1] - m.seen[1]) <= 3 && m.frame[3] >= m.seen[3] - 3;
+  const good = m.frame && Math.abs(m.frame[0] - m.seen[0]) <= 3 && Math.abs(m.frame[2] - m.seen[2]) <= 3 && Math.abs(m.frame[1] - m.seen[1]) <= 3 && m.frame[3] >= m.seen[3] - 3 && (!alone || m.frame[3] <= m.seen[3] + 3);
   if (judge) ok(good, what + ': the whole width on the screen');
 }
 const W = Number(adb('shell', 'wm', 'size').match(/(\d+)x\d+/)[1]);
@@ -93,8 +94,9 @@ try {
   await until('Chrome', () => has('body'), 90);
   await wait(4000);
   // "Desktop site" for every site, in Chrome's own settings
-  adb('shell', 'am', 'force-stop', PKG);
   const pref = `/data/data/${PKG}/app_chrome/Default/Preferences`;
+  await until('settings', () => adb('shell', `ls ${pref} 2>/dev/null || true`).trim() !== '', 90); // written some seconds after the first page
+  adb('shell', 'am', 'force-stop', PKG);
   const set = JSON.parse(adb('shell', 'cat', pref));
   ((set.profile ??= {}).default_content_setting_values ??= {}).request_desktop_site = 1;
   fs.writeFileSync('/tmp/prefs', JSON.stringify(set));
@@ -113,7 +115,7 @@ try {
     const H = Number(adb('shell', 'wm', 'size').match(/x(\d+)/)[1]);
     top = Number(process.env.TOP) || Math.round(await page(`(() => { const v = visualViewport; return ${H} - v.height * ${W} / v.width; })()`)) - Number(adb('shell', 'dumpsys', 'window').match(/navigationBars[^\n]*frame=\[0,(\d+)\]\[\d+,(\d+)\]/)?.slice(1).reduce((a, b) => b - a) || 0);
     console.log('bars', top);
-    await fits(name + ' first', judge);
+    await fits(name + ' first', judge, true);
     await tap('[data-testid=name]');
     await wait(1500);
     await fits(name + ' keyboard', false);
@@ -133,12 +135,14 @@ try {
     adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '1');
     await wait(3000);
-    await fits(name + ' sideways', judge);
+    await fits(name + ' sideways', judge, true);
     await wait(1500);
     photo(name + '-sideways-later');
+    await wait(3000);
+    photo(name + '-sideways-4500-later');
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
     await wait(3000);
-    await fits(name + ' upright again', judge);
+    await fits(name + ' upright again', judge, true);
     await wait(1500);
     photo(name + '-upright-1500-later');
     await wait(3000);
@@ -146,7 +150,7 @@ try {
     await open(site);
     await until('home', () => has('[data-testid=open-table]'));
     await wait(2000);
-    await fits(name + ' whole game', judge);
+    await fits(name + ' whole game', judge, true);
   }
 } catch (e) {
   errors.push(String(e.stack));

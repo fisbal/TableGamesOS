@@ -47,7 +47,9 @@ export function asPhone(): boolean {
     const w = Math.min(width(), wide), k = vw / w;
     // the keyboard only covers the page, as on any phone: it must not squeeze it
     let h = vh / k;
-    if (was !== w) (was = w), (full = 0);
+    // while the phone turns, its new width can come before its new height: forget a height that the phone does not have
+    const tall = (lying() ? Math.min : Math.max)(screen.width, screen.height);
+    if (was !== w || full > tall * 1.1) (was = w), (full = 0);
     if (h > full || h > full * 0.8) full = h;
     else h = full;
     f.style.width = w + 'px';
