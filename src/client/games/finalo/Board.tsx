@@ -43,10 +43,10 @@ function useRoom() {
 /** The way play goes round. Everything lies on one ellipse, written once: the line, the eight dashes that light up one after the other, and
  *  the two arrows (in per cent of the same box, so that they cannot leave the line whatever its size). Only `opacity` moves: a dash that runs
  *  along the line would have the whole table painted again sixty times a second, too much for a TV stick. */
-const OVAL = { cx: 50, cy: 50, rx: 48.5, ry: 47.2 };
+const OVAL = { cx: 50, cy: 50, rx: 49.4, ry: 48.6 };
 const onOval = (deg: number) => [OVAL.cx + OVAL.rx * Math.cos((deg * Math.PI) / 180), OVAL.cy + OVAL.ry * Math.sin((deg * Math.PI) / 180)] as const;
 const DASHES = Array.from({ length: 8 }, (_, i) => {
-  const at = i * 45 + 22.5, [x1, y1] = onOval(at - 12), [x2, y2] = onOval(at + 12);
+  const at = i * 45 + 22.5, [x1, y1] = onOval(at - 14), [x2, y2] = onOval(at + 14);
   return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${OVAL.rx} ${OVAL.ry} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
 });
 function Ring({ back }: { back: boolean }) {
@@ -59,7 +59,11 @@ function Ring({ back }: { back: boolean }) {
         ))}
       </svg>
       {[-90, 90].map((deg) => (
-        <i key={deg} style={{ left: onOval(deg)[0] + '%', top: onOval(deg)[1] + '%', ['--turn' as any]: deg < 0 ? '0deg' : '180deg' }} />
+        <i key={deg} style={{ left: onOval(deg)[0] + '%', top: onOval(deg)[1] + '%', ['--turn' as any]: deg < 0 ? '0deg' : '180deg' }}>
+          <svg viewBox="0 0 24 24">
+            <path d="M5 4.5 20.5 12 5 19.5 8.5 12Z" />
+          </svg>
+        </i>
       ))}
     </span>
   );
