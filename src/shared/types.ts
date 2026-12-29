@@ -135,10 +135,22 @@ export interface RoomSnapshot {
   former?: PublicPlayer[];
   /** Between two games: who would like which one (player id -> game id). Missing when the host runs an older version. */
   wishes?: Record<string, string>;
+  /** how many TVs show this table */
+  screens?: number;
   /** Countdown of a game played against the clock: ms left when sent, out of how many. */
   clock?: { left: number; of: number } | null;
   /** True when the host's version can carry voice. */
   voice?: boolean;
+}
+
+/** What a player points at with the phone as a gamepad, for the TV to show. */
+export interface PadView {
+  /** what can be pressed; `k` finds the same thing on the TV's table, `text` is written at the bottom when it is not there */
+  items: { k: string; text: string; on?: boolean }[];
+  /** the item pointed at; -1 = a square of the board */
+  at: number;
+  /** chess and checkers: the square pointed at, and what the player has started */
+  board?: { at: number; sel: number | null; targets: number[]; captures: number[] };
 }
 
 /** What one player sees of a vote. Ballots stay secret: only the counts are shared. */
@@ -187,6 +199,8 @@ export type ClientMsg =
   | { t: 'setGame'; gameId: string; options?: Record<string, string | number> }
   /** between two games: the one this player would like (null = never mind) */
   | { t: 'wish'; gameId: string | null }
+  /** gamepad: shown on the TVs, nowhere else */
+  | { t: 'pad'; pad: PadView | null }
   | { t: 'rematch' }
   | { t: 'kick'; playerId: string }
   /** ask the table to vote on removing a player (counts as a yes) */
@@ -215,6 +229,8 @@ export type HostMsg =
   | { t: 'rtc'; from: string; data: RtcSignal }
   | { t: 'clipData'; id: string; i: number; n: number; data: string }
   | { t: 'clipGone'; id: string }
+  /** TVs only: what a player points at */
+  | { t: 'pad'; from: string; pad: PadView | null }
   | { t: 'closed'; reason: string };
 
 export const MAX_PLAYERS = 10;

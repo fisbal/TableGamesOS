@@ -1,10 +1,13 @@
 /** The shelf: every family game side by side, on the phones and on the TV. The host chooses, the others say what they would like. */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ClientMsg, RoomSnapshot } from '../../shared/types';
 import { CLIENT_GAMES, clientGame } from '../games/registry';
 import { useI18n } from '../i18n';
 import { sfx } from '../sound/sound';
 import { Avatar } from './Avatar';
+import { GAMES } from '../../games/registry';
+import { Pad, PadButton } from '../pad/Pad';
+import { usePadOn } from '../pad/point';
 import { myOptions } from './mine';
 import './shelf.css';
 
@@ -23,7 +26,7 @@ export function ShelfGrid({ snap, onPick }: { snap: RoomSnapshot; onPick?(gameId
   const people = snap.players.filter((p) => !p.bot).length;
   const host = !!snap.players.find((p) => p.id === snap.you)?.isHost;
   return (
-    <ul className="shelf">
+    <ul className="shelf" data-pad-cols="4">
       {FAMILY.map((g) => {
         const fans = snap.players.filter((p) => snap.wishes?.[p.id] === g.id);
         const full = people > g.maxPlayers;
@@ -55,7 +58,7 @@ export function ShelfGrid({ snap, onPick }: { snap: RoomSnapshot; onPick?(gameId
                 {inside}
               </button>
             ) : (
-              <div className={cls}>{inside}</div>
+              <div className={cls} data-pick={`pick-${g.id}`}>{inside}</div>
             )}
           </li>
         );
@@ -74,6 +77,11 @@ export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: Cli
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [onClose]);
+  const body = useRef<HTMLDivElement>(null);
+  const pad = usePadOn() && !!snap.screens;
+  const n = snap.players.length;
+  // with a gamepad the eyes are on the TV: the game starts at once
+  const take = () => (pad && isHost && n >= GAMES[snap.gameId]!.minPlayers ? send({ t: 'start' }) : onClose());
   const pick = (gameId: string) => {
     sfx('pick');
     if (!isHost) send({ t: 'wish', gameId: snap.wishes?.[snap.you] === gameId ? null : gameId });
@@ -83,13 +91,17 @@ export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: Cli
     <div className="modal-back shelf-back" onClick={onClose}>
       <div className="modal shelf-modal" role="dialog" aria-modal aria-label={t('shelf.title')} onClick={(e) => e.stopPropagation()} data-testid="shelf">
         <h2 className="modal-title">{t('shelf.title')}</h2>
+        {!!snap.screens && !pad && <PadButton />}
+        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" />}
+        <div className="shelf-body" ref={body}>
         <p className="muted shelf-sub">{isHost ? t('shelf.host') : t('shelf.guest', { name: host?.name ?? '' })}</p>
         <div className="shelf-scroll">
           <ShelfGrid snap={snap} onPick={pick} />
         </div>
-        <button className="btn btn-gold btn-big shelf-ok" onClick={onClose} data-testid="shelf-ok">
+        <button className="btn btn-gold btn-big shelf-ok" onClick={take} data-testid="shelf-ok">
           {isHost ? t('shelf.take', { game: t(`${snap.gameId}.name`) }) : t('shelf.done')}
         </button>
+        </div>
       </div>
     </div>
   );

@@ -27,6 +27,8 @@ export interface MoveAnim {
 
 export interface Highlights {
   selected?: number | null;
+  /** the square a gamepad points at */
+  cursor?: number | null;
   targets?: number[];
   captures?: number[];
   last?: number[];
@@ -573,6 +575,10 @@ export class Board3D {
     }
     if (h.check != null) add(h.check, new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0xff3b30, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 1.25, 0.006);
     for (const sq of h.targets ?? []) add(sq, new THREE.MeshBasicMaterial({ map: this.dotTex, color: 0xf6dc86, transparent: true, depthWrite: false }), 1, 0.008);
+    if (h.cursor != null) {
+      add(h.cursor, tint(0x12a8e8, 0.62), 1, 0.007);
+      add(h.cursor, new THREE.MeshBasicMaterial({ map: this.ringTex, color: 0x7fe6ff, transparent: true, depthWrite: false }), 1.25, 0.01);
+    }
     for (const sq of h.captures ?? []) add(sq, new THREE.MeshBasicMaterial({ map: this.ringTex, color: 0xf6dc86, transparent: true, depthWrite: false }), 1, 0.008);
     // selected piece rises a little
     for (const [sq, m] of this.pieces) {

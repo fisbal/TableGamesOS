@@ -1,3 +1,4 @@
+import { usePoint } from '../../pad/point';
 import { sfx } from '../../sound/sound';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardProps } from '../registry';
@@ -152,15 +153,20 @@ export default function RaceView({ snap, send, playerName: fullName, playerColor
   /* ---------- playing ---------- */
   const act = (a: CAction) => send({ t: 'action', action: a });
   const choosing = mine && !busy && v.phase === 'move';
+  // on the TV: the horse that a gamepad points at
+  const point = usePoint();
+  const aim = point && /^ch-move-(\d+)$/.exec(point.items[point.at]?.k ?? '');
+  const aimed = aim ? Number(aim[1]) : null;
   const called = mine && !busy && v.phase !== 'move';
   useEffect(() => void (called && sfx('turn')), [called]);
   useEffect(() => board?.setTurn(over || busy ? null : (v.players.find((p) => p.id === v.turnId)?.arm ?? null)), [board, over, busy, v.turnId, v.players]);
   useEffect(() => {
     if (!board) return;
-    board.setMoves(you, choosing ? v.moves : []);
+    if (aimed !== null) board.setMoves(v.turnId, busy ? [] : v.moves.filter((m) => m.horse === aimed));
+    else board.setMoves(you, choosing ? v.moves : []);
     board.onPick = (horse) => choosing && act({ t: 'move', horse });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board, choosing, v.seq]);
+  }, [board, choosing, v.seq, aimed, busy]);
   const label = (m: Move) => {
     const foot = v.lap - 1;
     const cell = me ? cellOf(v, me.arm, m.to) : -1;

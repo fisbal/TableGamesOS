@@ -1,0 +1,61 @@
+/* ---------- the phone as a gamepad ---------- */
+.pad-on { display: flex; width: calc(100% - 24px); max-width: 420px; margin: 10px auto 0; gap: 10px; align-items: center; justify-content: center; border: 1px solid var(--gold); color: var(--gold-hi); background: rgba(11,10,8,.6); }
+.modal .pad-on { align-self: center; margin: 0 auto; }
+.game:has(> .pad) { position: relative; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+/* the board is there and works, but nobody sees it: the TV shows it */
+.is-padded { position: absolute !important; inset: 0; width: 100%; height: 100%; overflow: hidden !important; visibility: hidden !important; pointer-events: none; }
+.is-padded * { visibility: hidden !important; }
+.pad { flex: 1; min-height: 0; box-sizing: border-box; padding: 14px 18px max(18px, env(safe-area-inset-bottom)); display: grid; gap: 14px; grid-template: auto minmax(0, 1fr) minmax(0, 1fr) auto / 1fr; justify-items: center; align-items: center;
+  background: radial-gradient(ellipse at 50% 30%, #2a2419, #0b0a08 75%); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.pad-screen { width: 100%; max-width: 460px; box-sizing: border-box; min-height: 74px; padding: 10px 16px; border-radius: 16px; display: flex; flex-direction: column; justify-content: center; gap: 4px; text-align: center; background: #0d2a21; border: 1px solid var(--line); box-shadow: inset 0 2px 14px rgba(0,0,0,.6); }
+.pad-screen b { font: 700 1.05rem/1.2 var(--f-display); color: var(--gold-hi); }
+.pad-screen span { min-height: 1.3em; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pad:not(.is-live) :is(.pad-cross, .pad-acts) { opacity: .4; }
+.pad button { touch-action: none; }
+.pad-cross { --a: min(84px, 21vw, 10.6dvh); position: relative; width: calc(var(--a) * 3); height: calc(var(--a) * 3); filter: drop-shadow(0 12px 16px rgba(0,0,0,.6)); }
+.pad-cross::before { content: ''; position: absolute; left: var(--a); top: var(--a); width: var(--a); height: var(--a); background: radial-gradient(circle, #15120d 24%, #2f2a20 26%); }
+.pad-arrow { position: absolute; width: var(--a); height: var(--a); border: 0; padding: 0; display: grid; place-items: center; color: var(--gold-hi); background: linear-gradient(180deg, #3a3427, #26211a); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 -4px 0 rgba(0,0,0,.35); cursor: pointer; }
+.pad-arrow.is-up { left: var(--a); top: 0; border-radius: 18px 18px 0 0; }
+.pad-arrow.is-down { left: var(--a); bottom: 0; border-radius: 0 0 18px 18px; }
+.pad-arrow.is-left { left: 0; top: var(--a); border-radius: 18px 0 0 18px; }
+.pad-arrow.is-right { right: 0; top: var(--a); border-radius: 0 18px 18px 0; }
+.pad-arrow.is-down svg { transform: rotate(180deg); }
+.pad-arrow.is-left svg { transform: rotate(-90deg); }
+.pad-arrow.is-right svg { transform: rotate(90deg); }
+/* `is-down` is also the name of a pressed key: the arrow down keeps its place, only the light changes */
+.pad-arrow:active { background: linear-gradient(180deg, #6b5a26, #4a3d18); }
+.pad-acts { width: 100%; max-width: 420px; display: flex; align-items: center; justify-content: space-evenly; gap: 16px; }
+.pad-ok, .pad-second { border: 0; border-radius: 50%; cursor: pointer; font: 700 1.5rem/1 var(--f-display); transition: transform .06s; }
+.pad-ok { --d: min(132px, 34vw, 19dvh); width: var(--d); height: var(--d); color: #1a1405; background: radial-gradient(circle at 35% 25%, #fff3c4, #e6c46a 45%, #a9791a); box-shadow: 0 8px 0 #6d4d0e, 0 18px 26px rgba(0,0,0,.55); }
+.pad-second { --d: min(112px, 30vw, 16dvh); width: var(--d); height: var(--d); padding: 8px; overflow: hidden; color: #f3fff9; font: 700 .85rem/1.15 var(--f-body, inherit); background: radial-gradient(circle at 35% 25%, #3fae86, #1c6349 50%, #0d3527); box-shadow: 0 8px 0 #06231a, 0 18px 26px rgba(0,0,0,.55); }
+.pad-second:disabled { opacity: .35; }
+:is(.pad-ok, .pad-second):active { transform: translateY(6px); box-shadow: 0 2px 0 #06231a, 0 6px 12px rgba(0,0,0,.55); }
+.pad-off { touch-action: manipulation; padding: 6px 14px; }
+/* held like a real gamepad: arrows under the left thumb, buttons under the right one */
+@media (orientation: landscape) and (max-height: 620px) {
+  .pad { grid-template: auto minmax(0, 1fr) auto / 1fr 1fr; padding: 8px max(26px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left)); gap: 6px 30px; }
+  .pad-screen { grid-column: 1 / -1; min-height: 0; padding: 5px 16px; flex-direction: row; gap: 14px; align-items: center; }
+  .pad-off { grid-column: 1 / -1; padding: 2px 14px; }
+  .pad-cross { --a: min(84px, 20dvh); justify-self: start; }
+  .pad-acts { justify-self: end; }
+  .pad-ok { --d: min(128px, 36dvh); }
+  .pad-second { --d: min(108px, 30dvh); }
+}
+/* the shelf of games with the gamepad */
+.shelf-body { display: contents; }
+.shelf-body.is-padded { display: block; }
+.shelf-modal:has(.pad) { position: relative; height: 92dvh; }
+.shelf-modal .pad { width: 100%; border-radius: 16px; padding-inline: 8px; }
+
+/* ---------- on the TV ---------- */
+.tv [data-point] { position: relative; }
+.tv [data-point~=on] { outline: 4px solid #3dff9a; outline-offset: 3px; border-radius: 16px; }
+.tv [data-point~=at] { outline: 5px solid #4fd8ff; outline-offset: 5px; border-radius: 16px; z-index: 3; animation: pad-at 1s ease-in-out infinite; }
+.tv [data-point~=at][data-point~=on] { outline-color: #a9ffd2; }
+@keyframes pad-at { 0%, 100% { box-shadow: 0 0 0 3px rgba(79,216,255,.25), 0 0 26px 8px rgba(79,216,255,.55); } 50% { box-shadow: 0 0 0 3px rgba(79,216,255,.1), 0 0 40px 14px rgba(79,216,255,.8); } }
+.tv-pad { flex: none; height: 70px; position: relative; z-index: 5; }
+.tv-pad-bar { position: absolute; left: 22px; right: 22px; bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.tv-pad-who { display: flex; align-items: center; gap: 9px; margin-right: 6px; font-size: 1.1rem; }
+.tv-pad-item { max-width: 20em; padding: 9px 18px; border-radius: 14px; border: 1px solid var(--line); background: #1b1710; color: var(--ink); font-weight: 650; font-size: 1.02rem; line-height: 1.2; text-align: center; }
+.tv-pad-item.is-at { background: var(--gold-grad); color: #1a1405; border-color: #fff3c4; box-shadow: 0 0 0 4px rgba(79,216,255,.75), 0 0 28px rgba(79,216,255,.55); }
+@media (prefers-reduced-motion: reduce) { .tv [data-point~=at] { animation: none; } }

@@ -146,6 +146,25 @@ describe('a TV that watches the table', () => {
   });
 });
 
+describe('a phone as a gamepad', () => {
+  it('what a player points at goes to the TVs and to nobody else', () => {
+    const { h, inbox } = setup();
+    const a = h.hello('Ana');
+    if (!a.ok) throw 0;
+    const pad = { items: [{ k: 'roll', text: 'Roll' }], at: 0 };
+    h.handle(a.playerId, { t: 'pad', pad });
+    const tv = h.watch();
+    expect(h.snapshotFor(a.playerId).screens).toBe(1);
+    h.handle(a.playerId, { t: 'pad', pad });
+    h.handle(a.playerId, { t: 'pad', pad: { items: [{ k: 'x', text: 'x'.repeat(9000) }], at: 0 } });
+    h.fromScreen(tv, { t: 'pad', pad: null });
+    expect(inbox[tv]!.filter((m) => m.t === 'pad')).toEqual([{ t: 'pad', from: a.playerId, pad }]);
+    expect(Object.entries(inbox).filter(([id, l]) => id !== tv && l.some((m) => m.t === 'pad'))).toEqual([]);
+    h.unwatch(tv);
+    expect(h.snapshotFor(a.playerId).screens).toBe(0);
+  });
+});
+
 describe('choosing the next game together', () => {
   const four = () => {
     const { h, inbox } = setup();

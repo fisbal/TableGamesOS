@@ -754,7 +754,7 @@ export function TrentoBoard({ snap, send, playerName: fullName, playerColor }: B
             {!mine && !over && me.out > 0 && !busy && <p className="tr-aim">{t(me.sit ? 'trento.watchSit' : heats && (v.heat ?? 1) < heats ? 'trento.watchHeat' : 'trento.watch')}</p>}
           </div>
           {bag.length > 0 && (
-            <button type="button" className={'tr-bag' + (bag.length > 5 ? ' is-full' : '')} onClick={() => explain(you)} title={t('trento.bagHelp')} data-testid="tr-bag">
+            <button type="button" className={'tr-bag' + (bag.length > 5 ? ' is-full' : '')} onClick={() => explain(you)} title={t('trento.bagHelp')} data-nopad data-testid="tr-bag">
               <span>{t('trento.bag')}</span>
               {bag.map((k) => gift(k, hands.get(you)![k]!))}
             </button>

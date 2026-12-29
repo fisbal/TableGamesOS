@@ -84,6 +84,7 @@ jobs:
           APP_URL=http://127.0.0.1:4173/ SHOTS=screens/line timeout 240 node --import tsx scripts/check-line.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=phone SHOTS=screens/shelf timeout 120 node scripts/check-shelf.mjs
           APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/shelf timeout 120 node scripts/check-shelf.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=fr GAMES=shelf,trento,greedy SHOTS=screens/pad timeout 240 node scripts/check-pad.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

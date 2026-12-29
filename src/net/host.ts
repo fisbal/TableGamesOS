@@ -210,11 +210,12 @@ export class RoomHost {
   watch(): string {
     const id = 'tv_' + ++this.screenSeq;
     this.screens.add(id);
+    this.broadcast(); // the phones offer to become gamepads
     return id;
   }
 
   unwatch(id: string) {
-    this.screens.delete(id);
+    if (this.screens.delete(id)) this.broadcast();
   }
 
   /** What a TV may ask for: nothing but a new picture of the table, or what it missed of a drawing. */
@@ -338,6 +339,11 @@ export class RoomHost {
         r.state = null;
         r.winners = null;
         return this.changed();
+      }
+      case 'pad': {
+        if (!this.screens.size || JSON.stringify(msg.pad ?? null).length > 6000) return;
+        for (const id of this.screens) this.send(id, { t: 'pad', from: playerId, pad: msg.pad ?? null });
+        return;
       }
       case 'wish': {
         if (r.status === 'playing' || this.game.solo) return;
@@ -717,6 +723,7 @@ export class RoomHost {
       stallMs: this.stallMs,
       clock: clock && { left: Math.max(0, clock.ms - clock.at), of: clock.ms },
       voice: !this.game.solo,
+      screens: this.screens.size,
       wishes: Object.fromEntries(Object.entries(r.wishes ?? {}).filter(([id]) => r.players.some((p) => p.id === id))),
       former: running ? (r.former ?? []).map(({ token, ...p }) => p) : [],
     };

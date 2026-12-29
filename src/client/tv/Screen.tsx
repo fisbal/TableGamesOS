@@ -14,6 +14,7 @@ import { Brand } from '../ui/Brand';
 import { FloatingReactions } from '../ui/Chat';
 import { EndStage, preloadPodium } from '../ui/Podium';
 import { placeEmoji, ranking } from '../ui/ranking';
+import { PadBar, setPoint } from '../pad/point';
 import { ShelfGrid } from '../ui/Shelf';
 import './tv.css';
 
@@ -34,6 +35,7 @@ function plugIn(table: string, on: { msg(m: HostMsg): void; closed(reason: strin
         onSnapshot: (snap) => on.msg({ t: 'snapshot', snap }),
         onReact: (from, emoji, id) => on.msg({ t: 'react', from, emoji, id }),
         onBrag: (from, id) => on.msg({ t: 'brag', from, id }),
+        onPad: (from, pad) => on.msg({ t: 'pad', from, pad }),
         onLive: (data) => on.msg({ t: 'live', data }),
         onError: () => {},
         onStatus: () => {},
@@ -74,6 +76,7 @@ export function TvScreen({ table }: { table: string }) {
       msg: (m) => {
         if (m.t === 'snapshot') setSnap((last.current = m.snap));
         else if (m.t === 'live') ears.current.forEach((f) => f(m.data));
+        else if (m.t === 'pad') setPoint(m.from, m.pad);
         else if (m.t === 'closed') setClosed(m.reason);
         else if (m.t === 'react') {
           setFloats((xs) => [...xs.slice(-11), { id: m.id, from: m.from, emoji: m.emoji }]);
@@ -171,6 +174,7 @@ export function TvScreen({ table }: { table: string }) {
         <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt'} ref={main}>
           {snap.status === 'lobby' ? <TvLobby snap={snap} host={host} /> : <cg.Board key={snap.gameId} snap={{ ...snap, players: everyone }} send={send} live={live} playerName={name} playerColor={color} />}
         </main>
+        {snap.status !== 'ended' && <PadBar quiet={snap.status === 'lobby'} root={main} name={(id) => bare(name(id))} color={color} />}
         {snap.status === 'ended' && (
           <EndStage live={saw} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: '', entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
             <div className="modal end" data-testid="tv-end">
@@ -237,7 +241,7 @@ function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
       </section>
       <section className="tv-shelf">
         <ShelfGrid snap={snap} />
-        <div className="tv-chosen" key={snap.gameId}>
+        <div className="tv-chosen" key={snap.gameId} data-pick="shelf-ok">
           <h2 data-testid="tv-game">{t(`${snap.gameId}.name`)}</h2>
           <p>{t(`${snap.gameId}.pitch`)}</p>
           <p className="tv-next">

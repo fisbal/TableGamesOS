@@ -6,7 +6,7 @@
  * so the whole platform is a static site that GitHub Pages can serve.
  */
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
-import type { ClientMsg, HostMsg, RoomSnapshot } from '../shared/types';
+import type { ClientMsg, HostMsg, PadView, RoomSnapshot } from '../shared/types';
 import { fit } from './fit';
 import { RoomHost, newRoomCode, type SavedRoom } from './host';
 
@@ -23,6 +23,8 @@ export interface LinkEvents {
   onBrag?(from: string, id: number): void;
   /** live games: a line being drawn */
   onLive?(data: unknown): void;
+  /** on a TV: what a player points at with the phone as a gamepad */
+  onPad?(from: string, pad: PadView | null): void;
   /** Voice: call set-up from another player, or the sound of a voice message. */
   onVoice?(msg: VoiceMsg): void;
 }
@@ -425,6 +427,9 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
           break;
         case 'brag':
           ev.onBrag?.(msg.from, msg.id);
+          break;
+        case 'pad':
+          ev.onPad?.(msg.from, msg.pad);
           break;
         case 'live':
           ev.onLive?.(msg.data);

@@ -1,0 +1,194 @@
+// Live check: the phone is a gamepad and the TV shows the table. Every game is played with the pad only, against a robot; what the pad points
+// at must be seen on the TV. GAMES=trento,greedy,chevaux,chess,checkers,shelf · SIDE=1 (phone on its side) · LANG_UI=fr|en
+// Same servers as check-play.mjs.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import { skipShow } from './skip-show.mjs';
+
+const URL = process.env.APP_URL || 'http://localhost:5173/';
+const OUT = process.env.SHOTS || 'screens/pad';
+const LANG = process.env.LANG_UI || 'fr';
+const [w, h] = process.env.SIZE ? process.env.SIZE.split('x').map(Number) : process.env.SIDE ? [844, 390] : [390, 844];
+fs.mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }));
+const errors = [];
+const id = (x) => `[data-testid=${x}]`;
+
+async function run(game) {
+  const ok = (c, m) => (c ? console.log('ok', game, m) : (errors.push(`${game}: ${m}`), console.error('FAIL', game, m)));
+  const phone = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, locale: LANG + '-CA' });
+  const room = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: LANG + '-CA' });
+  for (const c of [phone, room]) {
+    await skipShow(c);
+    await c.addInitScript((l) => {
+      localStorage.setItem('tgos.lang', l);
+      localStorage.setItem('tgos.botms', '1500'); // quick robots: this is about the pad
+      for (const k of ['trento.coach', 'trento.coach.gifts', 'trento.coach.gold', 'chevaux.coach']) localStorage.setItem('tgos.' + k, '1');
+    }, LANG);
+  }
+  const p = await phone.newPage(), tv = await room.newPage();
+  let me = p;
+  for (const [q, who] of [[p, 'phone'], [tv, 'tv']]) q.on('pageerror', (e) => errors.push(`${game} ${who}: ${e.message}`));
+  p.setDefaultTimeout(12000);
+  const see = tv.frameLocator('iframe');
+  const shot = async (name) => {
+    await p.screenshot({ path: `${OUT}/${game}-${name}-phone.png` });
+    await tv.screenshot({ path: `${OUT}/${game}-${name}-tv.png` });
+  };
+  const press = async (k, n = 1, p = me) => {
+    for (let i = 0; i < n; i++) {
+      await p.locator(id('pad-' + k)).tap();
+      await p.waitForTimeout(90);
+    }
+  };
+  await p.goto(URL);
+  await p.fill(id('name'), 'Martin');
+  await p.click(id(game === 'shelf' ? 'open-table' : 'create-' + game));
+  const code = (await p.locator(id('room-code')).innerText()).replace(/\W/g, '');
+  await tv.goto(`${URL}?tv=${code}`);
+  await see.locator(id('tv-lobby')).waitFor();
+
+  if (game === 'shelf') {
+    await p.click(id('pad-on'));
+    await see.locator('[data-point~=at][data-pick=pick-surpass]').waitFor();
+    await press('right', 3);
+    await see.locator('[data-point~=at][data-pick=pick-trento]').waitFor();
+    await press('down');
+    await see.locator('[data-point~=at][data-pick=pick-greedy]').waitFor();
+    await shot('1');
+    await press('ok');
+    await see.locator('.shelf-game.is-on[data-pick=pick-greedy]').waitFor();
+    await press('second'); // "Play Greedy"
+    await p.locator(id('shelf')).waitFor({ state: 'detached' });
+    await p.click(id('start')).catch(() => {});
+    ok(true, 'a game is chosen on the TV with the arrows');
+  } else {
+    // chess: two phones, two gamepads. The others: against robots.
+    let g2 = null;
+    if (game === 'chess') {
+      const second = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: LANG + '-CA' });
+      await skipShow(second);
+      g2 = await second.newPage();
+      g2.on('pageerror', (e) => errors.push(`${game} guest: ${e.message}`));
+      await g2.goto(URL);
+      await g2.fill(id('name'), 'Lucie');
+      await g2.fill(id('code'), code);
+      await g2.click(id('join'));
+      await p.locator('.seat', { hasText: 'Lucie' }).waitFor();
+    } else for (let i = 1; i < (game === 'checkers' ? 2 : 3); i++) await p.click(id('add-bot'));
+    await p.click(id('start'));
+    await p.click(id('pad-on'));
+    if (g2) {
+      await g2.click(id('pad-on'));
+      // the one who has the white pieces starts
+      await p.waitForFunction(() => document.querySelector('[data-testid=board3d]')?.pad);
+      if (await p.evaluate(() => document.querySelector('[data-testid=board3d]').pad.start !== 12)) me = g2;
+    }
+    const fits = await p.evaluate(() => {
+      const bad = [];
+      for (const e of document.querySelectorAll('.pad-arrow, .pad-ok, .pad-second, .pad-off, .pad-screen')) {
+        const b = e.getBoundingClientRect();
+        if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight + 1) bad.push(e.className);
+      }
+      if (document.documentElement.scrollHeight > innerHeight + 2) bad.push('the page scrolls');
+      return bad;
+    });
+    ok(!fits.length, 'the whole pad is in sight ' + fits);
+    const state = () => p.evaluate(() => document.querySelector('.felt').textContent);
+    if (game === 'chess' || game === 'checkers') {
+      await me.locator('.pad.is-live').waitFor({ timeout: 30000 });
+      await p.waitForTimeout(800);
+      const pad = () => me.evaluate(() => {
+        const b = document.querySelector('[data-testid=board3d]').pad;
+        return b.state();
+      });
+      if (game === 'chess') {
+        await press('ok'); // e2
+        ok((await pad()).targets.length === 2, 'the pawn is taken');
+        await press('up', 2);
+        await tv.waitForTimeout(500);
+        await shot('1');
+        await press('second'); // undo
+        ok((await pad()).sel === null, 'and put back');
+        await press('down', 2);
+        await press('ok');
+        await press('up', 2);
+        await press('ok');
+        await p.waitForFunction(() => /e4/.test(document.querySelector('[data-testid=moves]')?.textContent ?? ''));
+        await see.locator(id('moves')).getByText('e4').waitFor();
+        ok(true, 'e2 to e4 with the arrows, seen on the TV');
+        const other = me === p ? g2 : p;
+        await other.locator('.pad.is-live').waitFor({ timeout: 30000 });
+        await other.waitForTimeout(900);
+        await press('ok', 1, other);
+        await press('down', 2, other);
+        await press('ok', 1, other);
+        await see.locator(id('moves')).getByText('e5').waitFor();
+        ok(true, 'the other phone answers e7 to e5');
+        await me.locator('.pad.is-live').waitFor();
+        await press('down', 4); // off the board, to the buttons under it
+        ok((await me.locator(id('pad-text')).innerText()).length > 3, 'the buttons under the board can be reached');
+        await g2.context().close();
+      } else {
+        const legal = await p.evaluate(() => document.querySelector('[data-testid=board3d]').legal.map((m) => m.path));
+        const n = Math.round(Math.sqrt(await p.evaluate(() => document.querySelector('[data-testid=board3d]').pad.n ** 2)));
+        const at = await p.evaluate(() => document.querySelector('[data-testid=board3d]').pad.start);
+        ok((Math.floor(at / n) + (at % n)) % 2 === 0, 'starts on a dark square');
+        const walk = async (from, to) => {
+          let sq = from;
+          for (let i = 0; i < 40 && sq !== to; i++) {
+            const r = Math.floor(sq / n), c = sq % n, tr = Math.floor(to / n), tc = to % n;
+            if (r !== tr) { const d = Math.sign(tr - r); await press(d > 0 ? 'up' : 'down'); sq = (r + d) * n + c + (r % 2 ? -1 : 1); }
+            else { const d = Math.sign(tc - c); await press(d > 0 ? 'right' : 'left'); sq = r * n + c + 2 * d; }
+          }
+        };
+        const m = legal[Math.floor(legal.length / 2)];
+        await walk(at, m[0]);
+        await press('ok');
+        ok((await pad()).sel === m[0], 'the piece is taken');
+        await walk(m[0], m[1]);
+        await tv.waitForTimeout(500);
+        await shot('1');
+        await press('ok');
+        await see.locator(id('moves')).waitFor();
+        ok(true, 'moved with the arrows, seen on the TV');
+      }
+    } else {
+      // twenty presses or so: the thing pointed at, or the next one, then the large button
+      let dice = 0, bars = 0, live = 0, moved = false;
+      const start = await state();
+      for (let i = 0, end = Date.now() + 45000; live < 9 && Date.now() < end; i++) {
+        if (await p.locator(id('end')).isVisible()) break;
+        if (!(await p.locator('.pad.is-live').isVisible())) { await p.waitForTimeout(250); continue; }
+        live++;
+        moved ||= (await state()) !== start;
+        await tv.waitForTimeout(250);
+        if (await see.locator('.tv-main [data-point~=at]').count()) dice++;
+        if (await see.locator('.tv-pad-item.is-at').count()) bars++;
+        if (live === 1) await shot('1');
+        await press('ok');
+        if (await p.locator('.pad.is-live').isVisible()) {
+          await press('right');
+          await press('ok');
+          await tv.waitForTimeout(250);
+          if (dice && !fs.existsSync(`${OUT}/${game}-2-tv.png`)) await shot('2');
+          await press('second').catch(() => {});
+        }
+      }
+      if (!live) console.log(await p.evaluate(() => document.querySelector('.pad')?.className + ' | ' + document.querySelector('.felt').className + ' | ' + document.querySelector('.felt').textContent.slice(0, 300)), await p.locator('.modal-back').count());
+      ok(live >= 4 && moved, `played ${live} steps with the pad`);
+      ok(bars > 0, 'the buttons are written on the TV');
+      if (game !== 'chevaux') ok(dice > 0, 'the dice pointed at glow on the TV');
+      await shot('3');
+    }
+    await p.click(id('pad-off'));
+    await p.locator(id('pad')).waitFor({ state: 'detached' });
+    ok(await p.locator('.felt').isVisible(), 'the table comes back to the phone');
+  }
+  await phone.close();
+  await room.close();
+}
+for (const g of (process.env.GAMES || 'shelf,trento,greedy,chevaux,chess,checkers').split(',')) await run(g).catch((e) => errors.push(`${g}: ${e}`));
+await browser.close();
+if (errors.length) console.error('\nPROBLEMS\n' + errors.join('\n'));
+process.exit(errors.length ? 1 : 0);
