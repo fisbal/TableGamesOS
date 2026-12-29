@@ -306,7 +306,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [game, rounds]
-    timeout-minutes: 20
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -327,7 +327,7 @@ jobs:
           npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           if [ "${{ matrix.part }}" = game ]; then
-            APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/trento timeout 480 node scripts/check-trento.mjs
+            APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=pc SHOTS=screens/trento timeout 780 node scripts/check-trento.mjs
             APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=gold SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
             APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=tablet SHOTS=screens/trento timeout 300 node scripts/check-trento.mjs
           else

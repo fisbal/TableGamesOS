@@ -1,5 +1,6 @@
 // Live check of our TV app (tvapp/, debug build) on an emulated Android TV (adb): it opens from the TV's home row, shows its number, a phone page
 // sends it a table and starts a game, the remote's Back returns to the number, and once more leaves the app. Starts its own servers.
+// ONLY=number stops before the table.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
@@ -62,37 +63,39 @@ try {
   photo('1-number');
   console.log('number', number, 'drawn at', await tv('innerWidth + "x" + innerHeight'));
 
-  browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-CA' });
-  await skipShow(ctx);
-  const p = await ctx.newPage();
-  p.setDefaultTimeout(30000);
-  await p.goto(URL);
-  await p.fill(id('name'), 'Martin');
-  await p.click(id('create-greedy'));
-  await p.click(id('add-bot'));
-  await p.click(id('tv'));
-  await p.fill(id('tv-number'), number);
-  await p.click(id('tv-send'));
-  await p.locator(id('tv-stop')).waitFor();
-  const inside = (css) => tv(`!!document.querySelector('iframe')?.contentDocument?.querySelector('${css}')`);
-  await until('table on the TV', () => inside('[data-testid=tv-lobby]'), 90);
-  await wait(3000);
-  photo('2-lobby');
-  console.log('the table is on the TV');
-  await p.locator(id('tv-modal')).getByRole('button', { name: 'Fermer' }).click();
-  await p.click(id('start'));
-  await until('game on the TV', () => inside('.tv.is-playing'));
-  await wait(6000);
-  photo('3-game');
-  console.log('the game is on the TV');
+  if (process.env.ONLY !== 'number') {
+    browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-CA' });
+    await skipShow(ctx);
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(30000);
+    await p.goto(URL);
+    await p.fill(id('name'), 'Martin');
+    await p.click(id('create-greedy'));
+    await p.click(id('add-bot'));
+    await p.click(id('tv'));
+    await p.fill(id('tv-number'), number);
+    await p.click(id('tv-send'));
+    await p.locator(id('tv-stop')).waitFor();
+    const inside = (css) => tv(`!!document.querySelector('iframe')?.contentDocument?.querySelector('${css}')`);
+    await until('table on the TV', () => inside('[data-testid=tv-lobby]'), 90);
+    await wait(3000);
+    photo('2-lobby');
+    console.log('the table is on the TV');
+    await p.locator(id('tv-modal')).getByRole('button', { name: 'Fermer' }).click();
+    await p.click(id('start'));
+    await until('game on the TV', () => inside('.tv.is-playing'));
+    await wait(6000);
+    photo('3-game');
+    console.log('the game is on the TV');
 
-  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-  if ((await until('number again', waiting)) !== number) throw new Error('another number');
-  console.log('Back returns to the number');
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    if ((await until('number again', waiting)) !== number) throw new Error('another number');
+    console.log('Back returns to the number');
+  }
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await until('the app is left', () => !adb('shell', 'dumpsys', 'activity', 'activities').match(/ResumedActivity.*tablegamestv/));
-  console.log('Back again leaves the app\nTV app check passed');
+  console.log('Back leaves the app\nTV app check passed');
 } catch (e) {
   try {
     photo('problem');

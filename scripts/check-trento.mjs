@@ -118,7 +118,7 @@ if (!only || only === 'pc') {
   await shot(pc, 'lobby');
   await pc.click('[data-testid=start]');
   await Promise.all([pc, phone].map((p) => p.waitForSelector('.tr', { timeout: 15000 })));
-  await play([pc, phone], 'pc + phone + robot');
+  await play([pc, phone], 'pc + phone + robot', { seconds: 720 }); // the length is a matter of chance
   // the results wait for the loser to leave the table
   await phone.waitForSelector('[data-testid=end]', { timeout: 20000 });
   await shot(phone, 'end', 500);
