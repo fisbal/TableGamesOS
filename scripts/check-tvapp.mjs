@@ -71,7 +71,8 @@ try {
     p.setDefaultTimeout(30000);
     await p.goto(URL);
     await p.fill(id('name'), 'Martin');
-    await p.click(id('create-greedy'));
+    // Finalo: the emulator's software graphics (the emulator, not the app) stop when they draw Greedy's table
+    await p.click(id('create-finalo'));
     await p.click(id('add-bot'));
     await p.click(id('tv'));
     await p.fill(id('tv-number'), number);
