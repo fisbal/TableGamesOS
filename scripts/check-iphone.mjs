@@ -146,20 +146,22 @@ try {
   ok(true, 'the iPhone’s table shows on the TV');
   await host.locator(id('tv-modal')).getByRole('button', { name: /^(Fermer|Close)$/ }).click();
   await host.click(id('start'));
-  // the first game explains itself: a tap for each step
+  // the first game explains itself: a tap for each step, on both phones
   await host.waitForTimeout(700);
-  for (let i = 0; i < 6 && (await host.locator(id('coach-next')).count()); i++) await host.locator(id('coach-next')).first().tap(), await host.waitForTimeout(250);
+  for (const p of [host, guest]) for (let i = 0; i < 6 && (await p.locator(id('coach-next')).count()); i++) await p.locator(id('coach-next')).first().tap(), await p.waitForTimeout(250);
   await host.click(id('pad-on'));
   await host.locator(id('pad')).waitFor();
   await host.waitForTimeout(1000);
   await still(host, 'console, dice');
   const places = new Set();
-  for (let i = 0; i < 24; i++) {
+  // whoever starts: the Android phone may have a whole turn to play first
+  for (let i = 0, end = Date.now() + 60000; i < 24 && Date.now() < end; ) {
     if (await host.locator('.pad.is-live').count()) {
       places.add(await pointed(host));
       await stick(host, ['right', 'down', 'right', 'up'][i % 4]);
       if (i % 3 === 2) await host.locator(id('pad-ok')).tap();
-    } else await play(guest, 1), await guest.locator('.tr .btn-big:enabled').first().click({ timeout: 300, force: true }).catch(() => {});
+      i++;
+    } else await guest.locator('.tr .btn-big:enabled').first().click({ timeout: 300, force: true }).catch(() => {});
     await host.waitForTimeout(300);
   }
   places.delete(null);

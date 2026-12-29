@@ -101,6 +101,13 @@ export function TvScreen({ table }: { table: string }) {
     if (closed) window.parent.postMessage({ tv: 'closed' }, location.origin);
   }, [closed]);
 
+  // our TV app tells a controller what is on
+  const n = snap?.players.length ?? 0;
+  useEffect(() => {
+    if (snap) window.parent.postMessage({ tv: 'now', game: snap.gameId, n, playing: snap.status !== 'lobby' }, location.origin);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap?.gameId, n, snap?.status]);
+
   /* ---------- as large as possible, but everything in sight ---------- */
   const main = useRef<HTMLElement>(null);
   const screen = !snap ? '' : snap.status === 'lobby' ? 'lobby' : 'game:' + snap.gameId + snap.players.length;

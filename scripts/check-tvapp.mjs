@@ -86,8 +86,12 @@ try {
     photo('2-lobby');
     console.log('the table is on the TV');
 
+    await tv(`(() => { const f = window.__tvBack; window.heard = 0; window.__tvBack = () => (window.heard++, f()); return true })()`);
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-    if ((await until('number again', waiting)) !== number) throw new Error('another number');
+    const again = await until('number again', waiting).catch(async (e) => {
+      throw new Error(`${e.message} · Back reached the page ${await tv('window.heard').catch(() => '?')} times`);
+    });
+    if (again !== number) throw new Error('another number');
     console.log('Back returns to the number');
     // the phone still has this TV in its list: one tap lets it go, one more sends the table again
     await p.click(id('tv-box-' + number));
@@ -114,6 +118,9 @@ try {
   if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', '');
   try {
     photo('problem');
+    // how the app ended, when it is gone: its crash, or what the system says of it
+    console.error('CRASHES\n' + adb('logcat', '-b', 'crash', '-d').slice(-5000));
+    console.error('OUR APP\n' + adb('logcat', '-d').split('\n').filter((x) => /tablegamestv|TableTV|lowmemorykiller|surfaceflinger.*(died|abort)/i.test(x)).slice(-40).join('\n').slice(-7000));
     console.error(adb('logcat', '-d', '-s', 'TableTV', 'chromium', 'AndroidRuntime').slice(-3000));
   } catch {}
   console.error(e);
