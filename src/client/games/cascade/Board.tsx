@@ -18,6 +18,7 @@ export function Card({
   onClick,
   label,
   testId,
+  padStart,
 }: {
   value: number | null | 'back';
   size?: 'xs' | 'sm' | 'md' | 'lg';
@@ -25,13 +26,15 @@ export function Card({
   onClick?: () => void;
   label?: string;
   testId?: string;
+  /** the gamepad goes here once a card is taken */
+  padStart?: boolean;
 }) {
   const { t } = useI18n();
   const cls = ['card', `card-${size}`, state ? `is-${state}` : '', onClick ? 'is-clickable' : ''];
   // Inert cards are plain divs: a disabled <button> would swallow clicks meant
   // for the pile around it (e.g. an empty discard pile).
   const Tag = (onClick ? 'button' : 'div') as 'button';
-  const btn = onClick ? { type: 'button' as const, onClick } : {};
+  const btn = onClick ? { type: 'button' as const, onClick, 'data-pad-start': padStart || undefined } : {};
   if (value === null) {
     return (
       <Tag className={[...cls, 'card-empty'].join(' ')} {...btn} data-testid={testId} aria-label={label}>
@@ -228,13 +231,14 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
             const isTarget = selCard !== undefined && fits(selCard, l.next);
             const moved = v.lastMove?.kind === 'play' && v.lastMove.ladder === i && !v.lastMove.cleared;
             return (
-              <div key={i} className="pile ladder">
+              <div key={i} className="pile ladder" data-pad-field>
                 <Card
                   value={l.top}
                   size="md"
                   label={l.count === 0 ? '1' : undefined}
                   state={isTarget ? 'target' : moved ? 'pop' : undefined}
                   onClick={isTarget ? () => onLadder(i) : undefined}
+                  padStart={isTarget}
                   testId={`ladder-${i}`}
                   key={moved ? `m${snap.rev}` : 'still'}
                 />
@@ -295,7 +299,8 @@ export function CascadeBoard({ snap, send, playerName, playerColor }: BoardProps
                     className={'discard-col' + (target ? ' is-target' : '')}
                     onClick={() => onDiscard(i)}
                     data-testid={`discard-${i}`}
-                    role="button"
+                    role={myTurn ? 'button' : undefined}
+                    data-pad-start={target || undefined}
                     tabIndex={myTurn ? 0 : -1}
                     onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onDiscard(i)}
                   >

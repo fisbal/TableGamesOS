@@ -138,13 +138,26 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
       : turnBot
         ? t('lettra.thinking', { name: playerName(v.turn) })
         : t('lettra.theirTurn', { name: playerName(v.turn) });
+  // for the gamepad: where the next letter is likely to go (after the last one, or the star, or beside a word)
+  const next = (() => {
+    const free = (q: number) => q >= 0 && q < SIZE * SIZE && !v.board[q] && !placedAt.has(q);
+    const last = pending[pending.length - 1]?.sq;
+    if (last !== undefined) {
+      const down = pending.length > 1 && pending[0]!.sq % SIZE === last % SIZE;
+      for (let q = last + (down ? SIZE : 1); q < SIZE * SIZE && (down || q % SIZE); q += down ? SIZE : 1) if (free(q)) return q;
+    }
+    const mid = (SIZE * SIZE - 1) / 2;
+    if (free(mid)) return mid;
+    for (let q = 0; q < SIZE * SIZE; q++) if (free(q) && ((q % SIZE && v.board[q - 1]) || v.board[q - SIZE] || v.board[q + SIZE])) return q;
+    return -1;
+  })();
   const previewScore = preview && 'score' in preview ? preview.score : null;
 
   return (
     <div className={'lettra' + (zoom ? ' is-zoom' : '')}>
       <div className="lettra-main">
         <div className="lettra-board-wrap">
-          <div className="lettra-board" ref={boardRef} data-testid="lboard">
+          <div className="lettra-board" ref={boardRef} data-testid="lboard" data-pad-field>
             {Array.from({ length: SIZE * SIZE }, (_, sq) => {
               const cell = v.board[sq];
               const p = placedAt.get(sq);
@@ -155,6 +168,8 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
                   data-sq={sq}
                   className={'lsq' + (b ? ' b-' + b : '') + (myTurn && !cell && sel !== null && !p ? ' is-open' : '')}
                   onClick={() => tapSquare(sq)}
+                  data-pad={(myTurn && !swapMode && (p || (!cell && sel !== null))) || undefined}
+                  data-pad-start={(myTurn && !swapMode && sel !== null && sq === next) || undefined}
                 >
                   {cell ? (
                     <Tile l={cell.l} blank={cell.blank} lang={lang} small cls={lastTiles.has(sq) ? 'is-last' : ''} />
@@ -184,6 +199,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
                     cls={(used.has(i) ? 'is-used' : '') + (sel === i ? ' is-sel' : '') + (swapSel.includes(i) ? ' is-swap' : '')}
                     onClick={() => tapRack(i)}
                     data-testid={'rack-' + i}
+                    data-pad-back={sel === i || undefined}
                     role="button"
                   />
                 ),

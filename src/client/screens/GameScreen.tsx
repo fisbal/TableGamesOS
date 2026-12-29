@@ -7,7 +7,7 @@ import { Brand } from '../ui/Brand';
 import { LangSwitch } from '../ui/LangSwitch';
 import { SoundButton } from '../sound/SoundButton';
 import { Pad, PadButton } from '../pad/Pad';
-import { PAD_GAMES, usePadOn } from '../pad/point';
+import { OPEN_GAMES, usePadOn } from '../pad/point';
 import { Rules } from '../ui/Rules';
 import { SoloEnd } from '../games/solo/Solo';
 import { Avatar, AVATAR_COLORS } from '../ui/Avatar';
@@ -57,7 +57,7 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
     return () => clearTimeout(id);
   }, [myTurn]);
   // with the table on a TV, the phone can be a gamepad
-  const canPad = !!snap.screens && PAD_GAMES.has(snap.gameId) && snap.status === 'playing';
+  const canPad = !!snap.screens && !cg.solo && snap.status === 'playing';
   const pad = canPad && wantPad;
   const iWon = winners.includes(snap.you);
 
@@ -92,7 +92,7 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
           </button>
           <SoundButton />
           <LangSwitch />
-          {!cg.solo && <span className="chat-slot" id="chat-slot" />}
+          {!cg.solo && !pad && <span className="chat-slot" id="chat-slot" />}
         </div>
       </header>
 
@@ -100,7 +100,37 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
       <main className="felt" ref={table}>
         <cg.Board snap={boardSnap} send={send} live={live} playerName={name} playerColor={color} />
       </main>
-      {pad && <Pad root={table} send={send} active={snap.activePlayers.includes(snap.you)} beat={snap.rev} waiting={snap.activePlayers.length === 1 ? name(snap.activePlayers[0]!) : ''} />}
+      {pad && (
+        <Pad
+          root={table}
+          send={send}
+          active={snap.activePlayers.includes(snap.you)}
+          beat={snap.rev}
+          waiting={snap.activePlayers.length === 1 ? name(snap.activePlayers[0]!) : ''}
+          open={OPEN_GAMES.has(snap.gameId)}
+          title={t(`${snap.gameId}.name`)}
+          chat
+          menu={
+            <>
+              <button className="btn btn-ghost" data-shut onClick={() => setRules(true)}>
+                {t('room.rules')}
+              </button>
+              {canVote && (
+                <button className="btn btn-ghost" data-shut onClick={() => setPeople(true)}>
+                  {t('room.table')}
+                </button>
+              )}
+              <span className="pad-menu-row">
+                <SoundButton />
+                <LangSwitch />
+              </span>
+              <button className="btn btn-ghost" data-shut onClick={onLeave} data-testid="pad-leave">
+                {t('pad.leave')}
+              </button>
+            </>
+          }
+        />
+      )}
 
       {snap.status === 'ended' && peek && (
         <button className="btn btn-gold end-chip" onClick={() => setPeek(false)}>

@@ -92,7 +92,7 @@ export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: Cli
       <div className="modal shelf-modal" role="dialog" aria-modal aria-label={t('shelf.title')} onClick={(e) => e.stopPropagation()} data-testid="shelf">
         <h2 className="modal-title">{t('shelf.title')}</h2>
         {!!snap.screens && !pad && <PadButton />}
-        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" />}
+        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" open title={t('shelf.title')} />}
         <div className="shelf-body" ref={body}>
         <p className="muted shelf-sub">{isHost ? t('shelf.host') : t('shelf.guest', { name: host?.name ?? '' })}</p>
         <div className="shelf-scroll">
