@@ -57,6 +57,7 @@ await Promise.all(Object.entries(SIZES).map(async ([name, [width, height, lang, 
   await p.waitForTimeout(500);
   await fits('the games');
   await shot('3-games');
+  ok((await p.locator('.tiles .soon').innerText()).length > 5, name + ': more games are coming');
   // the two windows
   await p.evaluate(() => scrollTo(0, 0));
   await p.locator(id('send')).click();

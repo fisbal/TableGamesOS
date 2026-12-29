@@ -216,11 +216,17 @@ function bubble(s: Seat, words: string) {
 const deck = el('div', 'deck', el('span', 'under'), el('span', 'under'));
 const label = el('span', 'deck-name');
 stage.append(deck, label);
-const order = INVITE_GAMES.filter((g) => !g.solo);
-let at = PICTURE ? 0 : Math.floor(Math.random() * order.length);
+// after the games, a mystery card: more are coming (Martin: "Don't forget to mention that")
+const SOON = { id: 'soon', en: WORDS.en.soon, fr: WORDS.fr.soon };
+const order = [...INVITE_GAMES.filter((g) => !g.solo), SOON];
+let at = PICTURE ? 0 : Math.floor(Math.random() * (order.length - 1));
 const card = (i: number) => {
   const c = el('span', 'card');
-  c.style.backgroundImage = `url("${cover(order[i % order.length]!.id)}")`;
+  const g = order[i % order.length]!;
+  if (g === SOON) {
+    c.classList.add('is-soon');
+    c.textContent = '?';
+  } else c.style.backgroundImage = `url("${cover(g.id)}")`;
   return c;
 };
 let top_ = card(at);
@@ -231,7 +237,8 @@ function deal() {
   const old = top_;
   at = (at + 1) % order.length;
   top_ = card(at);
-  void picture(cover(order[(at + 1) % order.length]!.id));
+  const next = order[(at + 1) % order.length]!;
+  if (next !== SOON) void picture(cover(next.id)).catch(() => {});
   deck.append(top_);
   label.textContent = order[at]![lang];
   if (calm) return old.remove();
@@ -381,6 +388,7 @@ const shelf = (solo: boolean) => {
     pic.loading = 'lazy';
     grid.append(el('li', '', pic, say(el('span'), () => g[lang])));
   }
+  if (!solo) grid.append(el('li', 'soon', el('b', 'is-soon', '?'), say(el('span'), () => w().soon)));
   return el('section', '', say(el('h2'), () => (solo ? w().solo : w().family)), say(el('p'), () => (solo ? w().soloSub : w().familySub)), grid);
 };
 const pad = say(el('a', 'btn'), () => w().tvBtn);
@@ -401,6 +409,7 @@ speak();
 if (PICTURE) {
   title.textContent = WORDS.en.title;
   lead.textContent = WORDS.fr.title;
+  lead.after(el('p', 'coming', 'More games are coming!', el('br'), 'D’autres jeux arrivent !'));
 }
 
 /* ---------------------------------------------------------- life around the table */

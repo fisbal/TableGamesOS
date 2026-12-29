@@ -3,7 +3,8 @@ export type Lang = 'en' | 'fr';
 export const WORDS = {
   en: {
     title: 'Your seat is waiting',
-    lead: 'Family games around one table. Up to 10 players, wherever you are.',
+    lead: 'Family games for up to 10 players, wherever you are. And more games are coming!',
+    soon: 'More to come',
     from: '{n} invites you',
     seat: 'Tap your seat',
     who: 'Welcome, {n}!',
@@ -15,7 +16,7 @@ export const WORDS = {
     hello: 'I kept you a seat!',
     cheers: ['At last!', 'Welcome!', 'You’re on my left, watch out!', 'Shall we deal?', 'Get ready to lose!', 'We were waiting for you!'],
     family: 'Play together',
-    familySub: '2 to 10 players, with chat and voice. Someone missing? Add a robot. New games keep coming.',
+    familySub: '2 to 10 players, with chat and voice. Someone missing? Add a robot. And more games are on the way.',
     solo: 'Play alone',
     soloSub: 'For a quiet moment.',
     tv: 'On the TV too',
@@ -38,7 +39,8 @@ export const WORDS = {
   },
   fr: {
     title: 'Votre place vous attend',
-    lead: 'Des jeux de famille autour d’une même table. Jusqu’à 10 joueurs, où que vous soyez.',
+    lead: 'Des jeux de famille jusqu’à 10 joueurs, où que vous soyez. Et d’autres jeux arrivent !',
+    soon: 'Bientôt d’autres',
     from: '{n} vous invite',
     seat: 'Touchez votre place',
     who: 'Bienvenue, {n} !',
@@ -50,7 +52,7 @@ export const WORDS = {
     hello: 'Je vous ai gardé une place !',
     cheers: ['Enfin !', 'Bienvenue !', 'À ma gauche ? Attention à vous !', 'On distribue ?', 'Préparez-vous à perdre !', 'On n’attendait que vous !'],
     family: 'Jouer ensemble',
-    familySub: 'De 2 à 10 joueurs, avec messages et voix. Il manque quelqu’un ? Ajoutez un robot. De nouveaux jeux arrivent régulièrement.',
+    familySub: 'De 2 à 10 joueurs, avec messages et voix. Il manque quelqu’un ? Ajoutez un robot. Et d’autres jeux sont en route.',
     solo: 'Jouer en solo',
     soloSub: 'Pour un moment tranquille.',
     tv: 'Sur la télé aussi',
