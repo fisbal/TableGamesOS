@@ -149,12 +149,11 @@
 /* ---------- on the TV ---------- */
 .tv [data-point] { position: relative; }
 .tv [data-point~=on] { outline: 4px solid #3dff9a; outline-offset: 3px; border-radius: 16px; }
-.tv [data-point~=at] { outline: 5px solid #4fd8ff; outline-offset: 5px; border-radius: 16px; z-index: 3; animation: pad-at 1s ease-in-out infinite; }
+.tv [data-point~=at] { outline: 5px solid #4fd8ff; outline-offset: 5px; border-radius: 16px; z-index: 3; box-shadow: 0 0 0 3px rgba(79,216,255,.2), 0 0 34px 11px rgba(79,216,255,.7); }
 .tv [data-point~=at][data-point~=on] { outline-color: #a9ffd2; }
-@keyframes pad-at { 0%, 100% { box-shadow: 0 0 0 3px rgba(79,216,255,.25), 0 0 26px 8px rgba(79,216,255,.55); } 50% { box-shadow: 0 0 0 3px rgba(79,216,255,.1), 0 0 40px 14px rgba(79,216,255,.8); } }
+/* still, not pulsing: a glow painted again and again slowed the TV stick down just when its picture had to follow the thumb */
 .tv-pad { flex: none; height: 70px; position: relative; z-index: 5; }
 .tv-pad-bar { position: absolute; left: 22px; right: 22px; bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
 .tv-pad-who { display: flex; align-items: center; gap: 9px; margin-right: 6px; font-size: 1.1rem; }
 .tv-pad-item { max-width: 20em; padding: 9px 18px; border-radius: 14px; border: 1px solid var(--line); background: #1b1710; color: var(--ink); font-weight: 650; font-size: 1.02rem; line-height: 1.2; text-align: center; }
 .tv-pad-item.is-at { background: var(--gold-grad); color: #1a1405; border-color: #fff3c4; box-shadow: 0 0 0 4px rgba(79,216,255,.75), 0 0 28px rgba(79,216,255,.55); }
-@media (prefers-reduced-motion: reduce) { .tv [data-point~=at] { animation: none; } }
