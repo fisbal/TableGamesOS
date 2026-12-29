@@ -6,10 +6,10 @@ import fs from 'node:fs';
 
 const OUT = 'screens/remoteapp', HOME = 'http://127.0.0.1:4173/', APP = 'com.martinb.tablegamesremote';
 fs.mkdirSync(OUT, { recursive: true });
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26 });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 30000 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let shots = 0;
-const photo = (n) => fs.writeFileSync(`${OUT}/${String(shots++).padStart(2, '0')}-${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
+const photo = (n) => fs.writeFileSync(`${OUT}/${String(shots++).padStart(2, '0')}-${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26, timeout: 30000 }));
 async function until(what, fn, s = 60) {
   const end = Date.now() + s * 1000;
   let last;
@@ -54,7 +54,7 @@ async function tap(q) {
 }
 let lying = false;
 function size() {
-  const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
+  const [w, h] = [...adb('shell', 'wm', 'size').matchAll(/(\d+)x(\d+)/g)].at(-1).slice(1).map(Number);
   return lying ? [h, w] : [w, h];
 }
 async function fills(what) {
@@ -77,6 +77,10 @@ try {
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   adb('install', '-r', 'remoteapp/app/build/outputs/apk/debug/app-debug.apk');
+  // the same phone with half as many dots: a whole table at full size stops the emulator itself (its software graphics)
+  adb('shell', 'wm', 'size', '540x1170');
+  adb('shell', 'wm', 'density', '220');
+  await wait(3000);
   // a TV of this computer
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-CA' })).newPage();
   await tv.addInitScript(() => (window.TableTV = { name: () => 'Living room' }));
@@ -147,6 +151,7 @@ try {
   ok(true, 'Back returns to the controller');
 } catch (e) {
   errors.push(String(e.stack));
+  try { if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', ''); } catch { /* no phone */ }
   try { photo('stopped'); } catch { /* no phone */ }
   try { console.log(adb('logcat', '-d', '-s', 'TableRemote', 'chromium', 'AndroidRuntime').slice(-3000)); } catch { /* no phone */ }
 }

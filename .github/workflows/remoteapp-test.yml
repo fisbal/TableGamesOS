@@ -52,6 +52,25 @@ jobs:
           wait
           ls -la remoteapp/app/build/outputs/apk/debug
       - name: Test
+        id: first
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: timeout 600 node scripts/check-remoteapp.mjs
+      - name: What stopped it
+        if: steps.first.outcome == 'failure'
+        run: |
+          # only an emulator that died gives a second try; a failed check stays a failure
+          test -f emulator-stopped && rm emulator-stopped
+      - name: Test again on a new emulator
+        if: steps.first.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
