@@ -148,22 +148,23 @@ try {
   await host.click(id('start'));
   // the first game explains itself: a tap for each step
   await host.waitForTimeout(700);
-  for (let i = 0; i < 6 && (await host.locator(id('coach-next')).count()); i++) await host.locator(id('coach-next')).first().tap(), await host.waitForTimeout(250);
-  await host.click(id('pad-on'));
-  await host.locator(id('pad')).waitFor();
+  for (const p of [host, guest]) for (let i = 0; i < 6 && (await p.locator(id('coach-next')).count()); i++) await p.locator(id('coach-next')).first().tap(), await p.waitForTimeout(250);
+  for (const p of [host, guest]) await p.click(id('pad-on')), await p.locator(id('pad')).waitFor();
   await host.waitForTimeout(1000);
   await still(host, 'console, dice');
   const places = new Set();
-  for (let i = 0; i < 24; i++) {
+  // who starts is drawn: the Android phone plays with its console too, until the iPhone has had its turns
+  let turns = 0;
+  for (let i = 0, end = Date.now() + 60000; turns < 14 && Date.now() < end; i++) {
     if (await host.locator('.pad.is-live').count()) {
       places.add(await pointed(host));
-      await stick(host, ['right', 'down', 'right', 'up'][i % 4]);
-      if (i % 3 === 2) await host.locator(id('pad-ok')).tap();
-    } else await play(guest, 1), await guest.locator('.tr .btn-big:enabled').first().click({ timeout: 300, force: true }).catch(() => {});
+      await stick(host, ['right', 'down', 'right', 'up'][turns % 4]);
+      if (turns++ % 3 === 2) await host.locator(id('pad-ok')).tap();
+    } else await play(guest, 1);
     await host.waitForTimeout(300);
   }
   places.delete(null);
-  ok(places.size > 1, `the joystick moves about on the iPhone (${places.size} places)`);
+  ok(places.size > 1, `the joystick moves about on the iPhone (${places.size} places, ${turns} moves)`);
   await shot(host, '6-console-dice');
   await tv.screenshot({ path: `${OUT}/7-tv.png` });
 } catch (e) {
