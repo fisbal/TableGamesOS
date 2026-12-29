@@ -149,6 +149,7 @@ try {
     photo(name + '-upright-1500-later');
     await wait(3000);
     photo(name + '-upright-4500-later');
+    console.log('board', await page(`(() => { const e = ${doc}.querySelector('.is-lcd'); if (!e) return ''; const z = e.style.getPropertyValue('--lcd'), r = []; for (const t of [0.9, 0.8, 0.7, 0.55]) { e.style.setProperty('--lcd', t); r.push([t, e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth]); } e.style.setProperty('--lcd', z); return JSON.stringify([r, e.style.cssText]); })()`));
     if (judge) ok((await board()) >= before, 'turned and back: as large as before ' + before + ' ' + (await board()));
     await open(site);
     await until('home', () => has('[data-testid=open-table]'));

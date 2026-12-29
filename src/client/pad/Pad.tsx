@@ -380,7 +380,10 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
       twice = z > least() && over() ? twice + 1 : 0;
       if (twice > 1) size(z);
       // much less on the board than before (a new turn): larger again
-      const all = el.firstElementChild!.getBoundingClientRect().height;
+      // (what stands on it, not the sheet under it: some boards are always as high as the screen)
+      const on = document.createRange();
+      on.selectNodeContents(el.firstElementChild!);
+      const all = Math.min(el.firstElementChild!.getBoundingClientRect().height, on.getBoundingClientRect().height || Infinity);
       room = z < 0.85 && !w && all < el.clientHeight * 0.82 ? room + 1 : 0;
       if (room === 6) size();
     }, 250);
