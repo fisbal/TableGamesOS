@@ -190,7 +190,7 @@ export function CardTable({
     if (!onTap(uid)) sfx('no', { vol: 0.6 });
   };
   const canPad = (uid: number) => !frozen && (hold === null ? uid === next || !!group(uid) : uid === hold || open.some((q) => q.top === uid));
-  const start = frozen || hold !== null ? undefined : hot.find((u) => group(u)) ?? cards.filter((c) => c.v !== null && c.z >= 30 && c.z < 60 && group(c.uid) && goals(c.uid).length)[0]?.uid ?? cards.filter((c) => c.v !== null && c.z >= 60 && group(c.uid) && goals(c.uid).length).sort((a, b) => b.x - a.x || b.y - a.y).at(-1)?.uid;
+  const start = frozen || hold !== null ? undefined : hot.find((u) => group(u)) ?? cards.filter((c) => c.v !== null && c.z >= 30 && c.z < 60 && group(c.uid) && goals(c.uid).length)[0]?.uid ?? cards.filter((c) => c.v !== null && c.z >= 60 && group(c.uid) && goals(c.uid).length).sort((a, b) => b.x - a.x || b.y - a.y).at(-1)?.uid ?? next; // no move on the table: the card to draw, never a button
   /** how much of a card is seen under the ones that lie on it */
   const seen = (c: CardPos) => Math.min(1, ...cards.filter((q) => q.z > c.z && Math.abs(q.x - c.x) < 1 && q.y > c.y).map((q) => (q.y - c.y) / ch));
   const place = [hold ?? '', ...cards.map((c) => Math.round(c.x) * 7 + Math.round(c.y))].join().split('').reduce((a, x) => (a * 31 + x.charCodeAt(0)) | 0, 7);
