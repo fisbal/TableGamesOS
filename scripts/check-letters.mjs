@@ -15,7 +15,9 @@ fs.mkdirSync(OUT, { recursive: true });
 setLoader(async (l) => fs.readFileSync(new globalThis.URL(`../public/dict/${l}.txt`, import.meta.url), 'utf8'));
 await loadDictionary(LANG);
 const trie = dictionary(LANG);
-const browser = WEBKIT ? await pw.webkit.launch() : await pw.chromium.launch().catch(() => pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }));
+// apps on Android (phone and TV) never draw a letter smaller than 8 pixels: "LETTRE" was cut on Martin's TV, and nowhere here
+const SMALLEST = ['--blink-settings=minimumFontSize=8,minimumLogicalFontSize=8'];
+const browser = WEBKIT ? await pw.webkit.launch() : await pw.chromium.launch({ args: SMALLEST }).catch(() => pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox', ...SMALLEST] }));
 const errors = [];
 const SIZES = { phone: [384, 832], small: [320, 568], tablet: [820, 1180], pc: [1440, 900], console: [384, 832] };
 
@@ -43,8 +45,10 @@ for (const [name, [width, height]] of Object.entries(SIZES)) {
     const code = (await p.locator('[data-testid=room-code]').innerText()).replace(/\W/g, '');
     await p.click('[data-testid=add-bot]');
     await p.getByRole('button', { name: LANG === 'fr' ? /^(Français|French)$/ : /^(Anglais|English)$/ }).click();
+    let tv;
     if (name === 'console') {
-      const tv = await ctx.newPage();
+      tv = await browser.newPage({ viewport: { width: 1920, height: 1080 }, locale: LANG + '-CA' });
+      await tv.addInitScript((l) => localStorage.setItem('tgos.lang', l), LANG);
       await tv.goto(`${URL}?tv=${code}`);
       await tv.frameLocator('iframe').locator('[data-testid=tv-lobby]').waitFor();
       await p.bringToFront();
@@ -98,6 +102,26 @@ for (const [name, [width, height]] of Object.entries(SIZES)) {
     const nth = (k) => `.lrack .ltile >> nth=${k}`;
     await mine();
     await p.locator('.lrack').scrollIntoViewIfNeeded();
+
+    /* ---------- the words on the coloured squares stay inside them, with room to spare ---------- */
+    const words = async (where, at) => {
+      const out = await at.locator('.lettra-board .lsq:has(.lsq-label)').evaluateAll((a) => a.map((q) => {
+        const s = q.getBoundingClientRect(), t = document.createRange();
+        t.selectNodeContents(q.querySelector('.lsq-label'));
+        const w = [...t.getClientRects()].filter((r) => r.width > 0.5);
+        return { text: q.innerText.replace(/\s+/g, ' '), wide: (Math.max(...w.map((r) => r.right)) - Math.min(...w.map((r) => r.left))) / s.width, room: Math.min(...w.map((r) => Math.min(r.left - s.left, s.right - r.right, r.top - s.top + 1, s.bottom - r.bottom + 1))) / s.width };
+      }));
+      const worst = out.sort((x, y) => x.room - y.room)[0];
+      ok(out.length > 40 && worst.room > 0.04, `${where}: the words fit their squares (${out.length}, tightest "${worst?.text}": ${Math.round(worst?.wide * 100)} % of the square)`);
+    };
+    await words('board', p);
+    if (tv) {
+      const f = tv.frameLocator('iframe');
+      await f.locator('.lettra-board').waitFor();
+      await tv.waitForTimeout(800);
+      await words('TV', f);
+      await tv.screenshot({ path: `${OUT}/tv-words.png` });
+    }
 
     const bar = await p.locator('.lettra-bar').evaluate((e) => Math.round(e.getBoundingClientRect().height));
 
