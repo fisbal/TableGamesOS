@@ -152,7 +152,7 @@
   `.is-light` (`light.css`: no endless lights, no blurred glass; `sharp()` for 3D). The page refuses browser translation (`translate="no"`): Chrome moves the words into its own tags and React then fails. `Rescue.tsx` around the app loads the page
   again and returns to the same game; `three/loss.ts` builds a 3D board again when the phone took its graphics away. Live check: `scripts/check-light.mjs`.
 - Never locked, and the controller has its owner's seat (Martin, 2026-12-29: "I can't leave the table", "We need to have a reset we are locked"): every screen of the controller has a way out (`Shelf` menu, `RemoteLobby`, "Free this TV", Reset =
-  `forgetTables`). A device that is switched off says no goodbye: guests and TVs ask `there` every 5 s, the host answers `here`, 20 s of silence = gone (`joinRoom`; a host with an older version is never judged by a guest). The TV then shows its number again
+  `forgetTables`). A device that is switched off says no goodbye: guests and TVs ask `there` every 5 s, the host answers `here`, 12 s of silence and no answer = gone (`joinRoom`; a host with an older version is never judged by a guest). The TV then shows its number again
   after about a minute (`Box.tsx`). A TV that answers can always be used: its table does not (`err.noRoom`) = the controller opens its own saved table again, or a new one for that TV (`aim` in `App.tsx`); after a game it asks for one press. A controller with the
   name of somebody at the table plays from that seat (`twin` in `src/net/peer.ts`): at once when nobody looks at the other device, else the other device is asked. Both devices must run this version.
   Scanning (`src/client/scan/`): ZXing, the TV's number and table are in its QR code; not inside the hub's Android game app, which has no camera permission. Live checks: `scripts/check-locked.mjs`, `scripts/check-scan.mjs`, and `TWIN=1 scripts/check-pad.mjs`.
@@ -163,3 +163,4 @@
   `hostRoom` the new link of a seat is written down before the old one is closed: the other way round the player who had just come back was marked as gone and never got another picture. `players[].away` = expected back
   (line `expected` under the title bar, only while the table waits for them), `hostAway` = the host's phone shows something else: in a browser the game then stands still, only the Android app goes on. An installed game that opens
   without an address goes back to a table left less than 15 minutes ago. Live check, every game: `scripts/check-return.mjs` (its `phone.kill()` makes links dead without a word; PeerJS reads messages with `addEventListener`, patch both).
+  Chrome sometimes fails to answer a call (1 in 100, no error for the caller): `unanswered` calls again after 4 s; use it wherever one device calls another.

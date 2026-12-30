@@ -206,6 +206,14 @@ export function sendQuick(c: DataConnection, msg: unknown) {
   following.set(c, [15, 30, 45, 60].map((ms) => setTimeout(() => c.open && c.send({ t: 'tick' }), ms)));
 }
 
+/**
+ * About one time in a hundred the browser of the device that is called cannot answer ("Fingerprint provided but no identity available", in Chrome) and
+ * says nothing, and the caller waited 18 seconds. An answer normally takes a moment, so without one the call is made again.
+ */
+export function unanswered(c: DataConnection, tries: number, redo: () => void) {
+  setTimeout(() => !c.open && c.peerConnection?.signalingState === 'have-local-offer' && redo(), Math.min(12_000, 4000 + 2000 * tries));
+}
+
 /* ------------------------------------------------------------------ host */
 
 /** Proves to the signalling server that a reconnecting or reloaded host is the same device. */
@@ -585,6 +593,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
   const dial = (p: Peer) => {
     const c = (conn = p.connect(PREFIX + code, { reliable: true, serialization: 'json' }));
     let heard = 0, asked = 0, first = true, dealt = false;
+    unanswered(c, retries, () => conn === c && !closed && retry(!p.open));
     c.on('open', () => {
       if (conn !== c) return c.close();
       c.send(opts.watch ? ({ t: 'watch' } satisfies ClientMsg) : ({ t: 'hello', name: opts.name, token: guestToken(code), avatar: opts.avatar, ...(REMOTE && { remote: true }) } satisfies ClientMsg));
