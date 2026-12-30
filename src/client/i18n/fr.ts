@@ -63,7 +63,7 @@ export const fr: Record<string, string> = {
   'room.hostNote': 'Gardez cette page ouverte : c’est votre appareil qui fait tourner la table.',
   'status.connecting': 'Connexion…',
   'status.reconnecting': 'Connexion perdue, reconnexion…',
-  'status.hostAway': '{name} regarde une autre app. On attend…',
+  'status.hostAway': '{name} est dans une autre app…',
   'status.expected': 'On attend {name}, de retour bientôt…',
   'status.open': 'Connecté',
   'end.wins': '{name} gagne !',

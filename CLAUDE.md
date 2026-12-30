@@ -152,3 +152,8 @@
   Scanning (`src/client/scan/`): ZXing, the TV's number and table are in its QR code; not inside the hub's Android game app, which has no camera permission. Live checks: `scripts/check-locked.mjs`, `scripts/check-scan.mjs`, and `TWIN=1 scripts/check-pad.mjs`.
   When a game ends the controller stays a console (`onConsole` in `GameScreen.tsx`; the show is on the TV): `scripts/check-remote-end.mjs`.
   A press on the middle of the joystick = OK (`stick.ts`), and OK on the game that is already lit opens it.
+- Coming back (Martin, 2026-12-29: "every time you switch to another page of your phone and back your game stuck", "Could we make it stable"): a phone stops a page nobody looks at, and its links die while they still say "open". `joinRoom` in
+  `src/net/peer.ts` therefore asks the host at once (`probe`: on return, on a new network, when a move gets no answer) and builds a completely new line without an answer; a move made meanwhile is kept, and only made again on the same board. In
+  `hostRoom` the new link of a seat is written down before the old one is closed: the other way round the player who had just come back was marked as gone and never got another picture. `players[].away` = expected back
+  (line `expected` under the title bar, only while the table waits for them), `hostAway` = the host's phone shows something else: in a browser the game then stands still, only the Android app goes on. An installed game that opens
+  without an address goes back to a table left less than 15 minutes ago. Live check, every game: `scripts/check-return.mjs` (its `phone.kill()` makes links dead without a word; PeerJS reads messages with `addEventListener`, patch both).

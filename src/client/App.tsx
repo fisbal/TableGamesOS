@@ -13,6 +13,7 @@ import { RemoteLobby } from './remote/RemoteLobby';
 import { Console } from './remote/Console';
 import { usePadOn } from './pad/point';
 import { REMOTE } from '../shared/site';
+import { topWindow } from './desk';
 import { callBox } from '../net/tvbox';
 import { markSent } from './tv/TvButton';
 import { Lobby } from './screens/Lobby';
@@ -31,7 +32,7 @@ import { ClipPlayer } from './voice/clips';
 startSound();
 
 /** the game's own icon or app: one window, so nobody else can be at that table with it */
-const installed = () => location.hostname === 'appassets.androidplatform.net' || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || !!(navigator as { standalone?: boolean }).standalone;
+const installed = () => location.hostname === 'appassets.androidplatform.net' || topWindow.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || !!(topWindow.navigator as { standalone?: boolean }).standalone;
 const BACK_MS = 15 * 60_000;
 
 type Aim = { n: string; playing: boolean };
@@ -216,7 +217,8 @@ export function App() {
   const reset = () => {
     leave();
     forgetTables();
-    location.replace(location.pathname);
+    // the goodbye needs a moment on its way, or the TV keeps the table for a while
+    setTimeout(() => location.replace(location.pathname), 300);
   };
   const leave = () => {
     setAskLeave(false);

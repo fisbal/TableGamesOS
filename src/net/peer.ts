@@ -62,7 +62,7 @@ const TWIN_MS = 45_000;
  * until the table was closed and its code typed again (Martin, 2026-12-29). So the link is tried at once when somebody comes back, when the network
  * changes, and when a move gets no answer. No answer = a completely new line, on which nothing of the old one can weigh.
  */
-const ANSWER_MS = 2500, BUSY_MS = 5000, MOVE_MS = 1500;
+const ANSWER_MS = 1800, BUSY_MS = 5000, MOVE_MS = 1500;
 /** a move made while the link is tried waits this long for a table */
 const HOLD_MS = 10_000;
 
@@ -511,8 +511,8 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
   /** the question that must be answered now: its number, and the wait for the answer */
   let trying: { id: number; timer: ReturnType<typeof setTimeout> } | null = null;
   let asks = 0;
-  /** since when there is no link */
-  let lost = 0;
+  /** since when there is no link; what the host's phone said last about itself */
+  let lost = 0, hostAway = false;
   /** the last move without an answer yet */
   let doubt: ReturnType<typeof setTimeout> | undefined;
   /** what was said and played while nobody knew whether the link lives; `seen` = the board it was meant for */
@@ -601,7 +601,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
       // this device itself slept: a new chance, but a short one
       if (slept && heard) return (heard = now), probe(ANSWER_MS);
       // a host with an older version never answers `there`: it is not judged
-      if (heard && now - heard > DEAF_MS) return probe();
+      if (heard && now - heard > (hostAway ? DEAF_MS / 2 : DEAF_MS)) return probe();
       ask();
     }, ASK_MS);
     asked = Date.now();
@@ -615,7 +615,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
       switch (msg?.t) {
         case 'here':
           heard = Date.now();
-          ev.onHostAway?.(!!msg.away);
+          ev.onHostAway?.((hostAway = !!msg.away));
           if (trying && (msg.id === undefined || msg.id >= trying.id)) {
             calm();
             // it was never gone: what waited goes on its way, in order
@@ -623,7 +623,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
           }
           break;
         case 'hostAway':
-          ev.onHostAway?.(msg.on);
+          ev.onHostAway?.((hostAway = msg.on));
           break;
         case 'welcome':
           everOpen = true;
