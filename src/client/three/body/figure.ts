@@ -9,6 +9,7 @@ import { facePic, FACES, painting, PATCH, picture, type Face } from '../../ui/po
 import { canvas, clamp, mix } from '../podium/kit';
 import { androidPaint, readAndroid, type Android, type Sex } from './android';
 import { headPaint, loadHead } from './head';
+import { thinShadow } from './thin';
 import heads from './heads.json';
 import androidData from './android.bin?inline';
 
@@ -155,6 +156,7 @@ export class Figure {
       m.frustumCulled = false;
       m.castShadow = m.receiveShadow = true;
       m.userData.keep = true;
+      thinShadow(m);
       this.body.add(m);
     }
 
@@ -197,6 +199,7 @@ export class Figure {
     this.face.position.set(-nx * PIC, -ny * PIC, -nz * PIC);
     this.face.castShadow = true;
     this.face.userData.keep = true;
+    thinShadow(this.face);
     this.head.add(this.face);
     this.body.add(this.head);
     this.chest = this.bone('Spine2');

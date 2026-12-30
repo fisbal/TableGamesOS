@@ -19,6 +19,19 @@ async function open(viewport, mobile, reducedMotion = 'no-preference') {
   const p = await ctx.newPage();
   p.setDefaultTimeout(SLOW);
   p.on('pageerror', (e) => problems.push(e.message));
+  // Martin's TV, 2026-12-30: the picture stopped when the cup went up, because shaders and shapes were made at that moment
+  await p.addInitScript(() => {
+    const G = WebGL2RenderingContext.prototype;
+    window.lateWork = [];
+    for (const n of ['linkProgram', 'bufferData']) {
+      const real = G[n];
+      G[n] = function (...a) {
+        const s = document.querySelector('.pod-stage')?.show;
+        if (s?.ready && s.time > s.T.raise - 0.5 && s.renderer.getContext() === this) window.lateWork.push(`${n} at ${s.time.toFixed(1)} s`);
+        return real.apply(this, a);
+      };
+    }
+  });
   await p.goto(URL);
   await p.evaluate((l) => localStorage.setItem('tgos.lang', l), LANG);
   await p.reload();
@@ -55,6 +68,8 @@ async function chess() {
   await p.screenshot({ path: `${OUT}/pc-cup.png` });
   await p.waitForSelector('[data-testid=end]', { timeout: SLOW });
   await fits(p, 'pc');
+  const late = await p.evaluate(() => window.lateWork);
+  must(!late.length, `made while the cup goes up: ${late.slice(0, 5)}`);
   await p.screenshot({ path: `${OUT}/pc-results.png` });
   await p.click('[data-testid=pod-replay]');
   await p.waitForSelector('.pod-stage canvas');

@@ -42,6 +42,9 @@
   read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`).
   Preview page: `npx vite build -c demo/vite.config.ts` (dist-demo/podium.html). Live check: `scripts/check-podium.mjs`; the other
   checks call `skipShow(ctx)` and look for `[data-over]` to know that a game has ended.
+  Smooth on a TV stick (Martin, 2026-12-30: "There is a lag at the end when you raise a cup ... On TV"): `rehearse()` in `show.ts` draws the fullest picture behind the dark before the show starts, so nothing is compiled or
+  uploaded when the cup goes up, and picks the look for this device (`pace.ts`); `Pace` keeps watching to the end. Anything new on the stage must exist from the start (hidden, never added later; no lamp added or taken away).
+  Shadows come from a light copy of each shape (`body/thin.ts`), the pieces of a cup are fused by material (`fuse` in `trophy.ts`). `check-podium.mjs` (pc) fails when something is made during the raise.
 - Painted people (Martin chose them on 2026-12-26 after refusing our 3D heads: never go back to those): twenty to choose from (`src/shared/avatars.ts`), on the home page and in
   the lobby. `<Avatar>` finds the face from the seat colour. Pictures in `src/client/ui/people`: `<id>.webp` (cut-out portrait), `.small`, and `.blink .wink .kiss .sad` = only the
   eyes and the mouth, laid over the portrait (`PATCH`, `BADGE` in `src/client/ui/portraits.ts`). In the page: `<Painted>`.
