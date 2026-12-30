@@ -103,7 +103,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
       return setPending(pending.filter((p) => p.from !== from));
     }
     if ('rack' in to) {
-      sfx('tile');
+      sfx('tile', { mine: true });
       setPending(pending.filter((p) => p.from !== from));
       return setOrder(moveTo(order, from, to.rack));
     }
@@ -111,7 +111,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
     if (was?.sq === to.sq) return;
     setSel(null);
     if (!was && v.rack[from] === '?') return setBlankAt({ sq: to.sq, from });
-    sfx('tile');
+    sfx('tile', { mine: true });
     place(to.sq, from, was?.l ?? v.rack[from]!, was?.blank);
   };
   const { drag, grab, root, setGhost, noClick } = useLetterDrag({ open: (sq) => myTurn && !swapMode && !v.board[sq], drop });
@@ -135,7 +135,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
     if (v.board[sq] || sel === null) return;
     const l = v.rack[sel]!;
     if (l === '?') return setBlankAt({ sq, from: sel });
-    sfx('tile');
+    sfx('tile', { mine: true });
     setPending([...pending, { sq, l, from: sel }]);
     // keep going with the next free tile selected, which makes typing words quick
     const nextFree = order.find((i) => i !== sel && !used.has(i));
@@ -162,7 +162,7 @@ export function LettraBoard({ snap, send, playerName, playerColor }: BoardProps)
   };
 
   const shuffle = () => {
-    sfx('deal');
+    sfx('deal', { mine: true });
     const o = [...order];
     for (let i = o.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));

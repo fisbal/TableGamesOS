@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import { canSpeak, onVoice, setVoice, voiceOn } from '../ui/speech';
-import { onSoundPrefs, setSound, sfx, soundPrefs } from './sound';
+import { onSoundPrefs, setSound, setTableHere, sfx, soundPrefs, tableHere, tvPlays } from './sound';
 import '../sound.css';
 
 export const useSound = () => useSyncExternalStore(onSoundPrefs, soundPrefs);
@@ -41,6 +41,7 @@ function Panel({ at, onClose }: { at: { top: number; right: number }; onClose():
   const { t } = useI18n();
   const p = useSound();
   const talk = useSyncExternalStore(onVoice, voiceOn);
+  const tv = useSyncExternalStore(onSoundPrefs, tvPlays), here = useSyncExternalStore(onSoundPrefs, tableHere);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.querySelector('button')?.focus({ preventScroll: true });
@@ -68,18 +69,24 @@ function Panel({ at, onClose }: { at: { top: number; right: number }; onClose():
           aria-pressed={!p.on}
           onClick={() => {
             setSound({ on: !p.on });
-            if (!p.on) setTimeout(() => sfx('good'), 120);
+            if (!p.on) setTimeout(() => sfx('good', { mine: true }), 120);
           }}
           data-testid="sound-mute"
         >
           <Speaker on={!p.on} size={20} /> {t(p.on ? 'sound.mute' : 'sound.unmute')}
         </button>
+        {tv && (
+          <>
+            {row('here', here, () => setTableHere(!here), !p.on)}
+            <p className="sound-tv" data-testid="sound-tv">{t(here ? 'sound.tvBoth' : 'sound.tvOnly')}</p>
+          </>
+        )}
         {row('music', p.music, () => setSound({ music: !p.music }), !p.on)}
-        {row('fx', p.fx, () => (setSound({ fx: !p.fx }), !p.fx && setTimeout(() => sfx('dice'), 60)), !p.on)}
+        {row('fx', p.fx, () => (setSound({ fx: !p.fx }), !p.fx && setTimeout(() => sfx('dice', { mine: true }), 60)), !p.on)}
         {canSpeak() && row('voice', talk, () => setVoice(!talk), !p.on)}
         <label className="sound-vol">
           <span>{t('sound.volume')}</span>
-          <input type="range" min={0} max={100} value={Math.round(p.vol * 100)} disabled={!p.on} style={{ ['--v' as any]: p.vol }} onChange={(e) => setSound({ vol: Number(e.target.value) / 100 })} onPointerUp={() => sfx('good')} onKeyUp={() => sfx('good')} data-testid="sound-vol" />
+          <input type="range" min={0} max={100} value={Math.round(p.vol * 100)} disabled={!p.on} style={{ ['--v' as any]: p.vol }} onChange={(e) => setSound({ vol: Number(e.target.value) / 100 })} onPointerUp={() => sfx('good', { mine: true })} onKeyUp={() => sfx('good', { mine: true })} data-testid="sound-vol" />
         </label>
       </div>
     </div>

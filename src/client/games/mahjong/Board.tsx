@@ -1,5 +1,6 @@
 import { sfx } from '../../sound/sound';
 import { useEffect, useRef, useState } from 'react';
+import { useTv } from '../../tv/on';
 import type { BoardProps } from '../registry';
 import { kindOf, type MAction, type MView } from '../../../games/mahjong/logic';
 import { useI18n } from '../../i18n';
@@ -91,11 +92,17 @@ export function MahjongBoard({ snap, send }: BoardProps) {
   const x0 = (w - cols * tw - d * (b.z + 1)) / 2 + d * b.z;
   const y0 = (h - rows * th - d * (b.z + 1)) / 2 + d * b.z;
 
+  // on the TV nobody taps: the pair is heard when it goes
+  const onTv = useTv(), was = useRef(v);
+  useEffect(() => {
+    if (onTv && v.deal === was.current.deal && v.left < was.current.left) sfx('match');
+    was.current = v;
+  }, [v.left, v.deal]);
   const tap = (id: number) => {
     const tile = v.tiles.find((x) => x.id === id);
     if (!tile || !live) return;
     if (!tile.free) {
-      sfx('no', { vol: 0.6 });
+      sfx('no', { vol: 0.6, mine: true });
       if (!calm()) els.current.get(id)?.animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], 240);
       return;
     }
@@ -107,7 +114,7 @@ export function MahjongBoard({ snap, send }: BoardProps) {
       setSel(null);
       return act({ t: 'pair', a: sel!, b: id });
     }
-    sfx('tile');
+    sfx('tile', { mine: true });
     setSel(id);
   };
 

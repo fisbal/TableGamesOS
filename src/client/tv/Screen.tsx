@@ -8,7 +8,7 @@ import { cleanNumber, isNumber, prettyNumber } from '../../net/tvbox';
 import { clientGame } from '../games/registry';
 import { useI18n } from '../i18n';
 import { tableLink } from '../../invite/link';
-import { silence, startSound } from '../sound/sound';
+import { audible, silence, startTvSound } from '../sound/sound';
 import { Avatar, AVATAR_COLORS, FacesProvider } from '../ui/Avatar';
 import { BragShow, preloadBrag, type BragItem } from '../ui/Brag';
 import { Brand } from '../ui/Brand';
@@ -70,8 +70,8 @@ export function TvScreen({ table }: { table: string }) {
   const send = useCallback((m: ClientMsg) => void (m.t === 'sync' && link.current?.send(m)), []);
 
   useEffect(() => {
-    if (table === 'app') silence();
-    else startSound();
+    // a phone that draws the TV itself sends its own sound along
+    const quiet = table === 'app' ? (silence(), () => {}) : startTvSound();
     const id = setTimeout(() => setSlow(true), 12000);
     let gone: ReturnType<typeof setTimeout>, since = 0;
     const tellAway = (on: boolean) => window.parent.postMessage({ tv: 'away', on }, location.origin);
@@ -101,13 +101,17 @@ export function TvScreen({ table }: { table: string }) {
     });
     link.current = l;
     // should a message ever get lost, the TV catches up by itself
-    const ask = setInterval(() => last.current && l.send({ t: 'watch' }), 8000);
+    const ask = setInterval(() => last.current && l.send({ t: 'watch', sound: audible() }), 8000);
+    let told = false;
+    const ear = setInterval(() => last.current && audible() !== told && l.send({ t: 'watch', sound: (told = audible()) }), 500);
     const moved = () => window.parent.dispatchEvent(new Event('tv-moved'));
     addEventListener('pointermove', moved);
     return () => {
       clearTimeout(id);
       clearTimeout(gone);
+      quiet();
       clearInterval(ask);
+      clearInterval(ear);
       removeEventListener('pointermove', moved);
       l.close();
     };
