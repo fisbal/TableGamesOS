@@ -78,7 +78,7 @@ export function ShelfGrid({ snap, onPick }: { snap: RoomSnapshot; onPick?(gameId
 }
 
 /** On a phone: the shelf in a window. The host's tap lights the game up everywhere at once. */
-export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: ClientMsg): void; onClose(): void }) {
+export function Shelf({ snap, send, onClose, onLeave }: { snap: RoomSnapshot; send(m: ClientMsg): void; onClose(): void; onLeave?(): void }) {
   const { t } = useI18n();
   const host = snap.players.find((p) => p.isHost);
   const isHost = host?.id === snap.you;
@@ -97,13 +97,26 @@ export function Shelf({ snap, send, onClose }: { snap: RoomSnapshot; send(m: Cli
     sfx('pick');
     if (!isHost) send({ t: 'wish', gameId: snap.wishes?.[snap.you] === gameId ? null : gameId });
     else if (gameId !== snap.gameId) send({ t: 'setGame', gameId, options: myOptions(gameId) });
+    // the lit game chosen once more on the controller: that one, let's play (Martin, 2026-12-29: "It says choosing a game but you can't choose")
+    else if (pad) take();
   };
   return (
     <div className="modal-back shelf-back" onClick={onClose}>
       <div className="modal shelf-modal" role="dialog" aria-modal aria-label={t('shelf.title')} onClick={(e) => e.stopPropagation()} data-testid="shelf">
         <h2 className="modal-title">{t('shelf.title')}</h2>
         {tv && !pad && <PadButton />}
-        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" open tall head={t('shelf.title')} title={t(`${snap.gameId}.name`)} fixed={REMOTE} />}
+        {pad && <Pad root={body} send={send} active beat={snap.rev} waiting="" open tall head={t('shelf.title')} title={t(`${snap.gameId}.name`)} fixed={REMOTE} menu={
+          <>
+            <button className="btn btn-ghost" data-shut onClick={onClose} data-testid="shelf-back">
+              {t('shelf.back')}
+            </button>
+            {onLeave && (
+              <button className="btn btn-ghost" data-shut onClick={onLeave} data-testid="shelf-leave">
+                {t('pad.leave')}
+              </button>
+            )}
+          </>
+        } />}
         <div className="shelf-body" ref={body}>
         <p className="muted shelf-sub">{isHost ? t('shelf.host') : t('shelf.guest', { name: host?.name ?? '' })}</p>
         <div className="shelf-scroll">

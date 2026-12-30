@@ -2,7 +2,7 @@
 import { webUrl } from '../../shared/site';
 import { inFrame, topWindow } from '../desk';
 
-interface Phone { paste(): string }
+interface Phone { paste(): string; /** since its second version */ camera?(): boolean }
 /** what the app lends the page; absent everywhere else */
 export const phone = (topWindow as unknown as { TableRemoteApp?: Phone }).TableRemoteApp;
 /** An Android device that could install it. With "Desktop site" the browser says that it is a computer: the frame tells. */

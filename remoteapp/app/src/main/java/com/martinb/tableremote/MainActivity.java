@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "TableRemote";
     private static final String HOME = "https://fisbal.github.io/TableGamesOS/remote/";
     private static final int INK = Color.parseColor("#0B0A08");
-    private static final int MIC = 1;
+    private static final int LEND = 1;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private String home = HOME;
@@ -97,13 +97,14 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(PermissionRequest r) {
-                main.post(() -> microphone(r));
+                main.post(() -> lend(r));
             }
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                if (String.valueOf(Uri.parse(home).getHost()).equals(r.getUrl().getHost())) return false;
+                boolean app = String.valueOf(r.getUrl().getPath()).endsWith(".apk"); // a new version: the browser downloads it
+                if (!app && String.valueOf(Uri.parse(home).getHost()).equals(r.getUrl().getHost())) return false;
                 // anything that is not ours belongs in the browser
                 if ("https".equals(r.getUrl().getScheme())) {
                     try {
@@ -156,26 +157,33 @@ public class MainActivity extends Activity {
             CharSequence t = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).coerceToText(MainActivity.this);
             return t == null ? "" : t.toString();
         }
+
+        /** This version can lend the camera (scanning the code on the TV). */
+        @JavascriptInterface
+        public boolean camera() {
+            return getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
+        }
     }
 
-    /** Talking at the table: only for our own page, only the microphone. */
-    private void microphone(PermissionRequest r) {
+    /** Talking at the table, scanning the TV: only for our own page, only the microphone or the camera, one at a time. */
+    private void lend(PermissionRequest r) {
         boolean ours = String.valueOf(Uri.parse(home).getHost()).equals(r.getOrigin().getHost());
-        boolean sound = r.getResources().length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r.getResources()[0]);
-        if (!ours || !sound) {
+        String what = r.getResources().length != 1 ? null : PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r.getResources()[0]) ? Manifest.permission.RECORD_AUDIO
+            : PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r.getResources()[0]) ? Manifest.permission.CAMERA : null;
+        if (!ours || what == null) {
             r.deny();
-        } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        } else if (checkSelfPermission(what) == PackageManager.PERMISSION_GRANTED) {
             r.grant(r.getResources());
         } else {
             if (asked != null) asked.deny();
             asked = r;
-            requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MIC);
+            requestPermissions(new String[] {what}, LEND);
         }
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] names, int[] results) {
-        if (code != MIC || asked == null) return;
+        if (code != LEND || asked == null) return;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) asked.grant(asked.getResources());
         else asked.deny();
         asked = null;

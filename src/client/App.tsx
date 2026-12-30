@@ -1,7 +1,7 @@
-import { cleanName } from '../net/host';
+import { cleanName, type SavedRoom } from '../net/host';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMsg, RoomSnapshot } from '../shared/types';
-import { hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink, type VoiceMsg } from '../net/peer';
+import { forgetTables, hostRoom, joinRoom, lastSession, savedHostRoom, type LinkStatus, type RoomLink, type VoiceMsg } from '../net/peer';
 import { soloRoom } from '../net/solo';
 import { CLIENT_GAMES, clientGame } from './games/registry';
 import { useI18n } from './i18n';
@@ -29,12 +29,18 @@ import { ClipPlayer } from './voice/clips';
 
 startSound();
 
+type Aim = { n: string; playing: boolean };
+
 export function App() {
   const { t, lang } = useI18n();
   const [link, setLink] = useState<RoomLink | null>(null);
   const [snap, setSnap] = useState<RoomSnapshot | null>(null);
   const [status, setStatus] = useState<LinkStatus>('closed');
   const [notice, setNotice] = useState<string | null>(null);
+  /** this controller waits for its owner's yes, given on their other device */
+  const [hold, setHold] = useState(false);
+  /** a controller asks to play for this person's seat */
+  const [twin, setTwin] = useState('');
   const toasts = useToasts();
   const push = toasts.push;
   const linkRef = useRef<RoomLink | null>(null);
@@ -95,8 +101,13 @@ export function App() {
     };
   }, [voice]);
 
+  /** the TV whose table the controller is joining */
+  const aim = useRef<Aim | null>(null);
+  const freshRef = useRef((_: string) => {});
   const events = useCallback(
     () => ({
+      onTwin: setTwin,
+      onHold: () => setHold(true),
       onSnapshot: (s: RoomSnapshot) => {
         setSnap(s);
         voiceRef.current?.live.update(s);
@@ -109,6 +120,16 @@ export function App() {
       onStatus: (s: LinkStatus) => setStatus(s),
       onClosed: (reason: string) => {
         endVoice(false);
+        // the table ran on this very device, and nobody else runs it now: it opens again as it was
+        const mine = reason === 'err.noRoom' && linkRef.current ? savedHostRoom(linkRef.current.code) : null;
+        if (mine) return againRef.current(mine);
+        // a TV that answers can always be used: the table it still showed is gone, so it gets a new one. A game that was going on is left to the player
+        const to = aim.current;
+        aim.current = null;
+        if (reason === 'err.noRoom' && to && !to.playing) {
+          push('remote.fresh');
+          return freshRef.current(to.n);
+        }
         linkRef.current = null;
         setLink(null);
         setSnap(null);
@@ -125,6 +146,8 @@ export function App() {
 
   const open = (l: RoomLink) => {
     linkRef.current = l;
+    setHold(false);
+    setTwin('');
     endVoice(false);
     const send = (m: ClientMsg) => l.send(m);
     voiceRef.current = { live: new LiveVoice(send, setVoiceErr), clips: new ClipPlayer(send) };
@@ -158,7 +181,10 @@ export function App() {
     history.replaceState(null, '', `${location.pathname}?solo=${gameId}`);
     open(soloRoom({ gameId, name: name || 'Solo', avatar: myAvatar() }, events()));
   };
-  const join = (code: string, name: string) => open(joinRoom({ code, name, avatar: myAvatar() }, events()));
+  const join = (code: string, name: string, tv?: Aim) => {
+    aim.current = tv ?? null;
+    open(joinRoom({ code, name, avatar: myAvatar() }, events()));
+  };
   const resume = () => {
     const last = lastSession();
     if (!last) return;
@@ -171,6 +197,17 @@ export function App() {
       history.replaceState(null, '', location.pathname);
       setNotice('err.noRoom');
     } else join(last.code, name);
+  };
+  // the controller of the host: it may be put down, or close the table
+  const boss = !!link && (link.isHost || (!!snap?.twin && !!snap.players.find((p) => p.id === snap.you)?.isHost));
+  freshRef.current = (n) => onTv(n, cleanName(localStorage.getItem('tgos.name')));
+  const againRef = useRef((_: SavedRoom) => {});
+  againRef.current = (saved) => open(hostRoom({ gameId: saved.gameId, name: cleanName(localStorage.getItem('tgos.name')), avatar: myAvatar(), restore: saved }, events()));
+  /** the way out that always works: no table, no question, the first page (Martin, 2026-12-29: "We need to have a reset we are locked") */
+  const reset = () => {
+    leave();
+    forgetTables();
+    location.replace(location.pathname);
   };
   const leave = () => {
     setAskLeave(false);
@@ -290,10 +327,17 @@ export function App() {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
-    if (!link || snap) return;
+    if (!link || snap || hold) return;
     const id = setTimeout(() => setSlow(true), 12000);
     return () => clearTimeout(id);
-  }, [link, !!snap]);
+  }, [link, !!snap, hold]);
+
+  // the question goes away when nobody waits for its answer any more
+  useEffect(() => {
+    if (!twin) return;
+    const id = setTimeout(() => setTwin(''), 44_000);
+    return () => clearTimeout(id);
+  }, [twin]);
 
   // A reload while at a table takes you straight back to it.
   useEffect(() => {
@@ -339,15 +383,30 @@ export function App() {
   const padOn = usePadOn();
   let screen;
   if (!link) {
-    screen = REMOTE ? <RemoteHome onJoin={join} onTv={onTv} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} /> : <Home onCreate={create} onTogether={together} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
+    screen = REMOTE ? <RemoteHome onJoin={join} onTv={onTv} onResume={resume} onReset={reset} notice={notice} clearNotice={() => setNotice(null)} /> : <Home onCreate={create} onTogether={together} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;
   } else if (!snap) {
     screen = REMOTE ? (
-      <Console page="wait" title={t('remote.name')} head={t(status === 'reconnecting' ? 'status.reconnecting' : 'status.connecting')}>
+      <Console page="wait" title={t('remote.name')} head={t(hold ? 'twin.holdHead' : status === 'reconnecting' ? 'status.reconnecting' : 'status.connecting')}>
         <div className="spinner" />
+        {hold && <p className="connecting-hint" data-testid="twin-hold">{t('twin.hold')}</p>}
         {slow && <p className="connecting-hint">{t('status.slow')}</p>}
         <button className="btn btn-ghost" onClick={leave} data-testid="back">
           {t('room.leave')}
         </button>
+        {slow && !hold && aim.current && (
+          <button className="btn btn-gold" onClick={() => {
+            const { n } = aim.current!;
+            leave();
+            freshRef.current(n);
+          }} data-testid="fresh">
+            {t('remote.newTable')}
+          </button>
+        )}
+        {slow && (
+          <button className="btn btn-ghost" onClick={reset} data-testid="reset">
+            ↺ {t('remote.reset')}
+          </button>
+        )}
       </Console>
     ) : (
       <div className="connecting">
@@ -377,24 +436,45 @@ export function App() {
           <FloatingReactions items={floats} name={(id) => snap.players.find((p) => p.id === id)?.name ?? ''} />
         </>
       )}
+      {twin && link && (
+        <div className="modal-back twin-ask" role="alertdialog" aria-modal="true">
+          <div className="modal leave-modal" data-testid="twin-ask">
+            <h2 className="modal-title">{t('twin.ask')}</h2>
+            <p className="modal-note">{t('twin.askNote')}</p>
+            <div className="modal-actions">
+              {[true, false].map((yes) => (
+                <button key={String(yes)} className={'btn ' + (yes ? 'btn-gold' : 'btn-ghost')} onClick={() => (link.send({ t: 'twin', id: twin, yes }), setTwin(''))} data-testid={yes ? 'twin-yes' : 'twin-no'}>
+                  {t(yes ? 'twin.yes' : 'twin.no')}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {askLeave && link && snap && (
         <div className="modal-back" role="dialog" aria-modal="true" onClick={() => setAskLeave(false)}>
           <div className="modal leave-modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">{t(!link.isHost ? 'room.leaveAsk' : snap.status === 'playing' ? 'room.stopAsk' : 'room.leaveAskHost')}</h2>
-            {link.isHost && snap.status !== 'lobby' && <p className="modal-note">{t('room.anotherNote')}</p>}
-            {!link.isHost && snap.status !== 'lobby' && <p className="modal-note">{t('room.leaveGameNote')}</p>}
+            <h2 className="modal-title">{t(!boss || snap.twin ? 'room.leaveAsk' : snap.status === 'playing' ? 'room.stopAsk' : 'room.leaveAskHost')}</h2>
+            {snap.twin && boss && <p className="modal-note">{t('twin.leaveNote')}</p>}
+            {boss && !snap.twin && snap.status !== 'lobby' && <p className="modal-note">{t('room.anotherNote')}</p>}
+            {!boss && snap.status !== 'lobby' && <p className="modal-note">{t('room.leaveGameNote')}</p>}
             <div className="modal-actions">
               <button className="btn btn-gold" onClick={() => setAskLeave(false)} data-testid="stay">
                 {t('room.stay')}
               </button>
-              {link.isHost && snap.status !== 'lobby' && (
+              {boss && snap.status !== 'lobby' && (
                 <button className="btn btn-ghost" onClick={another} data-testid="another">
                   {t('room.another')}
                 </button>
               )}
               <button className="btn btn-ghost" onClick={leave} data-testid="confirm-leave">
-                {t(link.isHost ? 'room.close' : 'room.leave')}
+                {t(link.isHost ? 'room.close' : snap.twin ? 'twin.leave' : 'room.leave')}
               </button>
+              {boss && snap.twin && (
+                <button className="btn btn-ghost" onClick={() => (setAskLeave(false), link.send({ t: 'close' }))} data-testid="twin-close">
+                  {t('room.close')}
+                </button>
+              )}
             </div>
           </div>
         </div>

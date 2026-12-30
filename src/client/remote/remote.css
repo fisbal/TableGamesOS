@@ -100,3 +100,10 @@
 .modal.rem-get > .btn { text-decoration: none; align-self: stretch; text-align: center; justify-content: center; }
 .rem-url { color: var(--gold-hi); overflow-wrap: anywhere; user-select: all; }
 .tv-btn img { border-radius: 6px; }
+
+.rc-scan { border-color: var(--gold); background: linear-gradient(180deg, #2b5f4b, #143a2b); }
+.rem .tv-mine li { flex-wrap: wrap; }
+.rem .tv-row { flex: 1; width: auto; }
+.rc-free { flex: 1 0 100%; min-height: 44px; border: 0; border-top: 1px solid rgba(217,179,86,.3); background: none; color: var(--gold-hi); font: inherit; font-weight: 650; cursor: pointer; }
+.rc-leave { align-self: center; min-height: 44px; padding: 8px 18px; border: 0; background: none; color: #d8e3dc; font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.twin-ask { z-index: 90; }

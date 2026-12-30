@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { callBox, cleanNumber, forgetTv, isNumber, myTvs, prettyNumber, rememberTv, renameTv } from '../../net/tvbox';
+import { callBox, cleanNumber, forgetTv, isNumber, myTvs, prettyNumber, readScan, rememberTv, renameTv } from '../../net/tvbox';
 import { useI18n } from '../i18n';
+import { canScan, ScanIcon, Scanner } from '../scan/Scanner';
 import { tv, useTv } from './phone';
 import './button.css';
 
@@ -31,6 +32,7 @@ export function TvButton({ code }: { code: string }) {
   const [mine, setMine] = useState(myTvs);
   const [typing, setTyping] = useState(!mine.length);
   const [number, setNumber] = useState('');
+  const [scan, setScan] = useState(false);
   const [busy, setBusy] = useState('');
   const [wrong, setWrong] = useState('');
   const [edit, setEdit] = useState<{ n: string; name: string } | null>(null);
@@ -70,7 +72,7 @@ export function TvButton({ code }: { code: string }) {
         <Icon /> {t(on ? 'tv.on' : 'tv.show')}
       </button>
       {open && createPortal(
-        <div className="modal-back" role="dialog" aria-modal="true" aria-label={t('tv.show')} onClick={() => setOpen(false)}>
+        <div className="modal-back" role="dialog" aria-modal="true" aria-label={t('tv.show')} onClick={() => (setOpen(false), setScan(false))}>
           <div className="modal tv-modal" onClick={(e) => e.stopPropagation()} data-testid="tv-modal">
             <h2 className="modal-title">{t(on ? 'tv.on' : 'tv.show')}</h2>
             <p>{t(on ? 'tv.onNote' : 'tv.note')}</p>
@@ -163,6 +165,20 @@ export function TvButton({ code }: { code: string }) {
                       ＋ {t('tv.send.other')}
                     </button>
                   )}
+                  {canScan && !scan && (
+                    <button className="btn btn-ghost tv-scan" onClick={() => (setScan(true), setWrong(''))} data-testid="tv-scan">
+                      <ScanIcon /> {t('scan.go')}
+                    </button>
+                  )}
+                  {scan && (
+                    <Scanner
+                      onText={(s) => {
+                        const { box } = readScan(s);
+                        if (box) setScan(false), void send(box);
+                        return !!box;
+                      }}
+                    />
+                  )}
                   {wrong && <p className="tv-warn" role="alert">{t(wrong)}</p>}
                   <details>
                     <summary data-testid="tv-get">{t('tv.get')}</summary>
@@ -181,7 +197,7 @@ export function TvButton({ code }: { code: string }) {
                 )}
               </>
             )}
-            <button className="btn btn-ghost" onClick={() => setOpen(false)}>
+            <button className="btn btn-ghost" onClick={() => (setOpen(false), setScan(false))}>
               {t('tv.close')}
             </button>
           </div>

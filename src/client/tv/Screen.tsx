@@ -3,7 +3,8 @@ import qrcode from 'qrcode-generator';
 import type { ClientMsg, HostMsg, RoomSnapshot } from '../../shared/types';
 import { MAX_PLAYERS } from '../../shared/types';
 import { GAMES } from '../../games/registry';
-import { joinRoom, type RoomLink } from '../../net/peer';
+import { joinRoom, type LinkStatus, type RoomLink } from '../../net/peer';
+import { cleanNumber, isNumber, prettyNumber } from '../../net/tvbox';
 import { clientGame } from '../games/registry';
 import { useI18n } from '../i18n';
 import { tableLink } from '../../invite/link';
@@ -20,10 +21,15 @@ import { OnTv } from './table';
 import './tv.css';
 
 
+/** in our TV app: this TV's own number, always in sight, so that another phone can take the TV at any time */
+const BOX = cleanNumber(new URLSearchParams(location.search).get('box') ?? '');
+/** the phone that runs the table is given this long to come back before the TV shows its number again */
+const AWAY_MS = 40_000;
+
 const bare = (s: string) => s.replace(/^🤖\s*/, '');
 
 /** Where the table comes from: the phone that holds this page (`app`), or the network. */
-function plugIn(table: string, on: { msg(m: HostMsg): void; closed(reason: string): void }): Pick<RoomLink, 'send' | 'close'> {
+function plugIn(table: string, on: { msg(m: HostMsg): void; closed(reason: string): void; line(s: LinkStatus): void }): Pick<RoomLink, 'send' | 'close'> {
   if (table !== 'app')
     return joinRoom(
       { code: table, name: '', watch: true },
@@ -34,7 +40,7 @@ function plugIn(table: string, on: { msg(m: HostMsg): void; closed(reason: strin
         onPad: (from, pad) => on.msg({ t: 'pad', from, pad }),
         onLive: (data) => on.msg({ t: 'live', data }),
         onError: () => {},
-        onStatus: () => {},
+        onStatus: on.line,
         onClosed: on.closed,
       },
     );
@@ -67,8 +73,17 @@ export function TvScreen({ table }: { table: string }) {
     if (table === 'app') silence();
     else startSound();
     const id = setTimeout(() => setSlow(true), 12000);
+    let gone: ReturnType<typeof setTimeout>, since = 0;
+    const tellAway = (on: boolean) => window.parent.postMessage({ tv: 'away', on }, location.origin);
     const l = plugIn(table, {
       closed: (reason) => setClosed(reason),
+      line: (s) => {
+        if (s === 'connecting') return;
+        clearTimeout(gone);
+        if (s === 'open') tellAway(false);
+        else if (s === 'reconnecting') gone = setTimeout(() => tellAway(true), Math.max(0, AWAY_MS - (Date.now() - (since ||= Date.now()))));
+        if (s === 'open') since = 0;
+      },
       msg: (m) => {
         // the answer to our own question, below: only news is drawn
         if (m.t === 'snapshot') (m.snap.rev !== last.current?.rev || m.snap.status !== last.current.status) && setSnap((last.current = m.snap));
@@ -91,6 +106,7 @@ export function TvScreen({ table }: { table: string }) {
     addEventListener('pointermove', moved);
     return () => {
       clearTimeout(id);
+      clearTimeout(gone);
       clearInterval(ask);
       removeEventListener('pointermove', moved);
       l.close();
@@ -174,7 +190,11 @@ export function TvScreen({ table }: { table: string }) {
         <header className="tv-bar">
           <Brand small />
           <b className="tv-name">{t(snap.status === 'lobby' ? 'shelf.title' : `${snap.gameId}.name`)}</b>
-          <span className="tv-code">{snap.status === 'lobby' ? '' : snap.code}</span>
+          <span className="tv-code">
+            {snap.status !== 'lobby' && <b>{snap.code}</b>}
+            {isNumber(BOX) && <small data-testid="tv-own">{t(snap.status === 'lobby' ? 'tv.own' : 'tv.ownShort', { n: prettyNumber(BOX) })}</small>}
+            {isNumber(BOX) && snap.status === 'lobby' && <i>{t('tv.ownBack')}</i>}
+          </span>
         </header>
         <main className={snap.status === 'lobby' ? 'tv-main' : 'tv-main felt' + (cg.solo ? ' is-solo' : '')} ref={main}>
           {snap.status === 'lobby' ? <TvLobby snap={snap} host={host} /> : <OnTv.Provider value={true}><cg.Board key={snap.gameId} snap={{ ...snap, players: everyone }} send={send} live={live} playerName={name} playerColor={color} /></OnTv.Provider>}
@@ -215,7 +235,8 @@ function TvLobby({ snap, host }: { snap: RoomSnapshot; host: string }) {
   const cg = clientGame(snap.gameId)!;
   const game = GAMES[snap.gameId]!;
   const max = cg.solo ? MAX_PLAYERS : Math.min(MAX_PLAYERS, game.maxPlayers);
-  const url = tableLink(snap.code);
+  // the controller, or "Show on the TV" of another phone, also finds this TV in it
+  const url = tableLink(snap.code) + (isNumber(BOX) ? '&box=' + BOX : '');
   const qr = useMemo(() => {
     const q = qrcode(0, 'M');
     q.addData(url);

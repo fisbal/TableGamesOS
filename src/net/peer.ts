@@ -7,6 +7,7 @@
  */
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
 import type { ClientMsg, HostMsg, PadView, RoomSnapshot } from '../shared/types';
+import { REMOTE } from '../shared/site';
 import { fit } from './fit';
 import { RoomHost, newRoomCode, type SavedRoom } from './host';
 
@@ -27,6 +28,10 @@ export interface LinkEvents {
   onPad?(from: string, pad: PadView | null): void;
   /** Voice: call set-up from another player, or the sound of a voice message. */
   onVoice?(msg: VoiceMsg): void;
+  /** a controller wants to play for this person's seat: answered with `twin` */
+  onTwin?(id: string): void;
+  /** this controller waits for that answer */
+  onHold?(): void;
 }
 
 export type VoiceMsg = Extract<HostMsg, { t: 'rtc' | 'clipData' | 'clipGone' }>;
@@ -40,6 +45,16 @@ export interface RoomLink {
   code: string;
   isHost: boolean;
 }
+
+/** Nobody looks at this page now: the phone is locked, or shows another app. In an app that goes on in the background only the focus tells. */
+const unseen = () => document.hidden || !document.hasFocus();
+/** how long somebody has to answer "is this controller yours?" */
+/**
+ * A phone that is switched off, or an app that Android stops, says no goodbye, and the browser does not tell the others: the TV went on showing
+ * the last picture of a table that was gone (Martin, 2026-12-29: "we are locked"). So every guest and TV asks now and then, and no answer means gone.
+ */
+const ASK_MS = 5000, DEAF_MS = 20_000;
+const TWIN_MS = 45_000;
 
 export const PREFIX = 'tgos-';
 const env = (import.meta as any).env ?? {};
@@ -135,6 +150,14 @@ export const store = {
 };
 
 export const savedHostRoom = (code: string) => store.get<SavedRoom>('tgos.host.' + code);
+/** Forgets every table this device was at, or ran (the controller's Reset). Name, character, TVs and choices stay. */
+export function forgetTables() {
+  try {
+    for (const k of Object.keys(localStorage)) if (/^tgos\.(last$|host\.|guest\.|line\.(?!box))/.test(k)) localStorage.removeItem(k);
+  } catch {
+    /* private mode */
+  }
+}
 export const guestToken = (code: string) => store.get<string>('tgos.guest.' + code) ?? undefined;
 export const lastSession = () => store.get<{ code: string; role: 'host' | 'guest' }>('tgos.last');
 
@@ -186,6 +209,11 @@ export function hostRoom(
 ): RoomLink {
   let code = opts.restore?.code ?? newRoomCode();
   const conns = new Map<string, DataConnection>();
+  /** controllers of people who also sit here with another device: they see and play the same seat (Martin, 2026-12-29: "I want the table be playable with remote") */
+  const twins = new Map<string, Set<DataConnection>>();
+  /** guests whose device is out of sight */
+  const away = new Set<string>();
+  const asked = new Map<string, (yes: boolean) => void>();
   /** TVs plugged into this device */
   const tvs = new Map<string, (msg: HostMsg) => void>();
   let peer: Peer | null = null;
@@ -193,7 +221,12 @@ export function hostRoom(
   let attempts = 0;
   let opened = false; // once players know the code, it must never change
 
+  /** what a controller gets: all but the live voice, which stays on the other device */
+  const forTwin = (msg: HostMsg): HostMsg | null =>
+    msg.t === 'rtc' || msg.t === 'twinAsk' ? null : msg.t === 'snapshot' ? { t: 'snapshot', snap: { ...msg.snap, voice: false, twin: true } } : msg;
   const deliver = (playerId: string, msg: HostMsg) => {
+    const also = twins.get(playerId)?.size ? forTwin(msg) : null;
+    if (also) for (const c of twins.get(playerId)!) if (c.open) sendQuick(c, fit(also));
     if (playerId === host.hostId) {
       queueMicrotask(() => {
         if (msg.t === 'snapshot') ev.onSnapshot(msg.snap);
@@ -248,8 +281,42 @@ export function hostRoom(
     peer.on('connection', (conn) => {
       let playerId: string | null = null;
       let tv: string | null = null;
+      let twin = false, held = false;
+      /** this controller plays for that seat from now on */
+      const pair = (id: string) => {
+        const seat = host.room.players.find((x) => x.id === id);
+        if (!seat || !conn.open) return;
+        playerId = id;
+        twin = true;
+        (twins.get(id) ?? twins.set(id, new Set()).get(id)!).add(conn);
+        conn.send({ t: 'welcome', playerId: id, token: seat.token } satisfies HostMsg);
+        conn.send(fit(forTwin({ t: 'snapshot', snap: host.snapshotFor(id) })!));
+      };
+      /** `false`: no twin, the usual hello follows */
+      const twinOf = (msg: Extract<ClientMsg, { t: 'hello' }>, hello: () => void): boolean => {
+        const seat = msg.remote ? host.seatOf(msg.name, msg.token) : undefined;
+        if (!seat || (seat.id !== host.hostId && !conns.get(seat.id)?.open)) return false;
+        if (seat.token === msg.token || (seat.id === host.hostId ? unseen() : away.has(seat.id))) return pair(seat.id), true;
+        // the same name is no proof, and cards are secret: the person is asked on the device they play with
+        const id = Math.random().toString(36).slice(2);
+        const end = (yes: boolean | null) => {
+          if (!asked.delete(id)) return;
+          clearTimeout(timer);
+          if (yes) pair(seat.id);
+          else if (yes === false) (held = false), hello();
+          else if (conn.open) conn.send({ t: 'error', key: 'err.twin' } satisfies HostMsg), setTimeout(() => conn.close(), 300);
+        };
+        const timer = setTimeout(() => end(null), TWIN_MS);
+        asked.set(id, end);
+        held = true;
+        conn.send({ t: 'hold' } satisfies HostMsg);
+        if (seat.id === host.hostId) ev.onTwin?.(id);
+        else deliver(seat.id, { t: 'twinAsk', id });
+        return true;
+      };
       conn.on('data', (raw) => {
         const msg = raw as ClientMsg;
+        if (msg?.t === 'there') return void conn.send({ t: 'here' } satisfies HostMsg);
         if (tv) return host.fromScreen(tv, msg);
         if (!playerId && msg?.t === 'watch') {
           tv = host.watch();
@@ -258,8 +325,9 @@ export function hostRoom(
           return host.fromScreen(tv, msg);
         }
         if (!playerId) {
-          if (msg?.t !== 'hello') return;
-          const res = host.hello(msg.name, msg.token, msg.avatar);
+          if (msg?.t !== 'hello' || held) return;
+          const hello = () => {
+            const res = host.hello(msg.name, msg.token, msg.avatar);
           if (!res.ok) {
             // Voted out while offline: tell the device to stop reconnecting.
             const out: HostMsg = res.error.startsWith('closed.') ? { t: 'closed', reason: res.error } : { t: 'error', key: res.error };
@@ -273,7 +341,21 @@ export function hostRoom(
           conns.set(playerId, conn);
           conn.send({ t: 'welcome', playerId, token: res.token } satisfies HostMsg);
           conn.send(fit({ t: 'snapshot', snap: host.snapshotFor(playerId) }));
+          };
+          if (!twinOf(msg, hello)) hello();
           return;
+        }
+        if (msg.t === 'twin') return asked.get(msg.id)?.(!!msg.yes);
+        if (msg.t === 'away') return void (msg.on ? away.add(playerId) : away.delete(playerId));
+        if (twin) {
+          if (msg.t === 'close') {
+            if (playerId !== host.hostId) return;
+            link.close();
+            return ev.onClosed('closed.remote');
+          }
+          // the controller is put down, the seat stays with the other device
+          if (msg.t === 'leave' && (playerId === host.hostId || conns.has(playerId))) return void setTimeout(() => conn.close(), 100);
+          if (msg.t === 'voice') return;
         }
         host.handle(playerId, msg);
         if (msg.t === 'leave') {
@@ -286,9 +368,15 @@ export function hostRoom(
           conns.delete(tv);
           host.unwatch(tv);
         }
-        if (playerId && conns.get(playerId) === conn) {
+        if (!playerId) return;
+        const others = twins.get(playerId);
+        if (others?.delete(conn)) {
+          host.handle(playerId, { t: 'pad', pad: null });
+          if (playerId !== host.hostId && !others.size && !conns.has(playerId)) host.disconnected(playerId);
+        } else if (conns.get(playerId) === conn) {
           conns.delete(playerId);
-          host.disconnected(playerId);
+          away.delete(playerId);
+          if (!others?.size) host.disconnected(playerId);
         }
       });
     });
@@ -330,12 +418,12 @@ export function hostRoom(
   };
   document.addEventListener('visibilitychange', onVisible);
 
-  return {
+  const link: RoomLink = {
     get code() {
       return code;
     },
     isHost: true,
-    send: (msg) => host.handle(host.hostId, msg),
+    send: (msg) => (msg.t === 'twin' ? asked.get(msg.id)?.(msg.yes) : host.handle(host.hostId, msg)),
     screen(show) {
       const id = host.watch();
       tvs.set(id, show);
@@ -351,7 +439,7 @@ export function hostRoom(
       closed = true;
       host.stop();
       document.removeEventListener('visibilitychange', onVisible);
-      for (const c of conns.values()) {
+      for (const c of [...conns.values(), ...[...twins.values()].flatMap((x) => [...x])]) {
         try {
           c.send({ t: 'closed', reason: 'closed.hostLeft' } satisfies HostMsg);
         } catch {
@@ -364,6 +452,7 @@ export function hostRoom(
       setTimeout(() => peer?.destroy(), 300);
     },
   };
+  return link;
 }
 
 /* ----------------------------------------------------------------- guest */
@@ -376,6 +465,8 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
   let closed = false;
   let everOpen = false;
   let retries = 0;
+  /** the table runs in another window of this same browser: its way back belongs to that window */
+  const own = () => !!savedHostRoom(code);
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const finish = (reason: string) => {
@@ -404,6 +495,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
     }
     conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
     const c = conn;
+    let heard = 0, asked = 0;
     // A link that never opens (blocked by a strict NAT) gives no error: try again.
     const openTimer = setTimeout(() => {
       if (conn === c && !c.open && !closed) {
@@ -418,23 +510,53 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
     }, 15000);
     c.on('open', () => {
       clearTimeout(openTimer);
-      c.send(opts.watch ? ({ t: 'watch' } satisfies ClientMsg) : ({ t: 'hello', name: opts.name, token: guestToken(code), avatar: opts.avatar } satisfies ClientMsg));
+      c.send(opts.watch ? ({ t: 'watch' } satisfies ClientMsg) : ({ t: 'hello', name: opts.name, token: guestToken(code), avatar: opts.avatar, ...(REMOTE && { remote: true }) } satisfies ClientMsg));
+      c.send({ t: 'there' } satisfies ClientMsg);
+      // every host answers a TV
+      if (opts.watch) heard = Date.now();
     });
+    const ask = setInterval(() => {
+      if (conn !== c || closed) return clearInterval(ask);
+      if (!c.open) return;
+      const now = Date.now();
+      // this device itself slept: a new chance first
+      if (now - asked > ASK_MS * 3) heard = heard && now;
+      asked = now;
+      // a host with an older version never answers `there`: it is not judged
+      if (heard && now - heard > DEAF_MS) {
+        clearInterval(ask);
+        conn = null;
+        c.close();
+        return retry();
+      }
+      c.send({ t: 'there' } satisfies ClientMsg);
+    }, ASK_MS);
     c.on('data', (raw) => {
       const msg = raw as HostMsg;
+      if (heard) heard = Date.now();
       switch (msg?.t) {
+        case 'here':
+          heard = Date.now();
+          break;
         case 'welcome':
           everOpen = true;
           retries = 0;
           if (!opts.watch) {
             store.set('tgos.guest.' + code, msg.token);
-            store.set('tgos.last', { code, role: 'guest' });
+            if (!own()) store.set('tgos.last', { code, role: 'guest' });
           }
+          if (!opts.watch && unseen()) c.send({ t: 'away', on: true } satisfies ClientMsg);
           ev.onStatus('open');
           ev.onWelcome?.(msg.playerId, msg.token, code);
           break;
         case 'snapshot':
           ev.onSnapshot(msg.snap);
+          break;
+        case 'hold':
+          ev.onHold?.();
+          break;
+        case 'twinAsk':
+          ev.onTwin?.(msg.id);
           break;
         case 'react':
           ev.onReact?.(msg.from, msg.emoji, msg.id);
@@ -460,7 +582,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
         case 'closed':
           if (!opts.watch) {
             store.del('tgos.guest.' + code);
-            store.del('tgos.last');
+            if (!own()) store.del('tgos.last');
           }
           finish(msg.reason);
           break;
@@ -506,19 +628,25 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
     }
   };
   document.addEventListener('visibilitychange', onVisible);
+  // the host must know whether anybody looks at this device: a controller may then take over without a question
+  const seen = new AbortController();
+  const look = () => !closed && conn?.open && !opts.watch && void conn.send({ t: 'away', on: unseen() } satisfies ClientMsg);
+  document.addEventListener('visibilitychange', look, { signal: seen.signal });
+  for (const e of ['focus', 'blur']) addEventListener(e, look, { signal: seen.signal });
 
   return {
     code,
     isHost: false,
     send(msg) {
       if (conn?.open) sendQuick(conn, msg);
-      else ev.onError('err.offline');
+      else if (!['pad', 'sync', 'watch', 'voice'].includes(msg.t)) ev.onError('err.offline');
     },
     close() {
       if (conn?.open) conn.send({ t: 'leave' } satisfies ClientMsg);
       document.removeEventListener('visibilitychange', onVisible);
       // The seat token stays, so coming back with the same code returns to the same seat.
-      if (!opts.watch) store.del('tgos.last');
+      seen.abort();
+      if (!opts.watch && !own()) store.del('tgos.last');
       finish('closed.left');
     },
   };

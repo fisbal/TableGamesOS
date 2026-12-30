@@ -30,7 +30,7 @@ export function RemoteLobby({ snap, link, onLeave, shelf, setShelf }: { snap: Ro
   };
   const addBot = () => link.send({ t: 'addBot' });
   // the shelf of games is a console of its own: never two at a time
-  if (shelf) return <Shelf snap={snap} send={link.send} onClose={() => setShelf(false)} />;
+  if (shelf) return <Shelf snap={snap} send={link.send} onClose={() => setShelf(false)} onLeave={onLeave} />;
   return (
     <Console
         page="lobby"
@@ -104,6 +104,9 @@ export function RemoteLobby({ snap, link, onLeave, shelf, setShelf }: { snap: Ro
             )}
           </div>
         )}
+        <button className="rc-leave" onClick={onLeave} data-testid="lobby-leave">
+          {t('pad.leave')}
+        </button>
       </Console>
   );
 }
