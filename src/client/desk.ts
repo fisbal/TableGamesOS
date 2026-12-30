@@ -35,7 +35,7 @@ export function asPhone(): boolean {
   window.__deskFrame = true;
   const f = document.createElement('iframe');
   f.title = document.title;
-  f.allow = 'autoplay; microphone; clipboard-read; clipboard-write; fullscreen; screen-wake-lock; web-share';
+  f.allow = 'autoplay; microphone; camera; clipboard-read; clipboard-write; fullscreen; screen-wake-lock; web-share';
   f.style.cssText = 'position:fixed;left:0;top:0;border:0;transform-origin:0 0';
   // In that mode the browser zooms by itself (a tap in a field, two quick taps, two thumbs on the console) and the console leaves no place to
   // pinch it back (Martin, 2026-12-29: "The zoom locks"). So the frame does not fill the page but the part of it that is seen, whatever the zoom.

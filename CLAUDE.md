@@ -143,3 +143,10 @@
   `backface-visibility`, `preserve-3d`, `will-change` or an SVG noise filter, and write `.game-card:hover` only inside `@media (hover: hover)` (a finger that scrolls counts as hovering). `src/client/light.ts`: 4 GB or less =
   `.is-light` (`light.css`: no endless lights, no blurred glass; `sharp()` for 3D). The page refuses browser translation (`translate="no"`): Chrome moves the words into its own tags and React then fails. `Rescue.tsx` around the app loads the page
   again and returns to the same game; `three/loss.ts` builds a 3D board again when the phone took its graphics away. Live check: `scripts/check-light.mjs`.
+- Never locked, and the controller has its owner's seat (Martin, 2026-12-29: "I can't leave the table", "We need to have a reset we are locked"): every screen of the controller has a way out (`Shelf` menu, `RemoteLobby`, "Free this TV", Reset =
+  `forgetTables`). A device that is switched off says no goodbye: guests and TVs ask `there` every 5 s, the host answers `here`, 20 s of silence = gone (`joinRoom`; a host with an older version is never judged by a guest). The TV then shows its number again
+  after about a minute (`Box.tsx`). A TV that answers can always be used: its table does not (`err.noRoom`) = the controller opens its own saved table again, or a new one for that TV (`aim` in `App.tsx`); after a game it asks for one press. A controller with the
+  name of somebody at the table plays from that seat (`twin` in `src/net/peer.ts`): at once when nobody looks at the other device, else the other device is asked. Both devices must run this version.
+  Scanning (`src/client/scan/`): ZXing, the TV's number and table are in its QR code; not inside the hub's Android game app, which has no camera permission. Live checks: `scripts/check-locked.mjs`, `scripts/check-scan.mjs`, and `TWIN=1 scripts/check-pad.mjs`.
+  When a game ends the controller stays a console (`onConsole` in `GameScreen.tsx`; the show is on the TV): `scripts/check-remote-end.mjs`.
+  A press on the middle of the joystick = OK (`stick.ts`), and OK on the game that is already lit opens it.

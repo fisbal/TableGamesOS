@@ -20,15 +20,19 @@ export const HOLD_MS = 480, AGAIN_MS = 230, FAST_MS = 150;
 const SLOW_STEPS = 5;
 /** a finger resting on the rim is a held direction only after this; a shorter one is a tap */
 const TAP_MS = 220;
+/** the middle pressed like the button of a TV remote = OK (Martin, 2026-12-29): short, on the middle itself, and never once the thumb has moved or a direction was given */
+const MID = 0.2, STILL = 0.05, PRESS_MS = 600;
 
 export interface Lean { x: number; y: number; d: Dir | null }
 
-export function createStick(step: (d: Dir) => void, show: (l: Lean | null) => void) {
+export function createStick(step: (d: Dir) => void, show: (l: Lean | null) => void, ok: () => void = () => {}) {
   let from: { x: number; y: number } | null = null;
   let size = 1, d: Dir | null = null, x = 0, y = 0;
   /** the finger came down on the rim and has not slid away: a tap that way */
   let rim: Dir | null = null;
   let turn: Dir | null = null;
+  /** when the middle was pressed; 0 = this touch is no press */
+  let mid = 0;
   let held: ReturnType<typeof setTimeout>, turning: ReturnType<typeof setTimeout>, tap: ReturnType<typeof setTimeout>;
 
   const draw = () => {
@@ -63,6 +67,7 @@ export function createStick(step: (d: Dir) => void, show: (l: Lean | null) => vo
       y = py - cy;
       const far = Math.hypot(x, y) / s;
       rim = far > 0.28 && far < 0.56 ? side() : null;
+      mid = far < MID ? Date.now() : 0;
       x = y = 0;
       if (rim) {
         const to = rim;
@@ -75,6 +80,7 @@ export function createStick(step: (d: Dir) => void, show: (l: Lean | null) => vo
       x = px - from.x;
       y = py - from.y;
       const far = Math.hypot(x, y) / size;
+      if (far > STILL) mid = 0;
       if (rim) {
         if (far < PUSH) return draw();
         // the thumb slides: a joystick like anywhere else
@@ -111,11 +117,14 @@ export function createStick(step: (d: Dir) => void, show: (l: Lean | null) => vo
       from = null;
       clearTimeout(tap);
       noTurn();
+      const press = mid && tapped && !d && Date.now() - mid < PRESS_MS;
+      mid = 0;
       if (rim && !d && tapped) step(rim);
       rim = null;
       hold(null);
       x = y = 0;
       show(null);
+      if (press) ok();
     },
   };
 }

@@ -176,6 +176,12 @@ export class RoomHost {
     return this.game.solo && !this.alone ? MAX_PLAYERS : Math.min(MAX_PLAYERS, this.game.maxPlayers);
   }
 
+  /** The person who is here now and has this token, or else this name: a controller may play for the same seat. */
+  seatOf(name: string, token?: string): HostPlayer | undefined {
+    const here = this.room.players.filter((p) => !p.bot && p.connected), n = cleanName(name).toLowerCase();
+    return here.find((p) => !!token && p.token === token) ?? here.find((p) => cleanName(p.name).toLowerCase() === n);
+  }
+
   /** A connection said hello. Returns the player id it now speaks for. */
   hello(name: string, token?: string, avatar?: string): { ok: true; playerId: string; token: string } | { ok: false; error: string } {
     const r = this.room;
