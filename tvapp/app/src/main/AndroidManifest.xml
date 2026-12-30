@@ -14,8 +14,12 @@
         android:icon="@drawable/icon"
         android:label="@string/app_name"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <!-- Fire TV leaves the banner of an app that is not from its store aside and shows this icon in a wide tile, with grey bands around a
+             square one: so the icon of the page is the wide picture. The stick remembers the old tile until the app is uninstalled. -->
         <activity
             android:name=".MainActivity"
+            android:banner="@drawable/banner"
+            android:icon="@drawable/banner"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="true"
             android:launchMode="singleTask">

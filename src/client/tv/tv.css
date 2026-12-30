@@ -66,7 +66,8 @@
 
 .tv .end { font-size: 1.15rem; }
 /* 3D boards take all the height there is */
-.tv .felt > :is(.ch, .chess) { flex: 1 1 0; min-height: 0; margin: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+.tv .felt > :is(.ch, .chess) { flex: 1 1 0; min-height: 0; margin: 0; align-items: stretch; }
+.tv .felt > .ch { grid-template-rows: minmax(0, 1fr); }
 .tv .ch { grid-template-columns: minmax(0, 1fr) 312px; }
 .tv .ch-board { height: auto; min-height: 0; }
 .tv .chess-stage { min-height: 0; }

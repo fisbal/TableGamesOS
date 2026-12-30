@@ -3,6 +3,7 @@
 - Goal (Martin, 2026-12-20): 20 family games, up to 10 players online, FR/EN. One platform, one module per game.
 - Same process as Martin's other apps: own repo, GitHub Pages from gh-pages, listed in the hub
   (fisbal/fisbal.github.io `apps.json`, id `tablegamesos`, factory builds Android/Windows/Mac from `dist`).
+- Everything centred, and measured (Martin, 2026-12-29: "I always look at it the way that is not centralized"): measure what is painted, not the box around it, as `scripts/tvapp-art.mjs` does.
 - Design matters a lot to Martin: MartinB family look (warm ink #0b0a08, gold, Cinzel + Figtree), green felt tables.
   Check every screen on phone, tablet and PC, in French and English, before calling a change done.
 - No trademarked games: Cascade has Skip-Bo-like mechanics under its own name, art and rule text. Do the same for
@@ -109,7 +110,8 @@
 - iPhones use the website: every new thing must work between Android and iPhone (Martin, 2026-12-29). `scripts/check-iphone.mjs` runs in `iphone.yml` on a Mac (WebKit for Linux has no direct links); ENGINE=chromium tries the script here.
 - Our TV app (Martin, 2026-12-29: "our own an app ... if TV doesn't show"; he has a Fire TV Stick): `tvapp/`, a tiny Android app without libraries that opens the website's `?tvbox=1` (also `/tv` in any browser). The TV shows its own
   6-digit number (`src/client/tv/Box.tsx`), a phone types it once and sends its table (`src/net/tvbox.ts`; "My TVs": any number of them, Martin has many sticks, several at once, each with the name it has in its own settings); the remote's Back returns to the number. `build.yml` publishes it as `tv.apk` on the website,
-  outside the hub's factory, so it never rebuilds the other apps. Windows opened from inside a card need `createPortal`, or other cards draw over them. Live checks: `scripts/check-box.mjs` (SIZE=, PHONE=), and on an emulated TV `tvapp-test.yml`.
+  outside the hub's factory, so it never rebuilds the other apps. Its tile on Fire TV's home screen (Martin, 2026-12-29: "full the logo to fit"): Fire TV leaves `android:banner` aside for an app that is not from its store and shows the activity's
+  `android:icon`, so that one is the wide picture (`scripts/tvapp-art.mjs`); a stick shows a new tile only after the app was uninstalled. Player cards on the TV: look at them with the longest names (14 letters). Windows opened from inside a card need `createPortal`, or other cards draw over them. Live checks: `scripts/check-box.mjs` (SIZE=, PHONE=), and on an emulated TV `tvapp-test.yml`.
 - Lettra, moving letters (Martin, 2026-12-29: "we need to be able to freely move letters"): `src/client/games/lettra/drag.ts` (one finger or the mouse: along the rack at any time, to the board, square to square, back) and
   `order.ts` (the player's order survives every move, new letters go last). Tapping still works, and the console presses the same letters. Nothing in the bar may change size when a letter is placed or a turn ends, or the letters slip
   away under the finger: buttons are greyed or hidden in place, never removed. Live check: `scripts/check-letters.mjs` (ONLY=phone|small|tablet|pc|console; ENGINE=webkit on the Mac of `iphone.yml`).
