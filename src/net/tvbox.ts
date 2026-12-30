@@ -4,7 +4,7 @@
  */
 import Peer, { type DataConnection } from 'peerjs';
 import { webUrl } from '../shared/site';
-import { adoptQuietLine, iceReady, lineToken, peerOptions, PREFIX, store } from './peer';
+import { adoptQuietLine, iceReady, lineToken, peerOptions, PREFIX, store, unanswered } from './peer';
 
 export type BoxAsk = { t: 'show'; code: string; lang: string } | { t: 'stop'; code: string } | { t: 'what' };
 /** What a TV has on: nothing, or a table. */
@@ -101,11 +101,14 @@ export async function callBox(number: string, ask: BoxAsk): Promise<{ r: SendRes
       setTimeout(() => p.destroy(), 300);
     };
     const timer = setTimeout(() => end('failed'), 20000);
-    p.on('open', () => {
+    const call = (tries: number) => {
+      if (p.destroyed) return;
       const c = p.connect(boxId(number), { reliable: true, serialization: 'json' });
+      unanswered(c, tries, () => (c.close(), call(tries + 1)));
       c.on('open', () => void c.send(ask));
       c.on('data', (m) => end('ok', cleanTvName(String((m as { name?: string })?.name ?? '')), cleanOn(m)));
-    });
+    };
+    p.on('open', () => call(0));
     p.on('error', (e) => end((e as { type?: string }).type === 'peer-unavailable' ? 'absent' : 'failed'));
   });
 }

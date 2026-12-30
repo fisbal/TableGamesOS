@@ -13,6 +13,7 @@ import { RemoteLobby } from './remote/RemoteLobby';
 import { Console } from './remote/Console';
 import { usePadOn } from './pad/point';
 import { REMOTE } from '../shared/site';
+import { topWindow } from './desk';
 import { callBox } from '../net/tvbox';
 import { markSent } from './tv/TvButton';
 import { Lobby } from './screens/Lobby';
@@ -30,6 +31,10 @@ import { ClipPlayer } from './voice/clips';
 
 startSound();
 
+/** the game's own icon or app: one window, so nobody else can be at that table with it */
+const installed = () => location.hostname === 'appassets.androidplatform.net' || topWindow.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || !!(topWindow.navigator as { standalone?: boolean }).standalone;
+const BACK_MS = 15 * 60_000;
+
 type Aim = { n: string; playing: boolean };
 
 export function App() {
@@ -42,6 +47,8 @@ export function App() {
   const [hold, setHold] = useState(false);
   /** a controller asks to play for this person's seat */
   const [twin, setTwin] = useState('');
+  /** a guest's view of the phone that runs the table: it shows another app */
+  const [hostAway, setHostAway] = useState(false);
   const toasts = useToasts();
   const push = toasts.push;
   const linkRef = useRef<RoomLink | null>(null);
@@ -109,6 +116,7 @@ export function App() {
     () => ({
       onTwin: setTwin,
       onHold: () => setHold(true),
+      onHostAway: setHostAway,
       onSnapshot: (s: RoomSnapshot) => {
         setSnap(s);
         voiceRef.current?.live.update(s);
@@ -149,6 +157,7 @@ export function App() {
     linkRef.current = l;
     setHold(false);
     setTwin('');
+    setHostAway(false);
     endVoice(false);
     const send = (m: ClientMsg) => l.send(m);
     voiceRef.current = { live: new LiveVoice(send, setVoiceErr), clips: new ClipPlayer(send) };
@@ -208,7 +217,8 @@ export function App() {
   const reset = () => {
     leave();
     forgetTables();
-    location.replace(location.pathname);
+    // the goodbye needs a moment on its way, or the TV keeps the table for a while
+    setTimeout(() => location.replace(location.pathname), 300);
   };
   const leave = () => {
     setAskLeave(false);
@@ -348,6 +358,8 @@ export function App() {
     const alone = q.get('solo');
     if (alone && clientGame(alone)?.solo) solo(alone, cleanName(localStorage.getItem('tgos.name')));
     else if (code && last?.code === code) resume();
+    // An installed app that the phone had closed meanwhile opens without an address: straight back to the table, if that was a moment ago.
+    else if (!location.search && !REMOTE && last && installed() && Date.now() - (last.at ?? 0) < BACK_MS) resume();
     else if (code && !REMOTE && q.has('sit')) {
       // from the link of a table (/play/?t=CODE): the character and the name were chosen there, sit down at once
       const name = cleanName(localStorage.getItem('tgos.name'));
@@ -391,9 +403,22 @@ export function App() {
   const [netbar, setNetbar] = useState(false);
   useEffect(() => {
     if (!cutOff) return setNetbar(false);
-    const id = setTimeout(() => setNetbar(true), 2500);
+    // a guest who comes back wants to know at once why nothing moves
+    const id = setTimeout(() => setNetbar(true), link?.isHost ? 2500 : 700);
     return () => clearTimeout(id);
-  }, [cutOff]);
+  }, [cutOff, link]);
+
+  // The table waits for somebody whose phone shows another app, sleeps or has lost its link: they are not gone, they come back by themselves.
+  const late = snap?.status === 'playing' && !cutOff ? snap.players.find((p) => !p.bot && p.id !== snap.you && (p.away || !p.connected) && snap.activePlayers.includes(p.id)) : undefined;
+  const lateId = late?.id;
+  const [expected, setExpected] = useState('');
+  useEffect(() => {
+    if (!lateId) return setExpected('');
+    const id = setTimeout(() => setExpected(lateId), 4000);
+    return () => clearTimeout(id);
+  }, [lateId]);
+  const hostName = snap?.players.find((p) => p.isHost)?.name ?? '';
+  const bar = netbar ? (hostAway && !link?.isHost ? t('status.hostAway', { name: hostName }) : t('status.reconnecting')) : late && expected === late.id ? t('status.expected', { name: late.name }) : '';
 
   const padOn = usePadOn();
   // in the room of the TV: the phone that sent the table there, and every console
@@ -445,7 +470,7 @@ export function App() {
 
   return (
     <FacesProvider players={[...(snap?.former ?? []), ...(snap?.players ?? [])]}>
-      {netbar && <div className="netbar" role="status" data-testid="netbar">{t('status.reconnecting')}</div>}
+      {bar && <div className={'netbar' + (netbar ? '' : ' is-calm')} role="status" data-testid={netbar ? 'netbar' : 'expected'}><span>{bar}</span></div>}
       {screen}
       {link && snap && !soloGame && (
         <>

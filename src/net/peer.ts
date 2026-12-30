@@ -32,6 +32,8 @@ export interface LinkEvents {
   onTwin?(id: string): void;
   /** this controller waits for that answer */
   onHold?(): void;
+  /** guests: the phone that runs the table shows another app, or is locked */
+  onHostAway?(on: boolean): void;
 }
 
 export type VoiceMsg = Extract<HostMsg, { t: 'rtc' | 'clipData' | 'clipGone' }>;
@@ -48,13 +50,22 @@ export interface RoomLink {
 
 /** Nobody looks at this page now: the phone is locked, or shows another app. In an app that goes on in the background only the focus tells. */
 const unseen = () => document.hidden || !document.hasFocus();
-/** how long somebody has to answer "is this controller yours?" */
 /**
  * A phone that is switched off, or an app that Android stops, says no goodbye, and the browser does not tell the others: the TV went on showing
- * the last picture of a table that was gone (Martin, 2026-12-29: "we are locked"). So every guest and TV asks now and then, and no answer means gone.
+ * the last picture of a table that was gone (Martin, 2026-12-29: "we are locked"). So every guest and TV asks now and then; after a silence it asks once more (`probe`), and no answer means gone.
  */
-const ASK_MS = 5000, DEAF_MS = 20_000;
+const ASK_MS = 5000, DEAF_MS = 12_000;
+/** how long somebody has to answer "is this controller yours?" */
 const TWIN_MS = 45_000;
+/**
+ * A phone stops a page that nobody looks at, and its links die without a word: they still say "open" when the player comes back, and the game stood still
+ * until the table was closed and its code typed again (Martin, 2026-12-29). So the link is tried at once when somebody comes back, when the network
+ * changes, and when a move gets no answer. No answer = a completely new line, on which nothing of the old one can weigh.
+ */
+const ANSWER_MS = 1800, BUSY_MS = 5000, MOVE_MS = 1500;
+/** what is said or played while the link is tried waits this long for the table: longer than two tries that fail */
+const HOLD_MS = 30_000;
+
 
 export const PREFIX = 'tgos-';
 const env = (import.meta as any).env ?? {};
@@ -159,7 +170,12 @@ export function forgetTables() {
   }
 }
 export const guestToken = (code: string) => store.get<string>('tgos.guest.' + code) ?? undefined;
-export const lastSession = () => store.get<{ code: string; role: 'host' | 'guest' }>('tgos.last');
+export const lastSession = () => store.get<{ code: string; role: 'host' | 'guest'; at?: number }>('tgos.last');
+/** This device was at its table a moment ago: an app that the phone closed goes straight back there. */
+const stillHere = (code: string) => {
+  const last = lastSession();
+  if (last?.code === code) store.set('tgos.last', { ...last, at: Date.now() });
+};
 
 /**
  * When a device comes back while the signalling server still holds its old line (phones often vanish
@@ -188,6 +204,14 @@ export function sendQuick(c: DataConnection, msg: unknown) {
   c.send(msg);
   following.get(c)?.forEach(clearTimeout);
   following.set(c, [15, 30, 45, 60].map((ms) => setTimeout(() => c.open && c.send({ t: 'tick' }), ms)));
+}
+
+/**
+ * About one time in a hundred the browser of the device that is called cannot answer ("Fingerprint provided but no identity available", in Chrome) and
+ * says nothing, and the caller waited 18 seconds. An answer normally takes a moment, so without one the call is made again.
+ */
+export function unanswered(c: DataConnection, tries: number, redo: () => void) {
+  setTimeout(() => !c.open && c.peerConnection?.signalingState === 'have-local-offer' && redo(), Math.min(12_000, 4000 + 2000 * tries));
 }
 
 /* ------------------------------------------------------------------ host */
@@ -254,7 +278,7 @@ export function hostRoom(
     host.schedule = (fn, ms) => setTimeout(fn, Math.min(ms, pace));
   }
   host.prepareGame().catch(() => {});
-  host.onChange = (room) => store.set('tgos.host.' + room.code, room);
+  host.onChange = (room) => (store.set('tgos.host.' + room.code, room), stillHere(room.code));
   // at once: a table opened again before anybody did anything must be found too
   host.onChange(host.room);
   store.set('tgos.last', { code, role: 'host' });
@@ -282,6 +306,10 @@ export function hostRoom(
       let playerId: string | null = null;
       let tv: string | null = null;
       let twin = false, held = false;
+      // the browser feels a link getting weak long before it gives it up
+      (conn as unknown as { on(e: string, f: (s: string) => void): void }).on('iceStateChanged', (s) => {
+        if (playerId && !twin && conns.get(playerId) === conn) host.absent(playerId, 'link', s === 'disconnected');
+      });
       /** this controller plays for that seat from now on */
       const pair = (id: string) => {
         const seat = host.room.players.find((x) => x.id === id);
@@ -316,7 +344,7 @@ export function hostRoom(
       };
       conn.on('data', (raw) => {
         const msg = raw as ClientMsg;
-        if (msg?.t === 'there') return void conn.send({ t: 'here' } satisfies HostMsg);
+        if (msg?.t === 'there') return void conn.send({ t: 'here', id: msg.id, away: document.hidden } satisfies HostMsg);
         if (tv) return host.fromScreen(tv, msg);
         if (!playerId && msg?.t === 'watch') {
           tv = host.watch();
@@ -337,8 +365,10 @@ export function hostRoom(
           }
           playerId = res.playerId;
           const old = conns.get(playerId);
-          if (old && old !== conn) old.close();
+          // First the new link, then the end of the old one: the other way round, the end of the old link marked the player who had just come back as
+          // gone, and the table never told them anything again (the game "stuck" of 2026-12-29).
           conns.set(playerId, conn);
+          if (old && old !== conn) old.close();
           conn.send({ t: 'welcome', playerId, token: res.token } satisfies HostMsg);
           conn.send(fit({ t: 'snapshot', snap: host.snapshotFor(playerId) }));
           };
@@ -346,7 +376,12 @@ export function hostRoom(
           return;
         }
         if (msg.t === 'twin') return asked.get(msg.id)?.(!!msg.yes);
-        if (msg.t === 'away') return void (msg.on ? away.add(playerId) : away.delete(playerId));
+        if (msg.t === 'away') {
+          if (msg.on) away.add(playerId);
+          else away.delete(playerId);
+          if (!twin) host.absent(playerId, 'hidden', !!msg.hidden);
+          return;
+        }
         if (twin) {
           if (msg.t === 'close') {
             if (playerId !== host.hostId) return;
@@ -411,12 +446,22 @@ export function hostRoom(
     });
   };
   start();
-  const onVisible = () => {
-    if (document.visibilityState !== 'visible' || closed || !peer || peer.destroyed) return;
+  let left = 0;
+  /** The line to the signalling server may be dead without a word: guests could no longer come in. A new one leaves the direct links alone. */
+  const renew = () => {
+    if (closed || !peer || peer.destroyed || document.hidden) return;
+    if (!peer.disconnected && peer.open) peer.disconnect(); // 'disconnected' follows, and would only try again in 2 s
     if (peer.disconnected) peer.reconnect();
+  };
+  const onVisible = () => {
+    for (const c of conns.values()) if (c.open) c.send({ t: 'hostAway', on: document.hidden } satisfies HostMsg);
+    if (document.hidden) return stillHere(code), void (left = Date.now());
+    if (closed || !peer || peer.destroyed) return;
+    if (peer.disconnected || Date.now() - left > 10_000) renew();
     host.broadcast();
   };
   document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', renew);
 
   const link: RoomLink = {
     get code() {
@@ -439,6 +484,7 @@ export function hostRoom(
       closed = true;
       host.stop();
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', renew);
       for (const c of [...conns.values(), ...[...twins.values()].flatMap((x) => [...x])]) {
         try {
           c.send({ t: 'closed', reason: 'closed.hostLeft' } satisfies HostMsg);
@@ -467,91 +513,149 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
   let retries = 0;
   /** the table runs in another window of this same browser: its way back belongs to that window */
   const own = () => !!savedHostRoom(code);
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  /** the next try, and the end of the one going on */
+  let timer: ReturnType<typeof setTimeout> | undefined, limit: ReturnType<typeof setTimeout> | undefined;
+  let triedAt = 0;
+  /** the question that must be answered now: its number, and the wait for the answer */
+  let trying: { id: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  let asks = 0;
+  /** since when there is no link; what the host's phone said last about itself */
+  let lost = 0, hostAway = false;
+  /** the last move without an answer yet */
+  let doubt: ReturnType<typeof setTimeout> | undefined;
+  /** what was said and played while nobody knew whether the link lives; `seen` = the board it was meant for */
+  let held: { msg: ClientMsg; at: number; seen: string; sent?: boolean }[] = [];
+  let seen = '';
 
   const finish = (reason: string) => {
     if (closed) return;
     closed = true;
-    if (timer) clearTimeout(timer);
+    calm();
+    clearTimeout(timer);
+    clearTimeout(limit);
+    unlisten.abort();
     ev.onStatus('closed');
     ev.onClosed(reason);
     setTimeout(() => peer?.destroy(), 300);
   };
 
-  const retry = () => {
+  const calm = () => {
+    if (trying) clearTimeout(trying.timer);
+    trying = null;
+    clearTimeout(doubt);
+  };
+  const ask = () => {
+    const id = ++asks;
+    if (conn?.open) sendQuick(conn, { t: 'there', id } satisfies ClientMsg);
+    return id;
+  };
+  /** Does the link still live? An answer to this very question counts, not something that was on its way before the phone slept. */
+  const probe = (ms = BUSY_MS) => {
+    if (closed || trying || !conn?.open) return;
+    trying = { id: ask(), timer: setTimeout(() => ((trying = null), again(0, true)), ms) };
+  };
+
+  /** `anew`: also a new line to the signalling server. One that has just answered can be kept. */
+  const again = (wait: number, anew: boolean) => {
+    if (closed) return;
+    calm();
+    clearTimeout(limit);
+    lost ||= Date.now();
+    const old = conn;
+    conn = null;
+    old?.close();
+    if (anew) {
+      const p = peer;
+      peer = null;
+      p?.destroy();
+    }
+    ev.onStatus('reconnecting');
+    clearTimeout(timer);
+    timer = setTimeout(connect, wait);
+  };
+  const retry = (anew = true) => {
     if (closed) return;
     // Keep trying for a long while: the host may just be in another app for a moment.
-    if (retries++ > 400) return finish('closed.lost');
-    ev.onStatus('reconnecting');
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(connect, Math.min(4000, 800 + retries * 400));
+    if (!document.hidden && retries++ > 400) return finish('closed.lost');
+    again(Math.min(4000, 300 + retries * 500), anew);
   };
 
   const connect = () => {
-    if (closed || !peer || peer.destroyed) return;
-    if (peer.disconnected) {
-      peer.reconnect();
-      return; // 'open' fires again and calls connect()
-    }
-    conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
-    const c = conn;
-    let heard = 0, asked = 0;
-    // A link that never opens (blocked by a strict NAT) gives no error: try again.
-    const openTimer = setTimeout(() => {
-      if (conn === c && !c.open && !closed) {
-        conn = null;
-        try {
-          c.close();
-        } catch {
-          /* ignore */
-        }
-        retry();
-      }
-    }, 15000);
+    if (closed) return;
+    triedAt = Date.now();
+    clearTimeout(limit);
+    // A link that never opens (blocked by a strict NAT, a server that does not answer) gives no error: try again. The first time may take long.
+    limit = setTimeout(() => retry(), everOpen && retries % 3 < 2 ? 6000 + 2000 * (retries % 3) : 18_000);
+    if (peer?.open) dial(peer);
+    else boot();
+  };
+
+  const dial = (p: Peer) => {
+    const c = (conn = p.connect(PREFIX + code, { reliable: true, serialization: 'json' }));
+    let heard = 0, asked = 0, first = true, dealt = false;
+    unanswered(c, retries, () => conn === c && !closed && retry(!p.open));
     c.on('open', () => {
-      clearTimeout(openTimer);
+      if (conn !== c) return c.close();
       c.send(opts.watch ? ({ t: 'watch' } satisfies ClientMsg) : ({ t: 'hello', name: opts.name, token: guestToken(code), avatar: opts.avatar, ...(REMOTE && { remote: true }) } satisfies ClientMsg));
-      c.send({ t: 'there' } satisfies ClientMsg);
+      ask();
       // every host answers a TV
       if (opts.watch) heard = Date.now();
     });
-    const ask = setInterval(() => {
-      if (conn !== c || closed) return clearInterval(ask);
+    const pulse = setInterval(() => {
+      if (conn !== c || closed) return clearInterval(pulse);
       if (!c.open) return;
-      const now = Date.now();
-      // this device itself slept: a new chance first
-      if (now - asked > ASK_MS * 3) heard = heard && now;
+      const now = Date.now(), slept = now - asked > ASK_MS * 3;
       asked = now;
+      if (!opts.watch) stillHere(code);
+      // this device itself slept: a new chance, but a short one
+      if (slept && heard) return (heard = now), probe(ANSWER_MS);
       // a host with an older version never answers `there`: it is not judged
-      if (heard && now - heard > DEAF_MS) {
-        clearInterval(ask);
-        conn = null;
-        c.close();
-        return retry();
-      }
-      c.send({ t: 'there' } satisfies ClientMsg);
+      if (heard && now - heard > (hostAway ? DEAF_MS / 2 : DEAF_MS)) return probe();
+      ask();
     }, ASK_MS);
+    asked = Date.now();
     c.on('data', (raw) => {
+      if (conn !== c || closed) return;
       const msg = raw as HostMsg;
       if (heard) heard = Date.now();
+      clearTimeout(limit);
+      const hello = first;
+      if (msg?.t !== 'here') first = false;
       switch (msg?.t) {
         case 'here':
           heard = Date.now();
+          ev.onHostAway?.((hostAway = !!msg.away));
+          if (trying && (msg.id === undefined || msg.id >= trying.id)) {
+            calm();
+            // it was never gone: what waited goes on its way, in order
+            for (const h of held.splice(0)) if (!h.sent) deliver(h.msg);
+          }
+          break;
+        case 'hostAway':
+          ev.onHostAway?.((hostAway = msg.on));
           break;
         case 'welcome':
           everOpen = true;
-          retries = 0;
+          retries = lost = 0;
           if (!opts.watch) {
             store.set('tgos.guest.' + code, msg.token);
             if (!own()) store.set('tgos.last', { code, role: 'guest' });
           }
-          if (!opts.watch && unseen()) c.send({ t: 'away', on: true } satisfies ClientMsg);
+          look();
           ev.onStatus('open');
           ev.onWelcome?.(msg.playerId, msg.token, code);
           break;
-        case 'snapshot':
+        case 'snapshot': {
+          clearTimeout(doubt);
+          seen = JSON.stringify(msg.snap.view);
           ev.onSnapshot(msg.snap);
+          // Back on a new line: a move that got lost is made again, if the board is still the one it was meant for.
+          const now = Date.now();
+          if (dealt) held = held.filter((h) => !h.sent || h.seen === seen);
+          else for (const h of held.splice(0)) if (now - h.at < HOLD_MS && (h.msg.t === 'chat' || h.seen === seen)) deliver(h.msg);
+          dealt = true;
           break;
+        }
         case 'hold':
           ev.onHold?.();
           break;
@@ -576,7 +680,10 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
           ev.onVoice?.(msg);
           break;
         case 'error':
-          if (!everOpen) finish(msg.key);
+          clearTimeout(doubt);
+          held = [];
+          // refused at the door, now or when coming back: asking again every few seconds would not help
+          if (!everOpen || hello) finish(msg.key);
           else ev.onError(msg.key);
           break;
         case 'closed':
@@ -588,64 +695,83 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
           break;
       }
     });
-    c.on('close', () => {
-      if (conn === c && !closed) retry();
-    });
-    c.on('error', () => {
-      if (conn === c && !closed) retry();
-    });
+    c.on('close', () => conn === c && !closed && retry(!everOpen || !p.open));
+    c.on('error', () => conn === c && !closed && retry(!everOpen || !p.open));
+    // the network changed (Wi-Fi to mobile data), or is very weak
+    (c as unknown as { on(e: string, f: (s: string) => void): void }).on('iceStateChanged', (st) => conn === c && st === 'disconnected' && probe());
   };
 
   ev.onStatus('connecting');
   const boot = () => {
-  peer = new Peer(peerOptions());
-  adoptQuietLine(peer);
-  peer.on('open', connect);
-  peer.on('error', (e: any) => {
-    if (closed) return;
-    if (e.type === 'peer-unavailable') {
-      if (!everOpen) {
-        // the table is gone: do not offer to go back to it
-        if (!opts.watch && lastSession()?.code === code) store.del('tgos.last');
-        return finish('err.noRoom');
+    const p = new Peer('g' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''), peerOptions());
+    const before = peer;
+    peer = p;
+    before?.destroy();
+    adoptQuietLine(p);
+    p.on('open', () => peer === p && !conn && !closed && dial(p));
+    p.on('error', (e: any) => {
+      if (closed || peer !== p) return;
+      if (e.type === 'peer-unavailable') {
+        if (!everOpen) {
+          // the table is gone: do not offer to go back to it
+          if (!opts.watch && lastSession()?.code === code) store.del('tgos.last');
+          return finish('err.noRoom');
+        }
+        if (!conn?.open) retry(false); // host is reloading; the server is well
+        return;
       }
-      return retry(); // host is reloading
-    }
-    if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'disconnected') retry();
-  });
-  peer.on('disconnected', () => {
-    if (!closed) retry();
-  });
+      // The line to the server only matters while there is no direct link to the table.
+      if (!conn?.open && ['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected', 'unavailable-id'].includes(e.type)) retry();
+    });
+    p.on('disconnected', () => {
+      if (!closed && peer === p && !conn?.open) retry();
+    });
   };
-  iceReady.then(() => {
-    if (!closed) boot();
-  });
-  const onVisible = () => {
-    if (document.visibilityState !== 'visible' || closed || !peer) return;
-    if (!conn?.open) {
-      if (timer) clearTimeout(timer);
-      connect();
-    }
+
+  const unlisten = new AbortController();
+  const { signal } = unlisten;
+  /** Somebody looks at this device again, or it has another network. */
+  const back = () => {
+    if (!opts.watch && !closed) stillHere(code);
+    if (closed || document.hidden) return;
+    if (conn?.open) return probe(ANSWER_MS);
+    // a try that was made just now goes on; one from before the phone slept is worth nothing
+    if (triedAt && Date.now() - triedAt < 3000) return;
+    retries = 0;
+    if (triedAt) again(0, true);
   };
-  document.addEventListener('visibilitychange', onVisible);
-  // the host must know whether anybody looks at this device: a controller may then take over without a question
-  const seen = new AbortController();
-  const look = () => !closed && conn?.open && !opts.watch && void conn.send({ t: 'away', on: unseen() } satisfies ClientMsg);
-  document.addEventListener('visibilitychange', look, { signal: seen.signal });
-  for (const e of ['focus', 'blur']) addEventListener(e, look, { signal: seen.signal });
+  document.addEventListener('visibilitychange', back, { signal });
+  for (const e of ['online', 'pageshow', 'focus']) window.addEventListener(e, back, { signal });
+  (navigator as unknown as { connection?: EventTarget }).connection?.addEventListener?.('change', back, { signal });
+  // the host must know whether anybody looks at this device: a controller may then take over without a question, and the others are told
+  const look = () => !closed && conn?.open && !opts.watch && void conn.send({ t: 'away', on: unseen(), hidden: document.hidden } satisfies ClientMsg);
+  document.addEventListener('visibilitychange', look, { signal });
+  for (const e of ['focus', 'blur']) window.addEventListener(e, look, { signal });
+  iceReady.then(connect);
+
+  const deliver = (msg: ClientMsg) => {
+    if (!conn?.open) return;
+    sendQuick(conn, msg);
+    if (msg.t !== 'action') return;
+    // every move is answered, by a new picture of the table or by a refusal
+    held = [...held.filter((h) => Date.now() - h.at < HOLD_MS).slice(-20), { msg, at: Date.now(), seen, sent: true }];
+    clearTimeout(doubt);
+    doubt = setTimeout(() => probe(), MOVE_MS);
+  };
 
   return {
     code,
     isHost: false,
     send(msg) {
-      if (conn?.open) sendQuick(conn, msg);
+      if (conn?.open && !trying) return deliver(msg);
+      const kept = msg.t === 'action' || msg.t === 'chat';
+      if (kept && (trying || (everOpen && lost && Date.now() - lost < HOLD_MS))) held.push({ msg, at: Date.now(), seen });
+      else if (conn?.open) sendQuick(conn, msg);
       else if (!['pad', 'sync', 'watch', 'voice'].includes(msg.t)) ev.onError('err.offline');
     },
     close() {
       if (conn?.open) conn.send({ t: 'leave' } satisfies ClientMsg);
-      document.removeEventListener('visibilitychange', onVisible);
       // The seat token stays, so coming back with the same code returns to the same seat.
-      seen.abort();
       if (!opts.watch && !own()) store.del('tgos.last');
       finish('closed.left');
     },
