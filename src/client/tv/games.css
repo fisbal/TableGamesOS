@@ -164,7 +164,7 @@
 .tv .chess-stage .board3d { grid-column: 2; grid-row: 1 / 3; height: 100%; }
 .tv .chess-bar { grid-column: 1; min-height: 0; box-sizing: border-box; flex-direction: column; justify-content: center; gap: 5px; padding: 14px 10px; text-align: center; }
 /* the words keep their size, the face takes what is left: it gives some up when captured pieces need their line */
-.tv .chess-bar .avatar { width: auto !important; height: auto !important; flex: 0 1 118px; min-height: 0; aspect-ratio: 1; }
+.tv .chess-bar .avatar { width: auto !important; height: auto !important; flex: 0 1 114px; min-height: 0; aspect-ratio: 1; }
 .tv .chess-bar > :not(.avatar) { flex: none; }
 .tv .chess-bar-name { align-items: center; width: 100%; }
 .tv .chess-bar-name b { font-size: 1.3rem; max-width: 100%; }
@@ -173,6 +173,9 @@
 .tv .chess-taken:empty { display: none; }
 .tv .chess-side { grid-column: 3; grid-row: 1 / 3; min-height: 0; overflow: hidden; }
 .tv .chess-status { font-size: 1.15rem; }
+.tv .chess-side { text-align: center; }
+/* the mark and the word in one pill: alone, the mark pushed the word off the middle of the card */
+.tv .chess-side-chip { line-height: 1; margin-top: 4px; padding: 5px 11px 5px 9px; border-radius: 99px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px rgba(242,217,138,.22); }
 
 /* Lettra */
 .tv .felt > .lettra { flex: 1 1 0; min-height: 0; margin-block: 0; max-width: none; grid-template-columns: minmax(0, 1fr) 316px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }

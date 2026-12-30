@@ -3,6 +3,7 @@
 - Goal (Martin, 2026-12-20): 20 family games, up to 10 players online, FR/EN. One platform, one module per game.
 - Same process as Martin's other apps: own repo, GitHub Pages from gh-pages, listed in the hub
   (fisbal/fisbal.github.io `apps.json`, id `tablegamesos`, factory builds Android/Windows/Mac from `dist`).
+- Everything centred, and measured (Martin, 2026-12-29: "I always look at it the way that is not centralized"): measure what is painted, not the box around it, as `scripts/tvapp-art.mjs` does.
 - Design matters a lot to Martin: MartinB family look (warm ink #0b0a08, gold, Cinzel + Figtree), green felt tables.
   Check every screen on phone, tablet and PC, in French and English, before calling a change done.
 - No trademarked games: Cascade has Skip-Bo-like mechanics under its own name, art and rule text. Do the same for
