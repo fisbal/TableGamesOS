@@ -8,6 +8,7 @@ import './solo.css';
 import './level.css';
 import './voice.css';
 import { asPhone } from './desk';
+import { forOldEngines } from './old';
 import { markLight } from './light';
 import { ownEmoji } from './ui/emoji';
 import { I18nProvider } from './i18n';
@@ -29,10 +30,12 @@ const onTv = ask.has('tv') || ask.has('tvframe') || ask.has('tvbox');
 ownEmoji(onTv);
 markLight(onTv);
 
-if (!asPhone()) createRoot(document.getElementById('root')!).render(
+const ready = forOldEngines();
+const draw = () => createRoot(document.getElementById('root')!).render(
   <Rescue>
   <I18nProvider>
     <Suspense fallback={null}>{table('tvframe') ? <TvScreen table={table('tvframe')} /> : table('tv') ? <TvShell table={table('tv')} /> : ask.has('tvbox') ? <TvBox /> : <App />}</Suspense>
   </I18nProvider>
   </Rescue>,
 );
+if (!asPhone()) ready ? void ready.then(draw) : draw();

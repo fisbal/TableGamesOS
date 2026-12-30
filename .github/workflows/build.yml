@@ -317,6 +317,51 @@ jobs:
           path: screens/
           if-no-files-found: ignore
 
+  old:
+    name: The TV on an old web engine (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [108, 94]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build for the live check (local signalling server)
+        run: npx vite build --outDir dist-check
+        env:
+          VITE_PEER_HOST: 127.0.0.1
+          VITE_PEER_PORT: 9000
+          VITE_PEER_PATH: /tgos
+          VITE_PEER_SECURE: 'false'
+      - name: Two TVs at the same table, an old one and a recent one
+        env:
+          APP_URL: http://127.0.0.1:4173/
+          ENGINE: ${{ matrix.engine }}
+          SHOTS: screens/old
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/peer-server.mjs &
+          npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
+          npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
+          node scripts/old-engine.mjs $ENGINE
+          ONLY=box timeout 90 node scripts/check-old.mjs
+          ONLY=show timeout 240 node scripts/check-old.mjs
+          ONLY=games SIDE=2 timeout 420 node scripts/check-old.mjs
+          ONLY=games SIDE=1 BOTS=9 GAMES=finalo,jokero,chevaux timeout 240 node scripts/check-old.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-old-${{ matrix.engine }}
+          path: screens/
+          if-no-files-found: ignore
+
   trento:
     name: Trento (${{ matrix.part }})
     runs-on: ubuntu-latest
@@ -436,7 +481,7 @@ jobs:
 
   publish:
     name: Publish to GitHub Pages
-    needs: [check, solo, jokero, finalo, gribouille, loto, chevaux, trento, podium, avatars]
+    needs: [check, solo, jokero, finalo, gribouille, loto, chevaux, trento, podium, avatars, old]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
