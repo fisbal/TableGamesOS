@@ -109,7 +109,7 @@ function Sheet({ v, ink, can, tool, onFull, onInk }: { v: GView; ink: InkBook; c
   const down = (e: React.PointerEvent) => {
     if (!can || line.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
-    sfx('pencil', { gap: 160 });
+    sfx('pencil', { gap: 160, mine: true });
     const { x, y } = at(e);
     if (tool.kind === 'fill') return void add(['f', tool.colour, Math.max(0, Math.min(SHEET.w - 1, x)), Math.max(0, Math.min(SHEET.h - 1, y))]);
     if (!add(['s', tool.kind === 'erase' ? PAPER : tool.colour, tool.size, x, y])) return;

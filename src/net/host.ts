@@ -116,6 +116,8 @@ export class RoomHost {
 
   /** TVs showing the table: they take no seat and see what a stranger may see (`view(state, null)`). */
   private screens = new Set<string>();
+  /** the TVs that can be heard */
+  private loud = new Set<string>();
   private screenSeq = 0;
 
   constructor(
@@ -237,6 +239,7 @@ export class RoomHost {
   }
 
   unwatch(id: string) {
+    this.loud.delete(id);
     if (this.screens.delete(id)) this.broadcast();
   }
 
@@ -244,6 +247,10 @@ export class RoomHost {
   fromScreen(id: string, msg: ClientMsg) {
     if (!this.screens.has(id)) return;
     if (msg?.t === 'watch') {
+      if (typeof msg.sound === 'boolean' && msg.sound !== this.loud.has(id)) {
+        msg.sound ? this.loud.add(id) : this.loud.delete(id);
+        this.broadcast(); // the phones in the room leave the sounds of the table to the TV
+      }
       this.send(id, { t: 'snapshot', snap: this.snapshotFor(id) });
       // the last one that moved comes last
       for (const [from, pad] of this.pads) this.send(id, { t: 'pad', from, pad });
@@ -772,6 +779,7 @@ export class RoomHost {
       clock: clock && { left: Math.max(0, clock.ms - clock.at), of: clock.ms },
       voice: !this.alone,
       screens: this.screens.size,
+      loud: this.loud.size > 0,
       wishes: Object.fromEntries(Object.entries(r.wishes ?? {}).filter(([id]) => r.players.some((p) => p.id === id))),
       former: running ? (r.former ?? []).map(({ token, ...p }) => p) : [],
     };

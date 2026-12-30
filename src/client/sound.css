@@ -5,6 +5,7 @@
 .sound-panel { position: absolute; width: min(290px, calc(100vw - 20px)); max-height: calc(100dvh - 80px); overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 18px; border: 1px solid var(--gold); background: linear-gradient(180deg, #221d12, var(--surface)); box-shadow: var(--shadow); animation: rise .18s ease; }
 .sound-all { justify-content: center; gap: 10px; min-height: 48px; margin-bottom: 6px; }
 .sound-row { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 6px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+.sound-tv { margin: 0 6px 6px; font-size: .84rem; line-height: 1.35; color: var(--muted); }
 .sound-row:focus-visible { outline: 2px solid var(--gold-hi); }
 .sound-row:disabled, .sound-vol:has(:disabled) { opacity: .4; cursor: default; }
 .sound-switch { position: relative; width: 46px; height: 26px; border-radius: 99px; background: #0f0e0b; border: 1px solid var(--line); transition: background .15s; }

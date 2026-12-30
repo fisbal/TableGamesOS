@@ -138,7 +138,7 @@ export function CardTable({
     if (!p || p.id !== e.pointerId) return;
     if (!drag) {
       if (Math.hypot(e.clientX - p.x, e.clientY - p.y) >= 12 || onTap(p.uid)) return;
-      sfx('no', { vol: 0.6 });
+      sfx('no', { vol: 0.6, mine: true });
       if (!calm())
         els.current.get(p.uid)?.firstElementChild?.animate([{ translate: '0' }, { translate: '-5px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], 260);
       return;
@@ -185,9 +185,9 @@ export function CardTable({
     }
     if (uid === undefined) return;
     const to = uid === next ? [] : goals(uid);
-    if (to.length > 1) return sfx('card'), setHold(uid);
+    if (to.length > 1) return sfx('card', { mine: true }), setHold(uid);
     if (to.length) return onDrop(uid, to[0]!.id);
-    if (!onTap(uid)) sfx('no', { vol: 0.6 });
+    if (!onTap(uid)) sfx('no', { vol: 0.6, mine: true });
   };
   const canPad = (uid: number) => !frozen && (hold === null ? uid === next || !!group(uid) : uid === hold || open.some((q) => q.top === uid));
   const start = frozen || hold !== null ? undefined : hot.find((u) => group(u)) ?? cards.filter((c) => c.v !== null && c.z >= 30 && c.z < 60 && group(c.uid) && goals(c.uid).length)[0]?.uid ?? cards.filter((c) => c.v !== null && c.z >= 60 && group(c.uid) && goals(c.uid).length).sort((a, b) => b.x - a.x || b.y - a.y).at(-1)?.uid ?? next; // no move on the table: the card to draw, never a button

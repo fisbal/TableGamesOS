@@ -148,7 +148,8 @@ if (!only || only === 'trio') {
     await until(artist, () => document.querySelector('[data-testid=gr-feed]').innerText.includes('abracadabra'));
     await shot(others[0], 'guess');
     await shot(others[1], 'guess');
-    if (await others[1].evaluate((w) => document.body.innerText.toLowerCase().includes(w.toLowerCase()), word)) errors.push(`turn ${turn}: ${others[1].label} can read the word`);
+    // whole words, inside the game: "table" is also in the name of the player called "tablet"
+    if (await others[1].evaluate((w) => ((plain) => plain(document.querySelector('.gr').innerText).includes(plain(w)))((x) => ` ${x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `), word)) errors.push(`turn ${turn}: ${others[1].label} can read the word`);
     // the artist's word, typed as it is by players who may read the other language
     await answer(others[0], word.toUpperCase());
     await until(others[0], () => document.querySelector('.gr-word.is-known'));

@@ -25,7 +25,7 @@ import { BragShow, preloadBrag, type BragItem } from './ui/Brag';
 import { myAvatar, myOptions } from './ui/mine';
 import { SpeakingNow, type VoiceKit } from './ui/Voice';
 import { tv } from './tv/phone';
-import { hush, preloadMusic, sfx, startSound } from './sound/sound';
+import { hush, preloadMusic, sfx, startSound, tableOnTv } from './sound/sound';
 import { LiveVoice } from './voice/live';
 import { ClipPlayer } from './voice/clips';
 
@@ -421,6 +421,9 @@ export function App() {
   const bar = netbar ? (hostAway && !link?.isHost ? t('status.hostAway', { name: hostName }) : t('status.reconnecting')) : late && expected === late.id ? t('status.expected', { name: late.name }) : '';
 
   const padOn = usePadOn();
+  // in the room of the TV: the phone that sent the table there, and every console
+  const loud = !!snap?.loud, inFront = !!link?.isHost || padOn;
+  useEffect(() => tableOnTv(loud, inFront), [loud, inFront]);
   let screen;
   if (!link) {
     screen = REMOTE ? <RemoteHome onJoin={join} onTv={onTv} onResume={resume} onReset={reset} notice={notice} clearNotice={() => setNotice(null)} /> : <Home onCreate={create} onTogether={together} onSolo={solo} onJoin={join} onResume={resume} notice={notice} clearNotice={() => setNotice(null)} />;

@@ -42,6 +42,9 @@
   read (`src/client/ui/ranking.ts`: `view.standings`, or `view.players[].score`).
   Preview page: `npx vite build -c demo/vite.config.ts` (dist-demo/podium.html). Live check: `scripts/check-podium.mjs`; the other
   checks call `skipShow(ctx)` and look for `[data-over]` to know that a game has ended.
+  Smooth on a TV stick (Martin, 2026-12-30: "There is a lag at the end when you raise a cup ... On TV"): `rehearse()` in `show.ts` draws the fullest picture behind the dark before the show starts, so nothing is compiled or
+  uploaded when the cup goes up, and picks the look for this device (`pace.ts`); `Pace` keeps watching to the end. Anything new on the stage must exist from the start (hidden, never added later; no lamp added or taken away).
+  Shadows come from a light copy of each shape (`body/thin.ts`), the pieces of a cup are fused by material (`fuse` in `trophy.ts`). `check-podium.mjs` (pc) fails when something is made during the raise.
 - Painted people (Martin chose them on 2026-12-26 after refusing our 3D heads: never go back to those): twenty to choose from (`src/shared/avatars.ts`), on the home page and in
   the lobby. `<Avatar>` finds the face from the seat colour. Pictures in `src/client/ui/people`: `<id>.webp` (cut-out portrait), `.small`, and `.blink .wink .kiss .sad` = only the
   eyes and the mouth, laid over the portrait (`PATCH`, `BADGE` in `src/client/ui/portraits.ts`). In the page: `<Painted>`.
@@ -82,6 +85,9 @@
   `dance.ts` and `music.py`. The shared helpers already sound (`flyTo`, `flyLabel`, `slam(.., sound)`, `rays`, `fountain`, `shake`): in a new game add only what they do not cover, and call `sfx` before any reduced-motion test.
   `GameScreen` rings "your turn", except in games that show the last move first. Everything gets quiet by itself in a voice call (`hush`). Listening page: `PAGE=sounds npx vite build -c demo/vite.config.ts`. Live check: `scripts/check-sound.mjs`
   (`window.heard` = what was played).
+  On the TV (Martin, 2026-12-29: "There no effect sound from TV just when avatars danse"): nobody taps on a TV, so `startTvSound` starts the sound by itself. A TV that can be heard says so (`snap.loud`), and the phones surely in front of it (the
+  one that runs the table, and every console) leave the sounds of the table to it (`tableOnTv`); the others keep them, they may be at another house, and the sound panel has a switch. A sound that answers the finger of the one who holds the phone needs
+  `{ mine: true }`, or `MINE` in `sound.ts`; a sound that everybody should hear must come from the view, not from a tap, or the TV never plays it. Live check: `scripts/check-tvsound.mjs` (ONLY=games|far|blocked, GAMES=).
 - Turning the phone: something wider than the page (Trento's and Greedy's dice in the air) at the moment of the turn used to leave the whole page zoomed in, title bar out of sight.
   Keep `minimum-scale=1` in `index.html` and `overflow-x: clip` on `.felt`. Live check, every game: `scripts/check-rotate.mjs` (GAMES=, SIZE=).
 - The family TV (Martin, 2026-12-28: "Make it full screen"; phones play, the TV shows the table): `src/client/tv/`. A TV is a watcher in `RoomHost` (`watch`, id `tv_N`): no seat, `view(state, null)`,

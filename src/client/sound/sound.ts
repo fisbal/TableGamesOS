@@ -2,6 +2,7 @@
  * Music and sound effects. Everything heard here was made for this app (scripts/sound/), nothing is borrowed.
  * `sfx('dice')` plays an effect, `music('disco')` a piece; both do nothing when the player turned them off, when the page is hidden,
  * or before the first tap (browsers keep pages silent until then). While players talk to each other, everything gets quieter by itself.
+ * When a TV plays the sounds of the table (`tableOnTv`), a phone in front of it keeps only its owner's: `MINE`, or `{ mine: true }`.
  */
 import marks from './effects.json';
 
@@ -53,6 +54,7 @@ const talk = new Set<string>();
 export const heard: { name: string; at: number; played: boolean }[] = [];
 (globalThis as { heard?: typeof heard }).heard = heard;
 
+
 function open(): Desk | null {
   if (desk) return desk;
   if (typeof AudioContext === 'undefined') return null;
@@ -96,11 +98,44 @@ export function hush(who: 'call' | 'clip' | 'rec', on: boolean) {
   level();
 }
 
+/* ---------------------------------------------------------- who plays the table: the TV, or this phone */
+/** Sounds for the one who holds the phone. The TV has none of them. */
+const MINE = new Set(['pick', 'turn', 'chat', 'join']);
+let tv = false, front = false, both: boolean | null = null;
+/** `on` = a TV plays the sounds of this table; `inFront` = this phone is surely in the same room (it runs the table, or it is the controller). */
+export function tableOnTv(on: boolean, inFront: boolean) {
+  if (tv === on && front === inFront) return;
+  if (!on) both = null;
+  tv = on;
+  front = inFront;
+  if (!tableHere()) stopMusic();
+  subs.forEach((f) => f());
+}
+export const tvPlays = () => tv;
+/** Does this phone play the sounds of the table? Someone far away, on another network, hears nothing of that TV: they keep them. */
+export const tableHere = () => !tv || (both ?? !front);
+export function setTableHere(v: boolean) {
+  both = v;
+  if (!tableHere()) stopMusic();
+  subs.forEach((f) => f());
+}
+/** Can this device be heard right now? What a TV tells the phones. */
+export const audible = () => prefs.on && prefs.fx && desk?.ctx.state === 'running' && ready.has('effects');
+(globalThis as { audible?: () => boolean }).audible = audible;
+
 function wake() {
   const d = open();
   if (!d) return;
   if (d.ctx.state !== 'running' && !document.hidden) d.ctx.resume().catch(() => {});
   if (prefs.fx) void load('effects');
+}
+/** Nobody ever taps on a TV: without a tap to wait for, sound starts at once. A browser that refuses is asked again, until somebody touches the page. */
+export function startTvSound(): () => void {
+  startSound();
+  const up = () => prefs.on && !audible() && wake();
+  up();
+  const id = setInterval(up, 2000);
+  return () => clearInterval(id);
 }
 /** Called once by the app: sound may start at the first tap, sleeps with the page, and wakes up with it. */
 export function startSound() {
@@ -170,11 +205,13 @@ export interface SfxOptions {
   rate?: number;
   /** the same sound again sooner than this (ms) is left out */
   gap?: number;
+  /** for the one who holds this phone, also when the TV plays the table */
+  mine?: boolean;
 }
-export function sfx(name: string, { wait = 0, vol = 1, rate, gap = 45 }: SfxOptions = {}) {
+export function sfx(name: string, { wait = 0, vol = 1, rate, gap = 45, mine = MINE.has(name) }: SfxOptions = {}) {
   const set = kinds.get(name) ?? (spots[name] ? [name] : null);
   if (!set) return;
-  if (document.hidden) return;
+  if (document.hidden || (!mine && !tableHere())) return;
   const due = performance.now() + wait, last = lastAt.get(name) ?? -1e9;
   if (Math.abs(due - last) < gap) return;
   lastAt.set(name, due);
@@ -205,6 +242,7 @@ let now: Playing = QUIET;
  */
 export function music(name: Piece, at = 0, fadeOld = 0.12): Playing {
   now.stop(fadeOld);
+  if (!tableHere()) return (now = QUIET);
   note(name, prefs.on && prefs.music);
   if (!prefs.on || !prefs.music || document.hidden || !open()) return (now = QUIET);
   const due = performance.now() + at * 1000;

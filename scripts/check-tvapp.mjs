@@ -8,7 +8,7 @@ import { skipShow } from './skip-show.mjs';
 
 const PKG = 'com.martinb.tablegamestv', OUT = 'screens/tvapp', URL = 'http://127.0.0.1:4173/';
 fs.mkdirSync(OUT, { recursive: true });
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).replace(/\r/g, '');
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 27 }).replace(/\r/g, '');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const photo = (n) => fs.writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
 const id = (x) => `[data-testid=${x}]`;
@@ -49,6 +49,10 @@ try {
   await until('servers', async () => (await fetch(URL)).ok);
   adb('reverse', 'tcp:4173', 'tcp:4173');
   adb('reverse', 'tcp:9000', 'tcp:9000');
+  // A fresh Android TV restarts Google's Play services a few seconds after it started, and Android then ends every app that has asked them for a font (any web
+  // page does): "Killing com.martinb.tablegamestv: depends on provider ... FontsProvider in dying proc". A Fire TV stick has no Play services at all.
+  // (The plain Android of the "table" check keeps them: without them it covers the page with notices.)
+  if (adb('shell', 'pm', 'list', 'features').includes('android.software.leanback')) console.log(adb('shell', 'pm', 'disable-user', '--user', '0', 'com.google.android.gms').trim());
   adb('install', '-r', 'tvapp/app/build/outputs/apk/debug/app-debug.apk');
   const row = adb('shell', 'cmd', 'package', 'query-activities', '--brief', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LEANBACK_LAUNCHER');
   if (!row.includes(PKG)) throw new Error('not in the TV’s row of apps');
@@ -118,9 +122,10 @@ try {
   if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', '');
   try {
     photo('problem');
-    // how the app ended, when it is gone: its crash, or what the system says of it
+    // how the app ended, when it is gone: its crash (Android needs a moment to write it down), or what the system says of it
+    await wait(5000);
     console.error('CRASHES\n' + adb('logcat', '-b', 'crash', '-d').slice(-5000));
-    console.error('OUR APP\n' + adb('logcat', '-d').split('\n').filter((x) => /tablegamestv|TableTV|lowmemorykiller|surfaceflinger.*(died|abort)/i.test(x)).slice(-40).join('\n').slice(-7000));
+    console.error('OUR APP\n' + adb('logcat', '-b', 'all', '-d').split('\n').filter((x) => /tablegamestv|TableTV|lowmemorykiller|surfaceflinger.*(died|abort)|Fatal signal|F DEBUG|am_(kill|proc_died|crash)|has died|webviewupdate/i.test(x)).slice(-80).join('\n').slice(-12000));
     console.error(adb('logcat', '-d', '-s', 'TableTV', 'chromium', 'AndroidRuntime').slice(-3000));
   } catch {}
   console.error(e);

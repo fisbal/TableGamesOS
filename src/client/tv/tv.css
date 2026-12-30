@@ -63,6 +63,7 @@
 .tv .tr-shield::before, .tv .tr-tray::before { animation-play-state: paused !important; animation-delay: -.5s !important; }
 .tv .opp::after { animation: none !important; }
 .tv *, .tv { backdrop-filter: none !important; }
+.has-show .tv-main { visibility: hidden; }
 
 .tv .end { font-size: 1.15rem; }
 /* 3D boards take all the height there is */

@@ -139,6 +139,8 @@ export interface RoomSnapshot {
   wishes?: Record<string, string>;
   /** how many TVs show this table */
   screens?: number;
+  /** one of these TVs plays the sounds of the table */
+  loud?: boolean;
   /** Countdown of a game played against the clock: ms left when sent, out of how many. */
   clock?: { left: number; of: number } | null;
   /** this device is a controller that plays for a seat together with another device */
@@ -199,7 +201,7 @@ export type ClientMsg =
   /** from the host's own controller: close the table for everybody */
   | { t: 'close' }
   /** instead of `hello`: a TV that shows the table to everybody in the room, without a seat */
-  | { t: 'watch' }
+  | { t: 'watch'; sound?: boolean }
   /** "is anybody there?", answered by `here` with the same number */
   | { t: 'there'; id?: number }
   | { t: 'avatar'; avatar: string }

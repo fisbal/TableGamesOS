@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { cleanName, RoomHost } from './host';
-import type { HostMsg } from '../shared/types';
+import type { HostMsg, RoomSnapshot } from '../shared/types';
 import { seeded } from '../shared/rng';
 import { GAMES } from '../games/registry';
 
@@ -143,6 +143,28 @@ describe('a TV that watches the table', () => {
     h.hello('Bob');
     h.handle(h.hostId, { t: 'chat', text: 'x' } as never);
     expect(inbox[tv].length).toBe(n);
+  });
+});
+
+describe('the sounds of the table', () => {
+  const last = (l: HostMsg[] | undefined) => (l!.filter((m) => m.t === 'snapshot').at(-1) as { snap: RoomSnapshot }).snap;
+  it('a TV that can be heard tells the phones, and gives them back when it leaves', () => {
+    const { h, inbox } = setup();
+    const a = h.hello('Ana');
+    if (!a.ok) throw 0;
+    const tv = h.watch();
+    h.fromScreen(tv, { t: 'watch' });
+    expect(last(inbox[a.playerId]).loud).toBe(false);
+    h.fromScreen(tv, { t: 'watch', sound: true });
+    expect(last(inbox[a.playerId]).loud).toBe(true);
+    const n = inbox[a.playerId]!.length;
+    h.fromScreen(tv, { t: 'watch', sound: true }); // asked every few seconds: no news for the phones
+    expect(inbox[a.playerId]!.length).toBe(n);
+    h.fromScreen(tv, { t: 'watch', sound: false });
+    expect(last(inbox[a.playerId]).loud).toBe(false);
+    h.fromScreen(tv, { t: 'watch', sound: true });
+    h.unwatch(tv);
+    expect(last(inbox[a.playerId]).loud).toBe(false);
   });
 });
 

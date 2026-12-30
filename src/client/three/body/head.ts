@@ -4,6 +4,7 @@
  * Places are in parts of the picture's width: x to the right, y up from the bottom edge, z towards us.
  */
 import * as THREE from 'three';
+import { thin } from './thin';
 import { picture } from '../../ui/portraits';
 
 const FILES = import.meta.glob<string>('./heads/*.bin', { eager: true, import: 'default', query: '?url' });
@@ -36,7 +37,7 @@ export function loadHead(id: string): Promise<THREE.BufferGeometry> {
       own.needsUpdate = true;
       g.userData.own = own;
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(b.slice(at, at + t * 6)), 1));
-      return g;
+      return thin(g, 0.035);
     });
     kept.set(id, p);
     p.catch(() => kept.delete(id));
