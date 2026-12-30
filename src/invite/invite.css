@@ -113,6 +113,10 @@ button, input { font: inherit; color: inherit; }
 .tv div { flex: 1 1 200px; }
 .tv .btn { flex: 1 1 160px; }
 
+/* the table's code, on the tiles of the lobby */
+.code { display: flex; justify-content: center; gap: 6px; }
+.code span { width: 46px; height: 56px; display: grid; place-items: center; border-radius: 10px; background: linear-gradient(180deg, #fffdf6, #f0e7d2); color: #1a1405; font: 700 1.7rem Cinzel, Georgia, serif; box-shadow: 0 3px 0 #b7a67c, 0 6px 12px rgba(0, 0, 0, .4); }
+
 /* windows */
 .sheet { width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 0; border: 1px solid #a9791a; border-radius: 22px; background: linear-gradient(180deg, #221d12, #15130f); color: var(--ink); box-shadow: 0 20px 60px #000; }
 .sheet::backdrop { background: rgba(5, 4, 2, .75); }
