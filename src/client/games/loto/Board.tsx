@@ -199,14 +199,14 @@ export function LotoBoard({ snap, send, playerName: fullName, playerColor }: Boa
     if (!playing || marks.has(n)) return;
     // the number is still rolling: nobody can have read it
     if (!v.drawn.slice(0, shown).includes(n)) {
-      sfx('no');
+      sfx('no', { mine: true });
       setBad(n);
       setNote(t('loto.notCalled', { n }));
       navigator.vibrate?.(40);
       return;
     }
     burst(boxOf(el), ['#fff6da', '#ffffff', '#f6dc86'], 9, 0.45);
-    sfx('token');
+    sfx('token', { mine: true });
     act({ t: 'mark', n });
   };
 

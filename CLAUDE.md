@@ -82,6 +82,9 @@
   `dance.ts` and `music.py`. The shared helpers already sound (`flyTo`, `flyLabel`, `slam(.., sound)`, `rays`, `fountain`, `shake`): in a new game add only what they do not cover, and call `sfx` before any reduced-motion test.
   `GameScreen` rings "your turn", except in games that show the last move first. Everything gets quiet by itself in a voice call (`hush`). Listening page: `PAGE=sounds npx vite build -c demo/vite.config.ts`. Live check: `scripts/check-sound.mjs`
   (`window.heard` = what was played).
+  On the TV (Martin, 2026-12-29: "There no effect sound from TV just when avatars danse"): nobody taps on a TV, so `startTvSound` starts the sound by itself. A TV that can be heard says so (`snap.loud`), and the phones surely in front of it (the
+  one that runs the table, and every console) leave the sounds of the table to it (`tableOnTv`); the others keep them, they may be at another house, and the sound panel has a switch. A sound that answers the finger of the one who holds the phone needs
+  `{ mine: true }`, or `MINE` in `sound.ts`; a sound that everybody should hear must come from the view, not from a tap, or the TV never plays it. Live check: `scripts/check-tvsound.mjs` (ONLY=games|far|blocked, GAMES=).
 - Turning the phone: something wider than the page (Trento's and Greedy's dice in the air) at the moment of the turn used to leave the whole page zoomed in, title bar out of sight.
   Keep `minimum-scale=1` in `index.html` and `overflow-x: clip` on `.felt`. Live check, every game: `scripts/check-rotate.mjs` (GAMES=, SIZE=).
 - The family TV (Martin, 2026-12-28: "Make it full screen"; phones play, the TV shows the table): `src/client/tv/`. A TV is a watcher in `RoomHost` (`watch`, id `tv_N`): no seat, `view(state, null)`,
