@@ -199,7 +199,7 @@ jobs:
           npx vite preview --outDir dist-check --host 127.0.0.1 --port 4173 --strictPort &
           npx wait-on -t 60000 http://127.0.0.1:4173 tcp:127.0.0.1:9000
           APP_URL=http://127.0.0.1:4173/ LANG_UI=fr ONLY=games SHOTS=screens/return timeout 240 node scripts/check-return.mjs
-          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=glance,asleep,killed,told,host,tv SHOTS=screens/return timeout 240 node scripts/check-return.mjs
+          APP_URL=http://127.0.0.1:4173/ LANG_UI=en ONLY=glance,twice,asleep,killed,told,host,tv SHOTS=screens/return timeout 240 node scripts/check-return.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

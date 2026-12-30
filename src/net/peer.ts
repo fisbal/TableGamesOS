@@ -63,8 +63,8 @@ const TWIN_MS = 45_000;
  * changes, and when a move gets no answer. No answer = a completely new line, on which nothing of the old one can weigh.
  */
 const ANSWER_MS = 1800, BUSY_MS = 5000, MOVE_MS = 1500;
-/** a move made while the link is tried waits this long for a table */
-const HOLD_MS = 10_000;
+/** what is said or played while the link is tried waits this long for the table: longer than two tries that fail */
+const HOLD_MS = 30_000;
 
 
 export const PREFIX = 'tgos-';
@@ -577,7 +577,7 @@ export function joinRoom(opts: { code: string; name: string; avatar?: string; wa
     triedAt = Date.now();
     clearTimeout(limit);
     // A link that never opens (blocked by a strict NAT, a server that does not answer) gives no error: try again. The first time may take long.
-    limit = setTimeout(() => retry(), everOpen && retries % 3 < 2 ? 8000 : 18_000);
+    limit = setTimeout(() => retry(), everOpen && retries % 3 < 2 ? 6000 + 2000 * (retries % 3) : 18_000);
     if (peer?.open) dial(peer);
     else boot();
   };

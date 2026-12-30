@@ -3,12 +3,13 @@
 //   games   every game: a guest goes away again and again, and each time every link dies without a word (what Wi-Fi to mobile data, or a sleeping
 //           phone, does). What they say or tap on their return must arrive.   GAMES=trento,loto TIMES=3
 //   glance  a short look at another app: the same link goes on, no banner
+//   twice   the first try to come back fails as well
 //   asleep  the whole browser is stopped, as Android and the iPhone do, long enough for the links to be given up (SLEEP=45 seconds; Linux and Mac)
 //   killed  the phone throws the page away, or closes the installed game, and opens it again
 //   told    the others read who is expected back, on small phone, tablet and PC
 //   host    the phone that runs the table goes away: the guests are told, and go on when it is back
 //   tv      a TV finds the table again although nobody touches it
-// Run with: node scripts/check-return.mjs   (same servers as check-play.mjs; ONLY=games,glance,asleep,killed,told,host,tv  ENGINE=webkit on a Mac)
+// Run with: node scripts/check-return.mjs   (same servers as check-play.mjs; ONLY=games,glance,twice,asleep,killed,told,host,tv  ENGINE=webkit on a Mac)
 import { chromium, webkit } from 'playwright';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -179,6 +180,26 @@ async function glance() {
   await same(h, was, 'Lucie');
   if (left) fail('a banner for a short look at another app');
   console.log(`ok glance: ten short looks at another app, no banner, ${ms} ms`);
+  await h.context().close();
+  await p.context().close();
+}
+
+/** The network goes away again while the page finds its way back: what was written on the return must not get lost. */
+async function twice() {
+  const h = await host('finalo'), p = await join(h, phones, 'Lucie');
+  await begin(h);
+  const was = await keep(h, 'Lucie');
+  await p.evaluate(() => (phone.hide(), phone.kill()));
+  await sleep(600);
+  await p.evaluate(() => {
+    phone.show();
+    // the first new line is dead too, from its first word on
+    const again = setInterval(() => phone.kill(), 5);
+    setTimeout(() => clearInterval(again), 6000);
+  });
+  const ms = await says(h, p, 25000);
+  await same(h, was, 'Lucie');
+  console.log(`ok twice: the first way back failed too, the message still arrived (${(ms / 1000).toFixed(1)} s)`);
   await h.context().close();
   await p.context().close();
 }
@@ -354,6 +375,7 @@ if (want('games')) {
   for (const g of all) if (!pick || pick.includes(g)) jobs.push([g, () => game(g)]);
 }
 if (want('glance')) jobs.push(['glance', glance]);
+if (want('twice')) jobs.push(['twice', twice]);
 if (want('killed')) jobs.push(['killed', killed]);
 if (want('told')) for (const [k, w, h] of [['small', 320, 640], ['tablet', 820, 1180], ['pc', 1440, 900]]) jobs.push(['told ' + k, () => told(k, { width: w, height: h })]);
 if (want('host')) jobs.push(['host', away]);
