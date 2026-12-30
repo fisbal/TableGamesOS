@@ -139,6 +139,8 @@ export interface RoomSnapshot {
   screens?: number;
   /** Countdown of a game played against the clock: ms left when sent, out of how many. */
   clock?: { left: number; of: number } | null;
+  /** this device is a controller that plays for a seat together with another device */
+  twin?: boolean;
   /** True when the host's version can carry voice. */
   voice?: boolean;
 }
@@ -186,9 +188,18 @@ export interface ChatMsg {
 
 /** Guest -> host */
 export type ClientMsg =
-  | { t: 'hello'; name: string; token?: string; avatar?: string }
+  /** `remote`: this is the controller, perhaps of somebody who already sits here with another device */
+  | { t: 'hello'; name: string; token?: string; avatar?: string; remote?: boolean }
+  /** the answer to `twinAsk`: that controller is mine */
+  | { t: 'twin'; id: string; yes: boolean }
+  /** nobody is looking at this device now */
+  | { t: 'away'; on: boolean }
+  /** from the host's own controller: close the table for everybody */
+  | { t: 'close' }
   /** instead of `hello`: a TV that shows the table to everybody in the room, without a seat */
   | { t: 'watch' }
+  /** "is anybody there?", answered by `here` */
+  | { t: 'there' }
   | { t: 'avatar'; avatar: string }
   | { t: 'action'; action: unknown }
   /** live games: send me what I missed */
@@ -221,6 +232,10 @@ export type ClientMsg =
 /** Host -> guest */
 export type HostMsg =
   | { t: 'welcome'; playerId: string; token: string }
+  /** a controller waits while the person it says it belongs to is asked, on the device they play with */
+  | { t: 'hold' }
+  | { t: 'here' }
+  | { t: 'twinAsk'; id: string }
   | { t: 'snapshot'; snap: RoomSnapshot }
   | { t: 'error'; key: string }
   | { t: 'react'; from: string; emoji: string; id: number }

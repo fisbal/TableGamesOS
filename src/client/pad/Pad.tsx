@@ -442,7 +442,7 @@ export function Pad({ root, send, active, beat, waiting, open, glow, tall, title
           )}
         </div>
         <Brand />
-        <Stick go={go} />
+        <Stick go={go} ok={ok} />
         <div className="pad-acts">
           <span className="pad-act is-second">
             <Key className="pad-second" label={label2} off={!label2} press={second} testId="pad-second">
@@ -499,13 +499,14 @@ const Suit = ({ d }: { d: string }) => (
 
 /**
  * The joystick, made to be used without looking: the thumb may land anywhere on the left side and slide from there. A tap on the edge of the
- * disc is one step that way. Held to one side, it goes on; every step is a small buzz. How it feels: `stick.ts`.
+ * disc is one step that way, a press on the middle is OK. Held to one side, it goes on; every step is a small buzz. How it feels: `stick.ts`.
  */
-function Stick({ go }: { go(d: Dir): void }) {
+function Stick({ go, ok }: { go(d: Dir): void; ok(): void }) {
   const { t } = useI18n();
   const disc = useRef<HTMLDivElement>(null);
-  const act = useRef(go);
+  const act = useRef(go), press = useRef(ok);
   act.current = go;
+  press.current = ok;
   const finger = useRef<number | null>(null);
   const [lean, setLean] = useState<Lean | null>(null);
   const d = lean?.d ?? null;
@@ -513,7 +514,10 @@ function Stick({ go }: { go(d: Dir): void }) {
     navigator.vibrate?.(9);
     act.current(d);
   };
-  const [stick] = useState(() => createStick(step, setLean));
+  const [stick] = useState(() => createStick(step, setLean, () => {
+    navigator.vibrate?.(14);
+    press.current();
+  }));
   useEffect(() => () => stick.up(false), [stick]);
   const up = (e: React.PointerEvent) => {
     if (finger.current !== e.pointerId) return;
@@ -527,6 +531,7 @@ function Stick({ go }: { go(d: Dir): void }) {
         if (finger.current !== null) return;
         e.preventDefault();
         finger.current = e.pointerId;
+        oneTouch(e.clientX, e.clientY);
         const b = disc.current!.getBoundingClientRect();
         try {
           e.currentTarget.setPointerCapture(e.pointerId);

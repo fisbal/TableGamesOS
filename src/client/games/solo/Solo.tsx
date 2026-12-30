@@ -188,7 +188,7 @@ function NewSheet({ snap, send, onClose }: { snap: RoomSnapshot; send(m: ClientM
 }
 
 /** End of a one-player game: this game's numbers next to the player's own records. */
-export function SoloEnd({ snap, live, send, onPeek, onAnother }: { snap: RoomSnapshot; live: boolean; send(m: ClientMsg): void; onPeek(): void; onAnother?(): void }) {
+export function SoloEnd({ snap, live, send, onPeek, onAnother, onLeave, calm }: { snap: RoomSnapshot; live: boolean; send(m: ClientMsg): void; onPeek(): void; onAnother?(): void; onLeave?(): void; calm?: boolean }) {
   const { t, lang } = useI18n();
   const v = snap.view as SoloView;
   const [{ rec, fell, ms }] = useState(() => {
@@ -208,9 +208,8 @@ export function SoloEnd({ snap, live, send, onPeek, onAnother }: { snap: RoomSna
   const me = snap.players.find((p) => p.id === snap.you);
   const cup = v.solo.won || isRecord;
   useEffect(() => void (live && !cup && sfx('bad')), []);
-  return (
-    <EndStage live={live} data={cup ? { gameId: snap.gameId, you: snap.you, entries: [{ id: snap.you, name: me && me.name !== 'Solo' ? me.name : 'Bravo', place: 1, color: '#0a5cff', avatar: me?.avatar }] } : null}>
-    <div className="modal end solo-end" role="dialog" aria-modal data-testid="end">
+  const card = (
+    <div className={(onLeave ? 'rc-over' : 'modal') + ' end solo-end'} role="dialog" data-testid="end">
       <div className="solo-medal" aria-hidden>
         {isRecord ? '🏆' : v.solo.won ? '🌟' : '🪵'}
       </div>
@@ -241,19 +240,31 @@ export function SoloEnd({ snap, live, send, onPeek, onAnother }: { snap: RoomSna
       </table>
       <p className="muted small solo-count">{scored && !v.solo.won ? t('solo.played', { n: rec.games }) : t('solo.wins', { n: rec.wins })}</p>
       <div className="end-row">
-        <button className="btn btn-gold btn-big" onClick={() => send({ t: 'newDeal' })} data-testid="again">
+        <button className="btn btn-gold btn-big" onClick={() => send({ t: 'newDeal' })} disabled={calm === false} data-pad-first={onLeave ? '' : undefined} data-testid="again">
           {t('solo.start')}
         </button>
         {onAnother && (
-          <button className="btn btn-ghost" onClick={onAnother} data-testid="end-another">
+          <button className="btn btn-ghost" onClick={onAnother} disabled={calm === false} data-testid="end-another">
             {t('room.another')}
           </button>
         )}
-        <button className="btn btn-ghost btn-small" onClick={onPeek} data-testid="peek">
-          {t('end.seeBoard')}
-        </button>
+        {onLeave ? (
+          <button className="btn btn-ghost" onClick={onLeave} data-testid="end-leave">
+            {t('pad.leave')}
+          </button>
+        ) : (
+          <button className="btn btn-ghost btn-small" onClick={onPeek} data-testid="peek">
+            {t('end.seeBoard')}
+          </button>
+        )}
       </div>
     </div>
+  );
+  // on the controller's own screen; the show is on the TV
+  if (onLeave) return card;
+  return (
+    <EndStage live={live} data={cup ? { gameId: snap.gameId, you: snap.you, entries: [{ id: snap.you, name: me && me.name !== 'Solo' ? me.name : 'Bravo', place: 1, color: '#0a5cff', avatar: me?.avatar }] } : null}>
+      {card}
     </EndStage>
   );
 }

@@ -252,7 +252,7 @@ export function Lobby({ snap, link, onLeave, shelf, setShelf }: { snap: RoomSnap
         </button>
       </section>
 
-      {shelf && <Shelf snap={snap} send={link.send} onClose={() => setShelf(false)} />}
+      {shelf && <Shelf snap={snap} send={link.send} onClose={() => setShelf(false)} onLeave={onLeave} />}
       {rules && <Rules gameId={snap.gameId} onClose={() => setRules(false)} />}
     </div>
   );

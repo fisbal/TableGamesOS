@@ -28,7 +28,7 @@ export const fr: Record<string, string> = {
   'keep.guest': 'Vous êtes toujours à la table {code}. Touchez pour revenir.',
   'room.copyLink': 'Copier le lien',
   'room.linkCopied': 'Lien copié !',
-  'room.leaveAsk': 'Quitter cette table ?',
+  'room.leaveAsk': 'Quitter cette table ?',
   'room.leaveAskHost': 'Fermer cette table pour tout le monde ?',
   'room.leaveGameNote': 'Votre place et vos cartes sont gardées : revenez avec le même code et le même nom.',
   'room.stay': 'Rester',

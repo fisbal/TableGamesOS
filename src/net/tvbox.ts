@@ -3,6 +3,7 @@
  * calls it once and says which table to show. The TV then watches that table like any other screen (`?tv=CODE`).
  */
 import Peer, { type DataConnection } from 'peerjs';
+import { webUrl } from '../shared/site';
 import { adoptQuietLine, iceReady, lineToken, peerOptions, PREFIX, store } from './peer';
 
 export type BoxAsk = { t: 'show'; code: string; lang: string } | { t: 'stop'; code: string } | { t: 'what' };
@@ -17,6 +18,21 @@ const DIGITS = 6;
 const boxId = (n: string) => `${PREFIX}box-${n}`;
 export const cleanNumber = (s: string) => s.replace(/\D/g, '').slice(0, DIGITS);
 export const isNumber = (s: string) => /^\d{6}$/.test(s);
+/** What the TV shows to be scanned. An ordinary camera opens the controller with it, ready for this TV. */
+export const tvLink = (n: string) => webUrl('remote/') + '?box=' + n;
+/** What was scanned: a TV's number, a table's code, or both (a TV that shows a table). */
+export function readScan(text: string): { box?: string; code?: string } {
+  const s = text.trim();
+  if (isNumber(s)) return { box: s };
+  let q: URLSearchParams;
+  try {
+    q = new URL(s).searchParams;
+  } catch {
+    return {};
+  }
+  const box = q.get('box') ?? '', code = (q.get('t') ?? '').toUpperCase();
+  return { ...(isNumber(box) && { box }), ...(/^[A-Z0-9]{4,6}$/.test(code) && { code }) };
+}
 export const prettyNumber = (n: string) => n.slice(0, 3) + ' ' + n.slice(3);
 
 const newNumber = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900000));

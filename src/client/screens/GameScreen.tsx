@@ -9,6 +9,7 @@ import { SoundButton } from '../sound/SoundButton';
 import { Pad, PadButton } from '../pad/Pad';
 import { OPEN_GAMES, usePadFits, usePadOn } from '../pad/point';
 import { GetRemote } from '../remote/GetRemote';
+import { Console } from '../remote/Console';
 import { REMOTE } from '../../shared/site';
 import { Rules } from '../ui/Rules';
 import { SoloEnd } from '../games/solo/Solo';
@@ -65,6 +66,79 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
   const canPad = tv && (!cg.solo || isHost) && snap.status === 'playing';
   const pad = canPad && wantPad;
   const iWon = winners.includes(snap.you);
+  // the controller stays a console when a game ends: the show is on the TV, what comes next is chosen here (Martin: "I want the table be playable with remote")
+  const onConsole = REMOTE && tv && snap.status === 'ended';
+  // an OK meant for the last move must not start the next game
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    setCalm(false);
+    const id = onConsole ? setTimeout(() => setCalm(true), 1500) : undefined;
+    return () => clearTimeout(id);
+  }, [onConsole]);
+  const card = (
+    <div className={(onConsole ? 'rc-over' : 'modal') + ' end'} role="dialog" data-testid="end">
+      {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
+      <h2 className="end-title">{winners.length === 0 ? t(cg.solo ? 'solo.over' : 'end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map((w) => name(w).replace(/^🤖\s*/, '')).join(', ') })}</h2>
+      {winners.length > 0 && <p className="pod-trophy">{t(`trophy.${snap.gameId}`)}</p>}
+      {endReason && <p className="end-reason">{t(`${snap.gameId}.end.${endReason}`)}</p>}
+      {ranks.length > 1 && (
+        <ol className="end-standings" data-testid="standings">
+          {ranks.map((r) => (
+            <li key={r.id} className={r.id === snap.you ? 'is-me' : ''}>
+              <span className="end-place">{placeEmoji(r.place) || r.place}</span>
+              <span className="end-name">{name(r.id)}</span>
+              <b>{r.score}</b>
+            </li>
+          ))}
+        </ol>
+      )}
+      {!isHost && <p className="muted">{t('end.waitHost')}</p>}
+      <div className="end-row">
+        {isHost && (
+          <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} disabled={onConsole && !calm} data-pad-first={onConsole ? '' : undefined} data-testid="again">
+            {t('end.again')}
+          </button>
+        )}
+        {isHost && (
+          <button className="btn btn-ghost" onClick={onAnother} disabled={onConsole && !calm} data-testid="end-another">
+            {t('room.another')}
+          </button>
+        )}
+        {onConsole ? (
+          <button className="btn btn-ghost" onClick={onLeave} data-testid="end-leave">
+            {t('pad.leave')}
+          </button>
+        ) : (
+          <button className="btn btn-ghost" onClick={onPeek} data-testid="peek">
+            {t(snap.gameId === 'gribouille' ? 'gribouille.album.see' : 'end.seeBoard')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  if (onConsole)
+    return (
+      <Console
+        page="end"
+        chat
+        send={link.send}
+        title={t(`${snap.gameId}.name`)}
+        head={t('end.result')}
+        menu={
+          <>
+            <span className="pad-menu-row">
+              <SoundButton />
+              <LangSwitch />
+            </span>
+            <button className="btn btn-ghost" data-shut onClick={onLeave} data-testid="pad-leave">
+              {t('pad.leave')}
+            </button>
+          </>
+        }
+      >
+        {cg.solo && isHost ? <SoloEnd snap={snap} live={false} send={(m) => link.send(m)} onPeek={onPeek} onAnother={onAnother} onLeave={onLeave} calm={calm} /> : card}
+      </Console>
+    );
 
   return (
     <div className={'game' + (cg.solo ? ' game-solo' : '')} data-over={snap.status === 'ended' || undefined}>
@@ -150,39 +224,7 @@ export function GameScreen({ snap, link, live, onLeave, onAnother }: { snap: Roo
           <SoloEnd snap={snap} live={saw} send={(m) => link.send(m)} onPeek={onPeek} onAnother={alone ? undefined : onAnother} />
         ) : (
           <EndStage live={saw} wait={(snap.view as { endWait?: number } | null)?.endWait} data={{ gameId: snap.gameId, you: snap.you, entries: ranks.map((r) => ({ ...r, name: name(r.id), color: AVATAR_COLORS[color(r.id) % AVATAR_COLORS.length]!, avatar: byId.get(r.id)?.avatar })) }}>
-            <div className="modal end" role="dialog" aria-modal data-testid="end">
-              {winners[0] && <Avatar name={name(winners[0])} color={color(winners[0])} size={72} />}
-              <h2 className="end-title">{winners.length === 0 ? t(cg.solo ? 'solo.over' : 'end.draw') : iWon ? t('end.youWin') : t('end.wins', { name: winners.map((w) => name(w).replace(/^🤖\s*/, '')).join(', ') })}</h2>
-              {winners.length > 0 && <p className="pod-trophy">{t(`trophy.${snap.gameId}`)}</p>}
-              {endReason && <p className="end-reason">{t(`${snap.gameId}.end.${endReason}`)}</p>}
-              {ranks.length > 1 && (
-                <ol className="end-standings" data-testid="standings">
-                  {ranks.map((r) => (
-                    <li key={r.id} className={r.id === snap.you ? 'is-me' : ''}>
-                      <span className="end-place">{placeEmoji(r.place) || r.place}</span>
-                      <span className="end-name">{name(r.id)}</span>
-                      <b>{r.score}</b>
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {!isHost && <p className="muted">{t('end.waitHost')}</p>}
-              <div className="end-row">
-                {isHost && (
-                  <button className="btn btn-gold btn-big" onClick={() => link.send({ t: 'rematch' })} data-testid="again">
-                    {t('end.again')}
-                  </button>
-                )}
-                {isHost && (
-                  <button className="btn btn-ghost" onClick={onAnother} data-testid="end-another">
-                    {t('room.another')}
-                  </button>
-                )}
-                <button className="btn btn-ghost" onClick={onPeek} data-testid="peek">
-                  {t(snap.gameId === 'gribouille' ? 'gribouille.album.see' : 'end.seeBoard')}
-                </button>
-              </div>
-            </div>
+            {card}
           </EndStage>
         ))}
       {!cg.solo && <VoteBanner snap={snap} name={name} color={color} send={(m) => link.send(m)} />}

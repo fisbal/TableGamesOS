@@ -12,6 +12,7 @@ const LANG = process.env.LANG_UI || 'fr';
 const [w, h] = process.env.SIZE ? process.env.SIZE.split('x').map(Number) : process.env.SIDE ? [844, 390] : [390, 844];
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }));
+const TWIN = !!process.env.TWIN;
 const errors = [];
 const HAND = new Set(['surpass', 'jokero', 'finalo', 'cascade', 'lettra', 'loto', 'gribouille']);
 const id = (x) => `[data-testid=${x}]`;
@@ -29,7 +30,8 @@ async function run(game) {
     }, LANG);
   }
   if (HAND.has(game)) await phone.addInitScript(() => localStorage.setItem('tgos.pad', '1'));
-  const p = await phone.newPage(), tv = await room.newPage();
+  let p = await phone.newPage();
+  const tv = await room.newPage();
   let me = p;
   for (const [q, who] of [[p, 'phone'], [tv, 'tv']]) q.on('pageerror', (e) => errors.push(`${game} ${who}: ${e.message}`));
   p.setDefaultTimeout(12000);
@@ -44,10 +46,28 @@ async function run(game) {
       await p.waitForTimeout(90);
     }
   };
-  await p.goto(URL);
-  await p.fill(id('name'), 'Martin');
-  await p.click(id(game === 'shelf' ? 'open-table' : 'create-' + game));
-  const code = (await p.locator(id('room-code')).innerText()).replace(/\W/g, '');
+  // TWIN=1: Martin opened the table in the game, and plays it from his seat with the controller (/remote/), from the first press to the last
+  const home = TWIN ? await phone.newPage() : p;
+  home.setDefaultTimeout(12000);
+  await home.goto(URL);
+  await home.fill(id('name'), 'Martin');
+  await home.click(id(game === 'shelf' ? 'open-table' : 'create-' + game));
+  const code = (await home.locator(id('room-code')).innerText()).replace(/\W/g, '');
+  if (TWIN) {
+    await home.evaluate(() => (document.hasFocus = () => false)); // it lies on the table, nobody looks at it
+    const own = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, locale: LANG + '-CA' });
+    await skipShow(own);
+    await own.addInitScript(() => ['name=Martin', 'botms=1500', 'trento.coach=1', 'trento.coach.gifts=1', 'trento.coach.gold=1', 'chevaux.coach=1'].forEach((x) => localStorage.setItem('tgos.' + x.split('=')[0], x.split('=')[1])));
+    p = await own.newPage();
+    p.on('pageerror', (e) => errors.push(`${game} controller: ${e.message}`));
+    p.setDefaultTimeout(12000);
+    me = p;
+    await p.goto(URL + 'remote/');
+    await p.fill(id('remote-code'), code);
+    await p.click(id('remote-join'));
+    await p.locator(id('room-code')).waitFor();
+    ok((await home.locator('.seat:not(.seat-empty)').count()) === 1, 'the controller has his own seat');
+  }
   await tv.goto(`${URL}?tv=${code}`);
   await see.locator(id('tv-lobby')).waitFor();
 
@@ -110,10 +130,12 @@ async function run(game) {
       await g2.fill(id('name'), 'Lucie');
       await g2.fill(id('code'), code);
       await g2.click(id('join'));
-      await p.locator('.seat', { hasText: 'Lucie' }).waitFor();
-    } else for (let i = 1; i < (game === 'checkers' ? 2 : 3); i++) await p.click(id('add-bot'));
-    await p.click(id('start'));
-    if (!HAND.has(game)) await p.click(id('pad-on')); // in the others it is on before the first steps are shown
+      await p.locator('.seat, .rc-seats', { hasText: 'Lucie' }).first().waitFor();
+    } else for (let i = 1; i < (game === 'checkers' ? 2 : 3); i++) await p.locator(`${id('add-bot')}, ${id('need-bot')}`).first().click();
+    // on the controller the game takes the button's place while it is being pressed
+    await p.click(id('start'), TWIN ? { force: true } : {}).catch((e) => TWIN || Promise.reject(e));
+    if (TWIN) await p.locator('.game ' + id('pad')).waitFor();
+    if (!HAND.has(game) && !TWIN) await p.click(id('pad-on')); // in the others it is on before the first steps are shown
     await p.locator(id('pad')).waitFor();
     if (g2) {
       await g2.click(id('pad-on'));

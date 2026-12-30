@@ -108,6 +108,24 @@ describe('the joystick', () => {
     }
     s.up();
   });
+  it('a press on the middle is OK, a push, a long rest or the rim never is', () => {
+    let oks = 0;
+    s = createStick((d) => steps.push(d), () => {}, () => oks++);
+    const press = (x: number, y: number, ms: number, ...to: [number, number][]) => ((at = [x, y]), down(x, y), slide(...to), wait(ms), s.up());
+    press(3, -8, 90);
+    press(-10, 12, 200, [-8, 15]);
+    expect([oks, steps.length]).toEqual([2, 0]);
+    press(0, 0, 20, [45, 0]); // a push
+    press(0, 0, 20, [45, 0], [0, 0]); // and back
+    press(0, 0, 20, [20, 0], [0, 0]); // half a push
+    press(0, 0, 900); // the thumb rests
+    press(60, 0, 50); // the rim: a step
+    press(120, 60, 50); // beside the disc
+    expect([oks, steps.length]).toEqual([2, 3]);
+    down();
+    s.up(false);
+    expect(oks).toBe(2);
+  });
   it('a finger that the system takes away is not a tap', () => {
     down(60, 0);
     s.up(false);
