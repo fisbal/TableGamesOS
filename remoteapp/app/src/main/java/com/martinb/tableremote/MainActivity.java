@@ -217,10 +217,20 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
+    private void whole() {
+        // always a change, or Android takes no notice of it
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+    }
+
     @Override
     public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
-        if (has) root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        if (!has) return;
+        whole();
+        // a phone that is still busy opening the app may put its bars back
+        main.postDelayed(this::whole, 700);
+        main.postDelayed(this::whole, 2000);
     }
 
     /** Back is a step back in the page (it asks before a table is left); at the first page the app goes to the background, the table stays. */

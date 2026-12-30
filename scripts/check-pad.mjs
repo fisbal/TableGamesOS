@@ -57,7 +57,7 @@ async function run(game) {
     await home.evaluate(() => (document.hasFocus = () => false)); // it lies on the table, nobody looks at it
     const own = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, locale: LANG + '-CA' });
     await skipShow(own);
-    await own.addInitScript(() => localStorage.setItem('tgos.name', 'Martin'));
+    await own.addInitScript(() => ['name=Martin', 'botms=1500', 'trento.coach=1', 'trento.coach.gifts=1', 'trento.coach.gold=1', 'chevaux.coach=1'].forEach((x) => localStorage.setItem('tgos.' + x.split('=')[0], x.split('=')[1])));
     p = await own.newPage();
     p.on('pageerror', (e) => errors.push(`${game} controller: ${e.message}`));
     p.setDefaultTimeout(12000);
@@ -130,9 +130,11 @@ async function run(game) {
       await g2.fill(id('name'), 'Lucie');
       await g2.fill(id('code'), code);
       await g2.click(id('join'));
-      await p.locator('.seat', { hasText: 'Lucie' }).waitFor();
+      await p.locator('.seat, .rc-seats', { hasText: 'Lucie' }).first().waitFor();
     } else for (let i = 1; i < (game === 'checkers' ? 2 : 3); i++) await p.locator(`${id('add-bot')}, ${id('need-bot')}`).first().click();
-    await p.click(id('start'));
+    // on the controller the game takes the button's place while it is being pressed
+    await p.click(id('start'), TWIN ? { force: true } : {}).catch((e) => TWIN || Promise.reject(e));
+    if (TWIN) await p.locator('.game ' + id('pad')).waitFor();
     if (!HAND.has(game) && !TWIN) await p.click(id('pad-on')); // in the others it is on before the first steps are shown
     await p.locator(id('pad')).waitFor();
     if (g2) {

@@ -146,4 +146,5 @@
   after about a minute (`Box.tsx`). A TV that answers can always be used: its table does not (`err.noRoom`) = the controller opens its own saved table again, or a new one for that TV (`aim` in `App.tsx`); after a game it asks for one press. A controller with the
   name of somebody at the table plays from that seat (`twin` in `src/net/peer.ts`): at once when nobody looks at the other device, else the other device is asked. Both devices must run this version.
   Scanning (`src/client/scan/`): ZXing, the TV's number and table are in its QR code; not inside the hub's Android game app, which has no camera permission. Live checks: `scripts/check-locked.mjs`, `scripts/check-scan.mjs`, and `TWIN=1 scripts/check-pad.mjs`.
+  When a game ends the controller stays a console (`onConsole` in `GameScreen.tsx`; the show is on the TV): `scripts/check-remote-end.mjs`.
   A press on the middle of the joystick = OK (`stick.ts`), and OK on the game that is already lit opens it.
