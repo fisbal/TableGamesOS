@@ -82,7 +82,7 @@ await Promise.all(Object.entries(SIZES).map(async ([name, [width, height, lang, 
   await ctx.close();
 
   // the other side of a signed link
-  const c2 = await b.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, locale: (lang === 'fr' ? 'en' : 'fr') + '-CA', deviceScaleFactor: Number(process.env.SCALE || 1) });
+  const c2 = await b.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, locale: (lang === 'fr' ? 'en' : 'fr') + '-CA', deviceScaleFactor: Number(process.env.SCALE || 1), ...(userAgent ? { userAgent } : {}) });
   const q = await c2.newPage();
   q.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   await q.goto(URL_ + 'play/' + new URL(signed).search);
@@ -103,6 +103,16 @@ await Promise.all(Object.entries(SIZES).map(async ([name, [width, height, lang, 
   }
   ok((await q.locator('.free').innerText()).includes('ABCDE') && (await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), name + ": the table's link shows the code and fits");
   await q.screenshot({ path: `${OUT}/${name}-7-table.png` });
+  // somebody who has the app, or the icon on an iPhone: the code, copied and explained
+  if (!apple) await c2.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await q.locator(id('app')).click();
+  await q.waitForTimeout(400);
+  await q.screenshot({ path: `${OUT}/${name}-8-app.png` });
+  ok(await q.evaluate(() => [...document.querySelectorAll('.btn')].every((e) => e.scrollWidth <= e.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth), name + ': the way in for the app is whole');
+  await q.locator(id('copy-code')).click();
+  if (!apple) ok((await q.evaluate(() => navigator.clipboard.readText())) === 'ABCDE', name + ': the code is copied');
+  await q.locator('[data-testid=app-box] .btn').last().click();
+  ok(await q.locator(id('sit')).isVisible(), name + ': and back to the table');
   await c2.close();
 }));
 // what a message shows

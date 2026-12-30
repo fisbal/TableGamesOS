@@ -370,18 +370,20 @@ const draw = () =>
 nameIn.addEventListener('input', draw);
 share.hidden = !navigator.share;
 share.addEventListener('click', () => void navigator.share({ title: 'Table Games OS', text: w().text, url: link() }).catch(() => {}));
-copy.addEventListener('click', async () => {
-  const url = link();
+async function toClipboard(text: string, box: HTMLElement) {
   try {
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(text);
   } catch {
     const t = el('textarea');
-    t.value = url;
-    sendIn.append(t);
+    t.value = text;
+    box.append(t);
     t.select();
     document.execCommand('copy');
     t.remove();
   }
+}
+copy.addEventListener('click', async () => {
+  await toClipboard(link(), sendIn);
   copied = true;
   speak();
   setTimeout(() => ((copied = false), speak()), 1800);
@@ -391,6 +393,30 @@ send.addEventListener('click', () => {
   draw();
   sendBox.showModal();
 });
+
+/* the link of a table, for somebody who has the app (Android, PC) or the icon (iPhone: a tapped link always opens in the browser there) */
+const app = id(say(el('button', 'btn'), () => (apple ? w().appIcon : w().app)), 'app');
+if (table) {
+  const [appBox, appIn] = dialog('app-box');
+  const badge = el('img', 'sheet-icon');
+  badge.src = '../icon-192.png';
+  badge.alt = '';
+  const tiles = el('div', 'code', ...[...table].map((c) => el('span', '', c)));
+  tiles.setAttribute('aria-label', table);
+  tiles.setAttribute('role', 'img');
+  let done = false;
+  const take = id(say(el('button', 'btn btn-gold btn-big'), () => (done ? w().copied : w().copyCode)), 'copy-code');
+  take.addEventListener('click', async () => {
+    await toClipboard(table, appIn);
+    done = true;
+    speak();
+    setTimeout(() => ((done = false), speak()), 2500);
+  });
+  const how = el('ol', 'steps', ...[0, 1, 2].map((i) => say(el('li'), () => w().appSteps[i]!)));
+  appIn.append(badge, say(el('h2'), () => (apple ? w().appIconTitle : w().appTitle)), tiles, take, how);
+  if (apple) appIn.append(say(el('p'), () => w().appIconNote));
+  app.addEventListener('click', () => appBox.showModal());
+}
 
 /* ---------------------------------------------------------- the page */
 const logo = el('span', 'brand');
@@ -440,7 +466,7 @@ const tv = el('section', 'tv', padIcon, el('div', '', say(el('h2'), () => w().tv
 const root = document.getElementById('invite')!;
 root.replaceChildren(
   el('header', 'top', logo, langs),
-  el('div', 'hero', el('div', 'words', kicker, title, lead), stage, table ? el('div', 'act', form, free) : el('div', 'act', play, free, el('div', 'pair', keep, send))),
+  el('div', 'hero', el('div', 'words', kicker, title, lead), stage, table ? el('div', 'act', form, free, el('div', 'pair', app, keep)) : el('div', 'act', play, free, el('div', 'pair', keep, send))),
   el('div', 'more', shelf(false), shelf(true), tv),
 );
 if (me) sit(me, true);
