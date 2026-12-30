@@ -13,7 +13,7 @@ import { facePic, painting, picture, portrait, type Face } from '../client/ui/po
 import { sfx, startSound } from '../client/sound/sound';
 import { INVITE_GAMES } from './games';
 import { keepFresh } from '../client/fresh';
-import { guestFrom, inviteLink, seatLink, SIGN_MAX, sign, tableIn } from './link';
+import { appLink, guestFrom, inviteLink, seatLink, SIGN_MAX, sign, tableIn } from './link';
 import { WORDS, type Lang } from './words';
 
 const COVERS = import.meta.glob<string>('./covers/*.webp', { eager: true, import: 'default', query: '?url' });
@@ -415,7 +415,13 @@ if (table) {
   const how = el('ol', 'steps', ...[0, 1, 2].map((i) => say(el('li'), () => w().appSteps[i]!)));
   appIn.append(badge, say(el('h2'), () => (apple ? w().appIconTitle : w().appTitle)), tiles, take, how);
   if (apple) appIn.append(say(el('p'), () => w().appIconNote));
-  app.addEventListener('click', () => appBox.showModal());
+  // Android opens the app itself; back here with `app=1` there is no app that can: the code and the steps
+  const missed = new URLSearchParams(location.search).has('app');
+  app.addEventListener('click', () => {
+    if (/Android/.test(navigator.userAgent) && !missed) location.href = appLink(table, location.href);
+    else appBox.showModal();
+  });
+  if (missed) queueMicrotask(() => appBox.showModal());
 }
 
 /* ---------------------------------------------------------- the page */

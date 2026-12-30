@@ -107,6 +107,39 @@ await tablet.waitForSelector('[data-testid=create-surpass]', { timeout: 10000 })
 ok(true, 'tablet: back gesture in the lobby returns to home');
 await pc.waitForFunction(() => document.querySelectorAll('.seat:not(.seat-empty)').length === 2, null, { timeout: 15000 });
 
+// The installed Android app opened by the link: the shell hands over the code (LinkBridge.java in the hub), here a stand-in for it.
+const app = await mk('app', { width: 360, height: 740 }, true);
+await app.addInitScript(() => {
+  window.sent = sessionStorage.getItem('sent') ?? '';
+  window.MBLink = { take: () => [window.sent, (window.sent = '')][0] };
+});
+const tap = (c) => app.evaluate((x) => ((window.sent = x), window.MBLinkTake()), c);
+await app.goto(URL);
+await app.waitForSelector('[data-testid=code]');
+await app.evaluate(() => localStorage.removeItem('tgos.name'));
+await tap(code);
+await app.waitForURL(/t=/);
+ok((await app.inputValue('[data-testid=code]')) === code, 'app, first time: the link fills in the code and asks the name');
+await app.fill('[data-testid=name]', 'Aline');
+await app.click('[data-testid=join]');
+await app.waitForSelector('[data-testid=seats]', { timeout: 30000 });
+await tap(code);
+ok(!(await app.locator('[data-testid=move-go]').count()), 'app: the link of the table where they sit changes nothing');
+await tap('ZZZZZ');
+await app.waitForSelector('[data-testid=move-go]');
+await shot(app, 'link-move');
+await app.click('[data-testid=move-stay]');
+ok(await app.locator('[data-testid=seats]').isVisible(), 'app: the link of another table asks first, and staying is possible');
+await app.click('.topbar [data-testid=back]');
+await app.waitForSelector('[data-testid=create-surpass]');
+await tap(code);
+await app.waitForSelector('[data-testid=seats]', { timeout: 30000 });
+ok(true, 'app: with a name, one tap on the link sits down');
+await app.click('.topbar [data-testid=back]');
+await app.waitForSelector('[data-testid=create-surpass]');
+await app.close();
+await pc.waitForFunction(() => document.querySelectorAll('.seat:not(.seat-empty)').length === 2, null, { timeout: 15000 });
+
 // Start a game, then back on the phone asks first.
 await pc.click('[data-testid=start]');
 await phone.waitForSelector('.felt', { timeout: 15000 });

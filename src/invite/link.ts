@@ -21,6 +21,14 @@ export const inviteLink = (name: string, who?: string) => ask(PUBLIC_URL + 'play
 export const tableLink = (code: string, name = '', who?: string) => ask(webUrl('play/'), ['t=' + code, ...signed(name, who)]);
 /** Where the invitation sends them: the game, which sits them down at once (App.tsx reads `sit`). */
 export const seatLink = (code: string) => `../?t=${code}&sit=1`;
+/** Android: opens the installed app at that table (its package is named, so nothing else answers). Without the app, or with an old one, the browser
+ *  goes back to this page, which then shows the code (`app=1`). */
+export const APP_PACKAGE = 'com.martinb.tablegamesos';
+export const appLink = (code: string, here: string) => {
+  const back = new URL(here);
+  back.searchParams.set('app', '1');
+  return `intent://fisbal.github.io/TableGamesOS/play/?t=${code}#Intent;scheme=https;action=android.intent.action.VIEW;package=${APP_PACKAGE};S.browser_fallback_url=${encodeURIComponent(back.href)};end`;
+};
 export const tableIn = (search: string) => /^[A-Z0-9]{4,6}$/.exec((new URLSearchParams(search).get('t') ?? '').toUpperCase())?.[0] ?? '';
 export function guestFrom(search: string): { name: string; who: string | undefined } {
   const q = new URLSearchParams(search), who = q.get('who');
