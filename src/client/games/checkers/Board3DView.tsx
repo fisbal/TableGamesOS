@@ -142,7 +142,8 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
         ? t('checkers.thinking', { name: playerName(turnId) })
         : t('checkers.theirMove', { name: playerName(turnId) });
 
-  const Bar = ({ c, mine }: { c: 'w' | 'b'; mine: boolean }) => {
+  // a function and not a component: React would build the face again at every move
+  const bar = (c: 'w' | 'b', mine: boolean) => {
     const id = idOf(c);
     const lost = start - count(c === 'w' ? 'b' : 'w');
     return (
@@ -171,7 +172,7 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
   return (
     <div className="chess dames">
       <div className="chess-stage">
-        <Bar c={oppColor} mine={false} />
+        {bar(oppColor, false)}
         <div className={'board3d' + (failed ? ' is-failed' : '')} ref={host} data-testid="board3d">
           <div className="board3d-tools">
             <button className="btn btn-ghost btn-small" onClick={() => (setLocked(false), setView(view === '3d' ? 'top' : '3d'))} data-testid="view">
@@ -191,7 +192,7 @@ export default function CheckersBoard3D({ snap, send, playerName, playerColor }:
             </button>
           </div>
         </div>
-        <Bar c={meColor} mine={!!you} />
+        {bar(meColor, !!you)}
       </div>
 
       <aside className="chess-side">

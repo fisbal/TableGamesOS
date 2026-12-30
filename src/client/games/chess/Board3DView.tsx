@@ -136,7 +136,8 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
         ? t('chess.thinking', { name: playerName(turnId) })
         : (v.check !== null ? t('chess.check') + ' ' : '') + t('chess.theirMove', { name: playerName(turnId) });
 
-  const Bar = ({ c, mine }: { c: 'w' | 'b'; mine: boolean }) => {
+  // a function and not a component: React would build the face again at every move
+  const bar = (c: 'w' | 'b', mine: boolean) => {
     const id = idOf(c);
     const adv = c === 'w' ? lead : -lead;
     return (
@@ -166,7 +167,7 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
   return (
     <div className="chess">
       <div className="chess-stage">
-        <Bar c={oppColor} mine={false} />
+        {bar(oppColor, false)}
         <div className={'board3d' + (failed ? ' is-failed' : '')} ref={host} data-testid="board3d">
           <div className="board3d-tools">
             <button className="btn btn-ghost btn-small" onClick={() => (setLocked(false), setView(view === '3d' ? 'top' : '3d'))} data-testid="view">
@@ -209,7 +210,7 @@ export default function ChessBoard3D({ snap, send, playerName, playerColor }: Bo
             </div>
           )}
         </div>
-        <Bar c={meColor} mine={!!you} />
+        {bar(meColor, !!you)}
       </div>
 
       <aside className="chess-side">
