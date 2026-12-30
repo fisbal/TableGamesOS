@@ -13,9 +13,11 @@ import { facePic, painting, picture, portrait, type Face } from '../client/ui/po
 import { sfx, startSound } from '../client/sound/sound';
 import { INVITE_GAMES } from './games';
 import { keepFresh } from '../client/fresh';
+import { forOldEngines } from '../client/old';
 import { appLink, guestFrom, inviteLink, seatLink, SIGN_MAX, sign, tableIn } from './link';
 import { WORDS, type Lang } from './words';
 
+void forOldEngines();
 const COVERS = import.meta.glob<string>('./covers/*.webp', { eager: true, import: 'default', query: '?url' });
 const cover = (id: string) => COVERS[`./covers/${id}.webp`]!;
 const saved = (key: string) => {

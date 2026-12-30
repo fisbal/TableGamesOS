@@ -33,6 +33,7 @@ export default defineConfig({
   plugins: [react(), remotePage()],
   assetsInclude: ['**/*.glb', '**/*.bin'],
   // play/ is the invitation (src/invite): a light page of its own, the one people send to each other
-  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 1000, rolldownOptions: { input: { index: 'index.html', play: 'play/index.html' } } },
+  // chrome94: TV sticks and TVs keep old engines (src/client/old.ts)
+  build: { target: ['chrome94', 'edge94', 'firefox114', 'safari16.4'], outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 1000, rolldownOptions: { input: { index: 'index.html', play: 'play/index.html' } } },
   test: { include: ['src/**/*.test.ts'] },
 });
