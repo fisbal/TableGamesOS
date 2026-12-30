@@ -49,6 +49,9 @@ try {
   await until('servers', async () => (await fetch(URL)).ok);
   adb('reverse', 'tcp:4173', 'tcp:4173');
   adb('reverse', 'tcp:9000', 'tcp:9000');
+  // A fresh emulator restarts Google's Play services a few seconds after it started, and Android then ends every app that has asked them for a font (any web
+  // page does): "Killing com.martinb.tablegamestv: depends on provider ... FontsProvider in dying proc". A Fire TV stick has no Play services at all.
+  adb('shell', 'pm', 'disable-user', '--user', '0', 'com.google.android.gms');
   adb('install', '-r', 'tvapp/app/build/outputs/apk/debug/app-debug.apk');
   const row = adb('shell', 'cmd', 'package', 'query-activities', '--brief', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LEANBACK_LAUNCHER');
   if (!row.includes(PKG)) throw new Error('not in the TV’s row of apps');
