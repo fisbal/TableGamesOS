@@ -78,8 +78,12 @@ const play = (p) =>
   }).catch(() => {});
 
 /** one-player games: the console's own buttons, the green one gives a hint or a card */
-let turn = 0;
-const press = (p) => p.locator(id(['pad-second', 'pad-ok', 'pad-right', 'pad-ok', 'pad-down', 'pad-ok'][turn++ % 6])).tap({ timeout: 1500 }).catch(() => {});
+/** one-player games, on the console. Mahjong: the green button shows a pair, two OK take it; anything else may never find one */
+const WALK = { mahjong: ['pad-second', 'pad-ok', 'pad-ok'] }, ROUND = ['pad-second', 'pad-ok', 'pad-right', 'pad-ok', 'pad-down', 'pad-ok'], step = {};
+const press = (p, g) => {
+  const way = WALK[g] || ROUND;
+  return p.locator(id(way[(step[g] = (step[g] ?? -1) + 1) % way.length])).tap({ timeout: 1500 }).catch(() => {});
+};
 
 const parts = {
   async games() {
@@ -92,7 +96,7 @@ const parts = {
       await p.waitForTimeout(900);
       const t = await now(p);
       await (SOLO.includes(g) ? p.locator(id('pad-second')).tap() : p.click(id('start')));
-      for (const end = Date.now() + SECS * (g === 'gribouille' ? 2.6 : 1) * 1000; Date.now() < end; ) await (SOLO.includes(g) ? press(p) : play(p)), await p.waitForTimeout(260);
+      for (const end = Date.now() + SECS * (g === 'gribouille' ? 2.6 : 1) * 1000; Date.now() < end; ) await (SOLO.includes(g) ? press(p, g) : play(p)), await p.waitForTimeout(260);
       const a = await played(f), b = await played(p, t);
       const missed = await f.evaluate(() => window.heard.filter((h) => !h.played).map((h) => h.name));
       must(a.some((n) => !MINE.includes(n)), `${g}: the TV plays ${[...new Set(a)].join(', ')} (${a.length})`);
