@@ -1,3 +1,4 @@
+import { onAppLink } from './ui/applink';
 import { cleanName, type SavedRoom } from '../net/host';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMsg, RoomSnapshot } from '../shared/types';
@@ -356,6 +357,20 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The installed app, opened by a link to a table: sit down there. At another table, ask first.
+  const [moveTo, setMoveTo] = useState('');
+  const arrive = (code: string) => {
+    if (linkRef.current?.code === code) return;
+    if (linkRef.current) return setMoveTo(code);
+    if (lastSession()?.code === code) return resume();
+    const name = cleanName(localStorage.getItem('tgos.name'));
+    if (name) join(code, name);
+    else location.replace(`${location.pathname}?t=${code}`); // the first page, with the code filled in
+  };
+  const arriveRef = useRef(arrive);
+  arriveRef.current = arrive;
+  useEffect(() => onAppLink((code) => arriveRef.current(code)), []);
+
   // On the home screen, move to the newest version of the site. Never at a table, nor while typing.
   useEffect(() => {
     if (link) return;
@@ -447,6 +462,31 @@ export function App() {
                   {t(yes ? 'twin.yes' : 'twin.no')}
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {moveTo && link && (
+        <div className="modal-back" role="dialog" aria-modal="true" onClick={() => setMoveTo('')}>
+          <div className="modal leave-modal" onClick={(e) => e.stopPropagation()}>
+            <h2 className="modal-title">{t('room.move', { code: moveTo })}</h2>
+            {boss && !soloGame && <p className="modal-note">{t('room.moveHost')}</p>}
+            {!boss && snap?.status === 'playing' && <p className="modal-note">{t('room.leaveGameNote')}</p>}
+            <div className="modal-actions">
+              <button className="btn btn-gold" onClick={() => setMoveTo('')} data-testid="move-stay">
+                {t('room.stay')}
+              </button>
+              <button
+                className="btn btn-ghost"
+                onClick={() => {
+                  setMoveTo('');
+                  leave();
+                  arriveRef.current(moveTo);
+                }}
+                data-testid="move-go"
+              >
+                {t('room.moveGo')}
+              </button>
             </div>
           </div>
         </div>
