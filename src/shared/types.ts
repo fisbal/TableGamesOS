@@ -87,6 +87,8 @@ export interface PublicPlayer {
   /** the painted person chosen (src/shared/avatars.ts); missing when the host or the guest runs an older version */
   avatar?: string;
   bot?: boolean;
+  /** at the table, but their phone shows another app, is locked, or has a weak link just now: they are expected back */
+  away?: boolean;
   /** In the live voice chat: talking, microphone off, or only listening. */
   voice?: VoiceMode;
 }
@@ -192,14 +194,14 @@ export type ClientMsg =
   | { t: 'hello'; name: string; token?: string; avatar?: string; remote?: boolean }
   /** the answer to `twinAsk`: that controller is mine */
   | { t: 'twin'; id: string; yes: boolean }
-  /** nobody is looking at this device now */
-  | { t: 'away'; on: boolean }
+  /** nobody is looking at this device now; `hidden`: another app is in front, or the phone is locked */
+  | { t: 'away'; on: boolean; hidden?: boolean }
   /** from the host's own controller: close the table for everybody */
   | { t: 'close' }
   /** instead of `hello`: a TV that shows the table to everybody in the room, without a seat */
   | { t: 'watch' }
-  /** "is anybody there?", answered by `here` */
-  | { t: 'there' }
+  /** "is anybody there?", answered by `here` with the same number */
+  | { t: 'there'; id?: number }
   | { t: 'avatar'; avatar: string }
   | { t: 'action'; action: unknown }
   /** live games: send me what I missed */
@@ -234,7 +236,9 @@ export type HostMsg =
   | { t: 'welcome'; playerId: string; token: string }
   /** a controller waits while the person it says it belongs to is asked, on the device they play with */
   | { t: 'hold' }
-  | { t: 'here' }
+  | { t: 'here'; id?: number; away?: boolean }
+  /** the phone that runs the table is put away, or taken up again */
+  | { t: 'hostAway'; on: boolean }
   | { t: 'twinAsk'; id: string }
   | { t: 'snapshot'; snap: RoomSnapshot }
   | { t: 'error'; key: string }

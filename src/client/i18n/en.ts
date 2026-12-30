@@ -60,6 +60,8 @@ export const en: Record<string, string> = {
   'room.hostNote': 'Keep this page open: your device runs the table.',
   'status.connecting': 'Connecting…',
   'status.reconnecting': 'Connection lost, reconnecting…',
+  'status.hostAway': '{name}’s phone is on another app. Waiting…',
+  'status.expected': 'Waiting for {name}, who is coming back…',
   'status.open': 'Connected',
   'end.wins': '{name} wins!',
   'end.youWin': 'You win!',

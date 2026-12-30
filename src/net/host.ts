@@ -131,6 +131,7 @@ export class RoomHost {
         p.connected = p.id === this.room.hostId || !!p.bot;
         p.avatar ??= this.freeAvatar(this.room.players); // saved by an older version
         delete p.voice;
+        delete p.away;
       }
     } else {
       const game = GAMES[init.gameId];
@@ -188,6 +189,8 @@ export class RoomHost {
     const known = token ? r.players.find((p) => p.token === token) : undefined;
     if (known) {
       known.connected = true;
+      delete known.away;
+      this.absences.delete(known.id);
       delete known.voice; // a new connection joins the voice chat again by itself
       const n = cleanName(name);
       if (n) known.name = n;
@@ -260,11 +263,29 @@ export class RoomHost {
     for (const id of this.screens) this.send(id, msg);
   }
 
+  private absences = new Map<string, Set<string>>();
+
+  /** A player's phone shows something else (`hidden`), or its link is weak (`link`): the others see that they are expected back. */
+  absent(playerId: string, why: 'hidden' | 'link', on: boolean) {
+    const p = this.room.players.find((x) => x.id === playerId);
+    if (!p?.connected) return;
+    const all = this.absences.get(playerId) ?? new Set();
+    this.absences.set(playerId, all);
+    if (on) all.add(why);
+    else all.delete(why);
+    if (!!p.away === !!all.size) return;
+    if (all.size) p.away = true;
+    else delete p.away;
+    this.changed();
+  }
+
   disconnected(playerId: string) {
     this.pads.delete(playerId);
+    this.absences.delete(playerId);
     const p = this.room.players.find((x) => x.id === playerId);
     if (p && p.connected) {
       p.connected = false;
+      delete p.away;
       delete p.voice;
       this.uploads.delete(playerId);
       this.changed();

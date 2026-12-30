@@ -263,3 +263,32 @@ describe('choosing the next game together', () => {
     expect(h.snapshotFor(tv).wishes).toEqual({});
   });
 });
+
+describe('players whose phone shows something else', () => {
+  it('are expected back, without losing the seat or a card', () => {
+    const { h } = setup();
+    const a = h.hello('Ana');
+    if (!a.ok) throw 0;
+    h.handle(h.hostId, { t: 'start' });
+    const cards = JSON.stringify(h.room.state);
+    const ana = () => h.snapshotFor(h.hostId).players.find((p) => p.id === a.playerId)!;
+    h.absent(a.playerId, 'hidden', true);
+    h.absent(a.playerId, 'link', true);
+    h.absent(a.playerId, 'hidden', false);
+    expect(ana()).toMatchObject({ connected: true, away: true });
+    h.absent(a.playerId, 'link', false);
+    expect(ana().away).toBeUndefined();
+    for (let i = 0; i < 20; i++) {
+      h.absent(a.playerId, 'hidden', true);
+      h.disconnected(a.playerId);
+      expect(ana()).toMatchObject({ connected: false });
+      expect(ana().away).toBeUndefined();
+      const back = h.hello('Ana', a.token);
+      expect(back.ok && back.playerId).toBe(a.playerId);
+      expect(ana()).toMatchObject({ connected: true });
+      expect(ana().away).toBeUndefined();
+    }
+    expect(h.room.players.length).toBe(2);
+    expect(JSON.stringify(h.room.state)).toBe(cards);
+  });
+});
