@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chessPiece, draughtsPiece } from '../pieces';
 import { horseBody } from '../race/horse';
 import { canvas, clamp, DISPLAY, drawLaurel, enamel, metal, starShape, texture, type Metal } from './kit';
@@ -52,8 +53,8 @@ export interface Trophy {
   height: number;
   /** middle of the engraved band, in the trophy's own space */
   band: THREE.Vector3;
-  /** writes the name: 0 = blank, 1 = written; `heat` = glow of the fresh letters */
-  engrave(k: number, heat: number): void;
+  /** writes the name: 0 = blank, 1 = written; `heat` = glow of the fresh letters; without `paint` only the tool moves on */
+  engrave(k: number, heat: number, paint?: boolean): void;
   /** where the engraving point is now */
   tip(out: THREE.Vector3): THREE.Vector3;
   spin?: THREE.Object3D;
@@ -561,6 +562,9 @@ export function buildTrophy(gameId: string, text: TrophyText): Trophy {
   const [ink, g] = canvas(TW, TH);
   const [hot, hg] = canvas(TW, TH);
   const inkTex = texture(ink), hotTex = texture(hot);
+  // painted again and again while the tool writes, and only ever seen from close by
+  hotTex.generateMipmaps = false;
+  hotTex.minFilter = THREE.LinearFilter;
   const inkMesh = new THREE.Mesh(patch, new THREE.MeshStandardMaterial({ map: inkTex, transparent: true, metalness: 0.2, roughness: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   const hotMesh = new THREE.Mesh(patch, new THREE.MeshBasicMaterial({ map: hotTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   at(inkMesh, 0, by, 0);
@@ -588,8 +592,14 @@ export function buildTrophy(gameId: string, text: TrophyText): Trophy {
   };
   let pen = 0;
   const tipY = (k: number) => midY + Math.sin(k * name.length * 7.5) * px * 0.3;
-  const draw = (k: number, heat: number) => {
+  let cut = -1;
+  const draw = (k: number, heat: number, paint = true) => {
     pen = k;
+    // once written, the letters stay and only their glow fades
+    hotMesh.visible = heat > 0;
+    hotMesh.material.opacity = k >= 1 ? heat : 1;
+    if (!paint || k === cut) return;
+    cut = k;
     g.clearRect(0, 0, TW, TH);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -610,7 +620,7 @@ export function buildTrophy(gameId: string, text: TrophyText): Trophy {
     inkTex.needsUpdate = true;
 
     hg.clearRect(0, 0, TW, TH);
-    if (heat > 0 && k > 0) {
+    if (k > 0) {
       const x = x0 + nameW * k;
       hg.save();
       hg.beginPath();
@@ -618,10 +628,10 @@ export function buildTrophy(gameId: string, text: TrophyText): Trophy {
       hg.clip();
       const len = nameW * 0.5 + 120;
       const f = hg.createLinearGradient(x - len, 0, x, 0);
-      const base = k >= 1 ? heat : 0;
+      const base = k >= 1 ? 1 : 0;
       f.addColorStop(0, `rgba(255,90,10,${base * 0.8})`);
-      f.addColorStop(0.6, `rgba(255,140,30,${clamp(0.7 * heat)})`);
-      f.addColorStop(1, `rgba(255,244,200,${heat})`);
+      f.addColorStop(0.6, `rgba(255,140,30,0.7)`);
+      f.addColorStop(1, 'rgba(255,244,200,1)');
       hg.font = font;
       hg.textAlign = 'center';
       hg.textBaseline = 'middle';
@@ -637,6 +647,7 @@ export function buildTrophy(gameId: string, text: TrophyText): Trophy {
     hotTex.needsUpdate = true;
   };
   draw(0, 0);
+  fuse(group, fig.userData.spin);
 
   const gripY = by + top.y * (st.handle === 'ring' ? 0.55 : 0.62);
   const gx = top.x + (st.handle === 'ring' ? 0.1 : 0.075);
@@ -656,6 +667,30 @@ export function buildTrophy(gameId: string, text: TrophyText): Trophy {
     },
     spin: fig.userData.spin,
   };
+}
+
+/** Pieces of one material become one mesh: a cup of eighty pieces is eighty orders to the graphics chip, twice with the shadow. */
+function fuse(group: THREE.Group, alone?: THREE.Object3D) {
+  group.updateMatrixWorld(true);
+  const back = group.matrixWorld.clone().invert(), sets = new Map<THREE.Material, THREE.Mesh[]>();
+  const walk = (o: THREE.Object3D) => {
+    if (o === alone || !o.visible) return;
+    const m = o as THREE.Mesh, plain = m.isMesh && m.castShadow && !m.children.length && !(m as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(m.material);
+    if (plain && Object.keys(m.geometry.attributes).sort().join() === 'normal,position,uv' && m.matrixWorld.determinant() > 0) sets.set(m.material as THREE.Material, [...(sets.get(m.material as THREE.Material) ?? []), m]);
+    o.children.forEach(walk);
+  };
+  walk(group);
+  for (const [material, list] of sets) {
+    if (list.length < 2) continue;
+    const all = mergeGeometries(list.map((m) => {
+      const g = m.geometry.clone().applyMatrix4(m.matrixWorld.clone().premultiply(back));
+      if (!g.index) g.setIndex(Array.from({ length: g.attributes.position!.count }, (_, i) => i));
+      return g;
+    }));
+    if (!all) continue;
+    for (const m of list) m.removeFromParent();
+    group.add(mesh(all, material));
+  }
 }
 
 /** Largest font, up to `max` px, that keeps the words within `w`. */

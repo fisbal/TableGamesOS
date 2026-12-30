@@ -147,6 +147,13 @@ function Stage({ data, still, onFail, onReplay, children }: { data: PodiumData; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // the table lies behind the show: a TV stick need not draw it too (tv.css)
+  useEffect(() => {
+    if (!built) return;
+    document.documentElement.classList.add('has-show');
+    return () => document.documentElement.classList.remove('has-show');
+  }, [built]);
+
   // the podium moves aside for the results
   useEffect(() => {
     if (!done || !panel.current) return;

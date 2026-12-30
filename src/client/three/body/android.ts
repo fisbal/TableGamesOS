@@ -1,5 +1,6 @@
 /** Our own android body (scripts/build-android.py): four materials, every point hangs on one bone of the same skeleton as the people. */
 import * as THREE from 'three';
+import { thin } from './thin';
 
 type Span = [number, number];
 type P3 = [number, number, number];
@@ -21,7 +22,7 @@ export function readAndroid(buffer: ArrayBuffer): Android {
     g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4, true));
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(buffer, at(p.index), p.index[1]).slice(), 1));
-    return g;
+    return thin(g, 0.02);
   };
   const parts = Object.fromEntries((['him', 'her'] as const).map((s) => [s, Object.fromEntries(Object.entries(head.parts[s]).map(([m, p]) => [m, geometry(p)]))])) as unknown as Android['parts'];
   return { ...head, parts };

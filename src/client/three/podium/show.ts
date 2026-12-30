@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clamp, disposeTree, mix, outBack, outCubic, smooth, span } from './kit';
 import { Figure as Body, loadPerson, loadStock } from '../body/figure';
+import { FAST, looks, Pace, type Look } from './pace';
 import { Beam, buildCurtain, buildFloor, buildRays, buildStep, buildWreath, Confetti, Sparks, STEP_H, STEP_X, Streamers } from './stage';
 import { buildMedal, buildTrophy, type Trophy } from './trophy';
 
@@ -94,6 +95,14 @@ export class Show {
   private stopped = false;
   private frames = 0;
   private crawl = false;
+  private looks: Look[];
+  /** which look is used now */
+  look = 0;
+  /** the show has started: everything is built, compiled and on the graphics chip */
+  ready = false;
+  private pace: Pace;
+  /** seconds from one picture to the next, lately */
+  private usual = 0.016;
   private extra = 0;
   private rest = false;
   private since = 0;
@@ -108,13 +117,18 @@ export class Show {
       Promise.all(o.players.map((p) => loadPerson(p.avatar))),
       document.fonts?.load(`700 60px Cinzel`, o.players.map((p) => p.name).join('') + 'A').catch(() => null),
     ]);
-    return new Show(host, o, people);
+    const s = new Show(host, o, people);
+    void s.begin();
+    return s;
   }
 
   private constructor(private host: HTMLElement, private o: ShowOptions, people: Awaited<ReturnType<typeof loadPerson>>[]) {
     const small = Math.min(innerWidth, innerHeight) < 600;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(sharp(2));
+    this.looks = looks(sharp(2));
+    this.pace = new Pace(this.looks.length - 1);
+    this.renderer.setPixelRatio(this.looks[0]!.dots);
+    this.renderer.domElement.style.visibility = 'hidden';
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -251,9 +265,99 @@ export class Show {
     this.ro.observe(host);
     this.resize();
     if (o.still) this.skip();
+  }
+
+  /**
+   * The rehearsal, behind the dark: the fullest picture of the show (cup up, confetti, lights) is drawn before the show starts. Otherwise the
+   * graphics chip gets the shaders and shapes it has never seen exactly when the cup goes up, and the picture stops there (Martin's TV,
+   * 2026-12-30). It also tells how strong the chip is.
+   */
+  private async begin() {
+    try {
+      await this.rehearse();
+    } catch (e) {
+      console.warn('rehearsal', e);
+    }
+    if (this.stopped) return;
+    this.ready = true;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
   }
+
+  private async rehearse() {
+    const { renderer, scene, camera } = this, end = this.T.raise + 3.2;
+    this.light(end, 1);
+    for (const f of this.figs) this.act(f, end, 0, 1);
+    this.rays.visible = true;
+    (this.rays.material as THREE.ShaderMaterial).uniforms.k!.value = 1;
+    this.shoot(end, 0);
+    const hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (!o.visible) hidden.push(o);
+      if (o.frustumCulled) culled.push(o);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    try {
+      // where the browser can, shaders are compiled beside the page, which stays awake
+      await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 3000))]);
+      if (this.stopped) return;
+      const gl = renderer.getContext(), dot = new Uint8Array(4), from = performance.now();
+      const draw = () => {
+        const a = performance.now();
+        renderer.render(scene, camera);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); // waits until it is really drawn
+        return performance.now() - a;
+      };
+      draw();
+      let ms = draw();
+      if (ms > 400) {
+        this.slow();
+        draw(); // without shadows the shaders are others
+      } else {
+        ms = Math.min(ms, draw(), draw());
+        while (ms > FAST && this.look < this.looks.length - 1 && performance.now() - from < 1200) {
+          this.dress(this.look + 1, true);
+          draw();
+          ms = Math.min(draw(), draw());
+        }
+        // even the lightest look is slow: smooth matters more than shadows
+        if (ms > 60) {
+          this.slow();
+          draw();
+        }
+      }
+    } finally {
+      for (const o of hidden) o.visible = false;
+      for (const o of culled) o.frustumCulled = true;
+    }
+  }
+
+  /** Changes how the picture is drawn. The varnish is another shader: only the rehearsal has time for that. */
+  private dress(i: number, all = false) {
+    this.look = i;
+    const { dots, shade, varnish } = this.looks[i]!;
+    if (all && !varnish)
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
+        if (m?.isMeshPhysicalMaterial && m.clearcoat) m.clearcoat = 0;
+      });
+    this.renderer.shadowMap.autoUpdate = shade === 1;
+    this.renderer.shadowMap.needsUpdate = true;
+    if (this.renderer.getPixelRatio() === dots) return;
+    this.renderer.setPixelRatio(dots);
+    this.resize();
+  }
+
+  /** No graphics chip: the least there is. */
+  private slow() {
+    this.crawl = true;
+    this.renderer.shadowMap.enabled = false;
+    this.lamps[0]!.castShadow = false;
+    this.renderer.setPixelRatio(0.6);
+    this.resize();
+  }
+
 
   get time() {
     return this.t;
@@ -293,27 +397,27 @@ export class Show {
     if (this.stopped) return;
     this.raf = requestAnimationFrame(this.frame);
     if (this.rest) return;
-    const dt = Math.min(0.25, Math.max(0, (now - this.last) / 1000));
+    const ms = Math.max(0, now - this.last);
+    // one late picture must not make everybody jump: the show then goes on from where it was
+    const dt = Math.min(0.25, ms / 1000, Math.max(0.05, this.usual * 3));
+    this.usual += (Math.min(0.25, ms / 1000) - this.usual) * 0.2;
     this.last = now;
-    // a slower device gets a softer picture rather than a jerky one; without a graphics chip,
-    // the last picture stands still so that the buttons keep answering
+    // without a graphics chip, the last picture stands still so that the buttons keep answering
     if (++this.frames === 4) this.since = now;
     if (this.frames === 5 || this.frames === 10 || this.frames === 45) {
-      const ms = (now - this.since) / (this.frames - 4);
-      if (ms > (this.frames === 5 ? 400 : 110)) {
-        this.crawl = true;
-        this.renderer.shadowMap.enabled = false;
-        this.lamps[0]!.castShadow = false;
-        this.renderer.setPixelRatio(0.6);
-        this.resize();
-      } else if (this.frames > 5 && ms > 30 && this.renderer.getPixelRatio() > 1.25) {
-        this.renderer.setPixelRatio(1.25);
-        this.resize();
-      }
+      const mean = (now - this.since) / (this.frames - 4);
+      if (!this.crawl && mean > (this.frames === 5 ? 400 : 110)) this.slow();
     }
+    if (!this.crawl && this.frames > 5) {
+      const look = this.pace.next(ms, this.look);
+      if (look !== this.look) this.dress(look);
+    }
+    const { shade } = this.looks[this.look]!;
+    if (shade > 1 && this.frames % shade === 0) this.renderer.shadowMap.needsUpdate = true;
     this.t += dt;
     this.step(Math.min(dt, 0.05));
     this.renderer.render(this.scene, this.camera);
+    if (this.frames === 1) this.renderer.domElement.style.visibility = '';
     if (this.crawl && this.t > this.length && ++this.extra > 6) this.rest = true;
   };
 
@@ -347,6 +451,7 @@ export class Show {
 
     (this.rays.material as THREE.ShaderMaterial).uniforms.t!.value = t;
     (this.rays.material as THREE.ShaderMaterial).uniforms.k!.value = party;
+    this.rays.visible = party > 0.002;
     (this.wreath.userData.star as THREE.Object3D).rotation.y = Math.sin(t * 0.9) * 0.6;
     this.shoot(t, dt);
   }
@@ -448,7 +553,8 @@ export class Show {
       const k = span(t, T.write, T.written);
       const heat = t < T.write ? 0 : k < 1 ? 1 : 1 - span(t, T.written, T.written + 1.1);
       if ((f as any).k !== k || heat > 0 || (f as any).hot) {
-        c.engrave(k, heat);
+        // the name is a picture painted again and again: a slow device does it every other time
+        c.engrave(k, heat, !this.look || k === 0 || k === 1 || this.frames % 2 === 0);
         (f as any).k = k;
         (f as any).hot = heat > 0;
       }
