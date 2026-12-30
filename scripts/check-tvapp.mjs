@@ -8,7 +8,7 @@ import { skipShow } from './skip-show.mjs';
 
 const PKG = 'com.martinb.tablegamestv', OUT = 'screens/tvapp', URL = 'http://127.0.0.1:4173/';
 fs.mkdirSync(OUT, { recursive: true });
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).replace(/\r/g, '');
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 27 }).replace(/\r/g, '');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const photo = (n) => fs.writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
 const id = (x) => `[data-testid=${x}]`;
@@ -29,8 +29,7 @@ async function until(what, fn, s = 60) {
 async function tv(code) {
   const pid = adb('shell', 'pidof', PKG).trim().split(' ')[0];
   adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
-  // a line of its own each time: adb closes a kept one between two questions, and the next question then fails
-  const page = (await (await fetch('http://127.0.0.1:9222/json', { headers: { connection: 'close' } })).json()).find((p) => p.type === 'page');
+  const page = (await (await fetch('http://127.0.0.1:9222/json')).json()).find((p) => p.type === 'page');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   try {
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = () => no(new Error('no line')))));
@@ -119,9 +118,10 @@ try {
   if (!adb('devices').includes('\tdevice')) fs.writeFileSync('emulator-stopped', '');
   try {
     photo('problem');
-    // how the app ended, when it is gone: its crash, or what the system says of it
+    // how the app ended, when it is gone: its crash (Android needs a moment to write it down), or what the system says of it
+    await wait(5000);
     console.error('CRASHES\n' + adb('logcat', '-b', 'crash', '-d').slice(-5000));
-    console.error('OUR APP\n' + adb('logcat', '-d').split('\n').filter((x) => /tablegamestv|TableTV|lowmemorykiller|surfaceflinger.*(died|abort)/i.test(x)).slice(-40).join('\n').slice(-7000));
+    console.error('OUR APP\n' + adb('logcat', '-b', 'all', '-d').split('\n').filter((x) => /tablegamestv|TableTV|lowmemorykiller|surfaceflinger.*(died|abort)|Fatal signal|F DEBUG|am_(kill|proc_died|crash)|has died|webviewupdate/i.test(x)).slice(-80).join('\n').slice(-12000));
     console.error(adb('logcat', '-d', '-s', 'TableTV', 'chromium', 'AndroidRuntime').slice(-3000));
   } catch {}
   console.error(e);

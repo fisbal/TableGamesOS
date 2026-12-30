@@ -27,7 +27,7 @@ async function until(what, fn, s = 60) {
 async function page(code) {
   const pid = adb('shell', 'pidof', APP).trim();
   adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
-  const p = (await (await fetch('http://127.0.0.1:9222/json', { headers: { connection: 'close' } })).json()).find((x) => x.type === 'page');
+  const p = (await (await fetch('http://127.0.0.1:9222/json')).json()).find((x) => x.type === 'page');
   const ws = new WebSocket(p.webSocketDebuggerUrl);
   try {
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = () => no(new Error('no line')))));
